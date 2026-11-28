@@ -194,6 +194,9 @@ export default function FotosProduto() {
 
 function GaleriaProduto({ produto, cod, onFechar }: { produto: MidiaProduto | null; cod: string; onFechar: () => void }) {
   const galQ = useMidiaGaleria(cod || null);
+  const fotosManuaisQ = useFotosDoProduto(cod || null);
+  const principalShopifyEfetiva = !fotosManuaisQ.isLoading && !fotosManuaisQ.error
+    && !(fotosManuaisQ.data ?? []).some((f) => f.principal);
   return (
     <Sheet open={!!cod} onOpenChange={(o) => { if (!o) onFechar(); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
@@ -214,7 +217,7 @@ function GaleriaProduto({ produto, cod, onFechar }: { produto: MidiaProduto | nu
                       ? <video controls src={m.video_url} poster={img ?? undefined} className="aspect-square w-full bg-black object-contain" />
                       : img ? <img src={img} alt="" loading="lazy" className="aspect-square w-full object-cover" /> : <div className="flex aspect-square items-center justify-center bg-muted"><ImageIcon className="h-6 w-6 text-muted-foreground" /></div>}
                     <div className="absolute left-1 top-1 flex flex-wrap gap-1">
-                      {m.principal && <Badge className="text-[10px]">principal</Badge>}
+                      {m.principal && <Badge variant={principalShopifyEfetiva ? "default" : "outline"} className={cn("text-[10px]", !principalShopifyEfetiva && "bg-background text-muted-foreground")}>{principalShopifyEfetiva ? "principal" : "principal na Shopify"}</Badge>}
                       <Badge variant="secondary" className="text-[10px]">{m.vinculo === "variante" ? "variante" : "galeria"}</Badge>
                       {m.tipo === "video" && <Badge variant="secondary" className="text-[10px]"><Video className="mr-1 h-3 w-3" />{m.video_status === "copiado" ? "vídeo" : m.video_status ?? "vídeo"}</Badge>}
                     </div>
@@ -231,7 +234,7 @@ function GaleriaProduto({ produto, cod, onFechar }: { produto: MidiaProduto | nu
               })}
             </div>}
         </div>
-        <FotosManuais cod={cod} nome={produto?.nome_comercial ?? null} />
+        <FotosManuais q={fotosManuaisQ} nome={produto?.nome_comercial ?? null} />
         <div className="mt-4 space-y-1 border-t pt-3 text-sm text-muted-foreground">
           <div>Última cópia: {produto?.espelhado_em ? fmtDataHora(produto.espelhado_em) : "—"}</div>
           <div>Fotos no Bling: {produto?.n_fotos_bling ?? "—"}{produto?.bling_lido_em && <> · lido em {fmtDataHora(produto.bling_lido_em)}</>}</div>
@@ -241,8 +244,7 @@ function GaleriaProduto({ produto, cod, onFechar }: { produto: MidiaProduto | nu
   );
 }
 
-function FotosManuais({ cod, nome }: { cod: string; nome: string | null }) {
-  const q = useFotosDoProduto(cod || null);
+function FotosManuais({ q, nome }: { q: ReturnType<typeof useFotosDoProduto>; nome: string | null }) {
   const tornarPrincipal = useTornarPrincipal();
   const excluir = useExcluirFoto();
   const [aExcluir, setAExcluir] = useState<FotoProduto | null>(null);
