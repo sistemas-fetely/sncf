@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useEstadoTela, useFocoAoVoltar, useRestaurarScroll, montarFrom, resolverAcao } from "@/lib/navegacao";
 import type { SetStateAction } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight,
   Download, FileSpreadsheet, GitCompare, RefreshCw, Search, X,
@@ -47,6 +47,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useCatalogoLeitura } from "@/hooks/useCatalogoLeitura";
 import { contadoresConciliacao, resolverAbaConciliacao } from "@/lib/acervo/abasConciliacao";
 import { estadoLeituraCatalogo } from "@/lib/acervo/estadoLeituraCatalogo";
+import { DivergenciasGrade } from "@/components/acervo/DivergenciasGrade";
+import { regraCelula, type CelulaDivergencia } from "@/lib/acervo/divergenciasGrade";
 import { AtualizacaoCatalogoDia } from "@/components/acervo/AtualizacaoCatalogoDia";
 
 /** Regra de cadastro incompleto — única que o ciclo de planilha resolve. */
@@ -171,6 +173,7 @@ function BlocoProblema({ l }: { l: FilaLinha }) {
 }
 
 export default function ConciliacaoFila() {
+  const qc = useQueryClient();
   const [menuPlanilha, setMenuPlanilha] = useState(false);
   const [exportCad, setExportCad] = useState(false);
   const [sp, setSp] = useSearchParams();
@@ -318,7 +321,10 @@ export default function ConciliacaoFila() {
   const recorte = useMemo(() => linhas.filter(l => aplica(l)),
   // aplica depende dos parâmetros da URL, que entram na dependência via `sp`
   [linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
-  const produtosRecorte = useMemo(() => ordenarProdutos(agruparPorProduto(recorte), ordem.coluna, ordem.dir), [recorte, ordem]);
+  // As três regras com campos estruturados saem da lista; casos sem correção
+  // por campo (ex.: SKU duplicado) continuam visíveis, assim como XPM e ML.
+  const recorteLista = useMemo(() => recorte.filter(l => !['bling_cadastro_difere', 'bling_medidas_diferem', 'shopify_cadastro_difere'].includes(l.regra)), [recorte]);
+  const produtosRecorte = useMemo(() => ordenarProdutos(agruparPorProduto(recorteLista), ordem.coluna, ordem.dir), [recorteLista, ordem]);
 
   const chaveFiltros = [...PARAMS, "q", "sem_produto"].map((k) => sp.get(k) ?? "").join("|");
   const primeiraRender = useRef(true);
@@ -386,7 +392,7 @@ export default function ConciliacaoFila() {
   const paginaProdutos = produtosRecorte.slice((paginaAtual - 1) * tamanho, paginaAtual * tamanho);
   useFocoAoVoltar({ pronto: !carregando, idsVisiveis: paginaProdutos.map((l) => l.cod_cadastro ?? l.sku).filter(Boolean).map(String) });
   useRestaurarScroll(null, !carregando);
-  const produtos = produtosRecorte.length;
+  const produtos = agruparPorProduto(recorte).length;
   // CICLO-PLANILHA: produtos do recorte com a regra de cadastro incompleto.
   const codsIncompletos = useMemo(
     () => [...new Set(recorte.filter(l => l.regra === REGRA_INCOMPLETO && temValor(l.cod_cadastro)).map(l => String(l.cod_cadastro)))],
@@ -399,7 +405,7 @@ export default function ConciliacaoFila() {
     for (const l of linhas) if (temValor(l.sku)) m.set(String(l.sku), { sku: String(l.sku), cod_cadastro: l.cod_cadastro ?? null, fase: l.fase ?? null });
     return m;
   }, [linhas]);
-  const skusRecorte = useMemo(() => new Set(recorte.filter(l => temValor(l.sku)).map(l => String(l.sku))), [recorte]);
+  const skusRecorte = useMemo(() => new Set(recorteLista.filter(l => temValor(l.sku)).map(l => String(l.sku))), [recorteLista]);
   const recorteMarcados = skusRecorte.size === 0 ? 0 : [...skusRecorte].filter(s => selecionados.has(s)).length;
   const selecionadosAtivos = useMemo<ProdutoLote[]>(
     () => [...selecionados].map(s => produtoPorSku.get(s)).filter((p): p is { sku: string; cod_cadastro: string | null; fase: string | null } => !!p && p.fase === "ativo")
@@ -527,7 +533,7 @@ export default function ConciliacaoFila() {
         </DropdownMenu>
       </> : <>
         <Button variant="outline" size="sm" onClick={exportar} disabled={!recorte.length}><Download className="mr-2 h-4 w-4" />Exportar CSV</Button>
-        <Button size="sm" disabled={atualizando} onClick={async () => { await fila.refetch(); }}><RefreshCw className={cn("mr-2 h-4 w-4", atualizando && "animate-spin")} />Atualizar</Button>
+        <Button size="sm" disabled={atualizando} onClick={async () => { await Promise.all([fila.refetch(), qc.invalidateQueries({ queryKey: ["conciliacao-divergencia-celulas"] })]); }}><RefreshCw className={cn("mr-2 h-4 w-4", atualizando && "animate-spin")} />Atualizar</Button>
       </>}
     />
 
@@ -582,8 +588,15 @@ export default function ConciliacaoFila() {
       {filtrosAtivos > 0 && <Button variant="ghost" size="sm" onClick={limpar}>Limpar filtros ({filtrosAtivos})</Button>}
     </section>
 
+    {(['bling', 'shopify'] as const).filter(sistema => !canalSel || canalSel === (sistema === 'bling' ? 'Bling' : 'Shopify')).map(sistema => <DivergenciasGrade key={sistema} sistema={sistema}
+      filtrar={(c: CelulaDivergencia) => {
+        const regra = regraCelula(sistema, c.campo);
+        const info = linhas.find(l => l.regra === regra);
+        return aplica({ ...(info ?? {} as FilaLinha), ...c, regra, onde_resolver: sistema === 'bling' ? 'Bling' : 'Shopify' });
+      }}
+      instrucao={c => linhas.find(l => l.regra === regraCelula(sistema, c.campo))?.o_que_fazer ?? null} />)}
     {carregando ? <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}</div>
-    : recorte.length === 0 ? <div className="py-12 text-center"><p className="text-sm text-muted-foreground">Nenhuma divergência neste recorte.</p><Button variant="link" onClick={limpar}>Limpar filtros</Button></div>
+    : recorteLista.length === 0 ? (canalSel && !['Bling', 'Shopify'].includes(canalSel) ? <div className="py-12 text-center"><p className="text-sm text-muted-foreground">Nenhuma divergência neste recorte.</p><Button variant="link" onClick={limpar}>Limpar filtros</Button></div> : null)
     : <div className="overflow-hidden rounded-md border bg-card">
       {selecionados.size > 0 && <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs">
         <span className="font-medium">{selecionados.size} produto(s) selecionado(s)</span>

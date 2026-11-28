@@ -8616,6 +8616,21 @@ export type Database = {
         }
         Relationships: []
       }
+      backup_fn_transicionar_pedido_20261128: {
+        Row: {
+          funcao: string | null
+          salvo_em: string | null
+        }
+        Insert: {
+          funcao?: string | null
+          salvo_em?: string | null
+        }
+        Update: {
+          funcao?: string | null
+          salvo_em?: string | null
+        }
+        Relationships: []
+      }
       backup_fn_trg_baixa_estoque_nf_20261126: {
         Row: {
           def: string | null
@@ -15441,6 +15456,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: true
             referencedRelation: "vw_fop_status_pendente"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "bling_produto_sync_fila_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: true
+            referencedRelation: "vw_midia_produto_gestao"
             referencedColumns: ["sku"]
           },
           {
@@ -36362,6 +36384,10 @@ export type Database = {
           nf_dev_status: string | null
           nf_devolucao: string | null
           nf_original_id: string | null
+          nf_retorno_emitente: string | null
+          nf_retorno_emitente_em: string | null
+          nf_retorno_emitente_motivo: string | null
+          nf_retorno_emitente_por: string | null
           nf_sub_atualizado_em: string | null
           nf_sub_bling_id: number | null
           nf_sub_erro: string | null
@@ -36421,6 +36447,10 @@ export type Database = {
           nf_dev_status?: string | null
           nf_devolucao?: string | null
           nf_original_id?: string | null
+          nf_retorno_emitente?: string | null
+          nf_retorno_emitente_em?: string | null
+          nf_retorno_emitente_motivo?: string | null
+          nf_retorno_emitente_por?: string | null
           nf_sub_atualizado_em?: string | null
           nf_sub_bling_id?: number | null
           nf_sub_erro?: string | null
@@ -36480,6 +36510,10 @@ export type Database = {
           nf_dev_status?: string | null
           nf_devolucao?: string | null
           nf_original_id?: string | null
+          nf_retorno_emitente?: string | null
+          nf_retorno_emitente_em?: string | null
+          nf_retorno_emitente_motivo?: string | null
+          nf_retorno_emitente_por?: string | null
           nf_sub_atualizado_em?: string | null
           nf_sub_bling_id?: number | null
           nf_sub_erro?: string | null
@@ -38883,6 +38917,33 @@ export type Database = {
           },
         ]
       }
+      devolucao_email_xpm_destinatario: {
+        Row: {
+          ativo: boolean
+          criado_em: string
+          email: string
+          id: string
+          ordem: number
+          papel: string
+        }
+        Insert: {
+          ativo?: boolean
+          criado_em?: string
+          email: string
+          id?: string
+          ordem?: number
+          papel: string
+        }
+        Update: {
+          ativo?: boolean
+          criado_em?: string
+          email?: string
+          id?: string
+          ordem?: number
+          papel?: string
+        }
+        Relationships: []
+      }
       devolucao_etapa: {
         Row: {
           aplica_fiscal_acao: string[] | null
@@ -39056,6 +39117,125 @@ export type Database = {
           },
           {
             foreignKeyName: "devolucao_item_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_reembolso_loja"
+            referencedColumns: ["devolucao_id"]
+          },
+        ]
+      }
+      devolucao_nf_email_xpm: {
+        Row: {
+          assunto: string | null
+          copia: string[] | null
+          criado_em: string
+          devolucao_id: string
+          enviado_por: string | null
+          enviado_por_nome: string | null
+          erro: string | null
+          id: string
+          nf_chave: string | null
+          nf_numero: string | null
+          para: string[] | null
+          resend_id: string | null
+          status: string
+        }
+        Insert: {
+          assunto?: string | null
+          copia?: string[] | null
+          criado_em?: string
+          devolucao_id: string
+          enviado_por?: string | null
+          enviado_por_nome?: string | null
+          erro?: string | null
+          id?: string
+          nf_chave?: string | null
+          nf_numero?: string | null
+          para?: string[] | null
+          resend_id?: string | null
+          status: string
+        }
+        Update: {
+          assunto?: string | null
+          copia?: string[] | null
+          criado_em?: string
+          devolucao_id?: string
+          enviado_por?: string | null
+          enviado_por_nome?: string | null
+          erro?: string | null
+          id?: string
+          nf_chave?: string | null
+          nf_numero?: string | null
+          para?: string[] | null
+          resend_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "devolucao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_funil"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_retorno_pendente"
+            referencedColumns: ["devolucao_id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_trs_retorno"
+            referencedColumns: ["devolucao_id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_trs_retorno"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_devolucao_trs_retorno"
+            referencedColumns: ["devolucao_id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_devolucao_trs_retorno"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_em_pedido_cancelado"
+            referencedColumns: ["devolucao_id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
             columns: ["devolucao_id"]
             isOneToOne: false
             referencedRelation: "vw_reembolso_loja"
@@ -44668,6 +44848,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_fop_status_pendente"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "fornecedor_produto_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
             referencedColumns: ["sku"]
           },
           {
@@ -50363,6 +50550,13 @@ export type Database = {
             foreignKeyName: "importacao_invoice_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_invoice_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -50921,6 +51115,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_fop_status_pendente"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
             referencedColumns: ["sku"]
           },
           {
@@ -52173,6 +52374,13 @@ export type Database = {
             foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -53110,6 +53318,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_fop_status_pendente"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_romaneio_stage_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
             referencedColumns: ["sku"]
           },
           {
@@ -87214,6 +87429,13 @@ export type Database = {
             foreignKeyName: "produto_agrupamento_sku_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_agrupamento_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -88413,6 +88635,13 @@ export type Database = {
             foreignKeyName: "produto_kit_componente_componente_sku_fkey"
             columns: ["componente_sku"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
+            columns: ["componente_sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -88895,6 +89124,13 @@ export type Database = {
             foreignKeyName: "produto_loja_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_loja_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -89203,6 +89439,12 @@ export type Database = {
           url_800: string | null
           url_fonte: string | null
           url_original: string | null
+          video_bytes: number | null
+          video_duracao_s: number | null
+          video_erro: string | null
+          video_status: string | null
+          video_url: string | null
+          video_url_fonte: string | null
           vinculo: string
         }
         Insert: {
@@ -89230,6 +89472,12 @@ export type Database = {
           url_800?: string | null
           url_fonte?: string | null
           url_original?: string | null
+          video_bytes?: number | null
+          video_duracao_s?: number | null
+          video_erro?: string | null
+          video_status?: string | null
+          video_url?: string | null
+          video_url_fonte?: string | null
           vinculo: string
         }
         Update: {
@@ -89257,6 +89505,12 @@ export type Database = {
           url_800?: string | null
           url_fonte?: string | null
           url_original?: string | null
+          video_bytes?: number | null
+          video_duracao_s?: number | null
+          video_erro?: string | null
+          video_status?: string | null
+          video_url?: string | null
+          video_url_fonte?: string | null
           vinculo?: string
         }
         Relationships: []
@@ -93199,6 +93453,13 @@ export type Database = {
             foreignKeyName: "regularizacao_item_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "regularizacao_item_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -94508,6 +94769,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_fop_status_pendente"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "regularizacao_retorno_item_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
             referencedColumns: ["sku"]
           },
           {
@@ -100003,6 +100271,13 @@ export type Database = {
             columns: ["sku_canonico"]
             isOneToOne: false
             referencedRelation: "vw_fop_status_pendente"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "sku_depara_sku_canonico_fkey"
+            columns: ["sku_canonico"]
+            isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
             referencedColumns: ["sku"]
           },
           {
@@ -125332,6 +125607,13 @@ export type Database = {
             foreignKeyName: "xpm_termo_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "xpm_termo_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -137923,6 +138205,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_fop_status_pendente"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
             referencedColumns: ["sku"]
           },
           {
@@ -155992,6 +156281,13 @@ export type Database = {
             foreignKeyName: "fornecedor_produto_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "fornecedor_produto_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -159488,6 +159784,13 @@ export type Database = {
             foreignKeyName: "importacao_invoice_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_invoice_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -159964,6 +160267,13 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -160314,6 +160624,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_fop_status_pendente"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
             referencedColumns: ["sku"]
           },
           {
@@ -163415,6 +163732,55 @@ export type Database = {
             referencedColumns: ["codigo"]
           },
         ]
+      }
+      vw_midia_produto_gestao: {
+        Row: {
+          ativo: boolean | null
+          bling_lido_em: string | null
+          cod_cadastro: string | null
+          colecao: string | null
+          cor_nome: string | null
+          espelhado_em: string | null
+          foto_do_produto: boolean | null
+          foto_fonte: string | null
+          foto_origem: string | null
+          foto_principal_url: string | null
+          n_fotos: number | null
+          n_fotos_bling: number | null
+          n_fotos_copiadas: number | null
+          n_fotos_falha: number | null
+          n_proprias: number | null
+          n_videos: number | null
+          n_videos_copiados: number | null
+          nome_comercial: string | null
+          situacao: string | null
+          sku: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_produto_colecao"
+            columns: ["colecao"]
+            isOneToOne: false
+            referencedRelation: "produto_colecao_cad_dim"
+            referencedColumns: ["rotulo"]
+          },
+        ]
+      }
+      vw_midia_resumo: {
+        Row: {
+          arquivos_foto: number | null
+          arquivos_video: number | null
+          com_foto: number | null
+          com_video: number | null
+          falhas: number | null
+          mb_bucket: number | null
+          pendentes: number | null
+          produtos_ativos: number | null
+          sem_foto: number | null
+          so_cor_colecao: number | null
+          variantes_sem_vinculo: number | null
+        }
+        Relationships: []
       }
       vw_midia_sem_vinculo: {
         Row: {
@@ -166654,14 +167020,14 @@ export type Database = {
           },
           {
             foreignKeyName: "nfs_stage_plano_contas_id_fkey"
-            columns: ["categoria_id"]
+            columns: ["plano_contas_id"]
             isOneToOne: false
             referencedRelation: "plano_contas"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nfs_stage_plano_contas_id_fkey"
-            columns: ["plano_contas_id"]
+            columns: ["categoria_id"]
             isOneToOne: false
             referencedRelation: "plano_contas"
             referencedColumns: ["id"]
@@ -180910,6 +181276,13 @@ export type Database = {
             columns: ["componente_sku"]
             isOneToOne: false
             referencedRelation: "vw_fop_status_pendente"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
+            columns: ["componente_sku"]
+            isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
             referencedColumns: ["sku"]
           },
           {
@@ -200466,6 +200839,13 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["codigo_material"]
             isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["codigo_material"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -201553,6 +201933,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_fop_status_pendente"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_midia_produto_gestao"
             referencedColumns: ["sku"]
           },
           {
@@ -203639,6 +204026,7 @@ export type Database = {
           pedido_loja: string
         }[]
       }
+      fn_b81_instalar_carimbo: { Args: never; Returns: undefined }
       fn_b96_instalar_gatilho_observacao: { Args: never; Returns: undefined }
       fn_badges: {
         Args: never
@@ -204204,6 +204592,20 @@ export type Database = {
           p_valor_lido?: number
         }
         Returns: Json
+      }
+      fn_conciliacao_divergencia_celulas: {
+        Args: { p_sistema: string }
+        Returns: {
+          campo: string
+          cod_cadastro: string
+          colecao: string
+          fase: string
+          nome_comercial: string
+          rotulo_campo: string
+          sku: string
+          valor_destino: string
+          valor_sncf: string
+        }[]
       }
       fn_conciliacao_fila: { Args: never; Returns: Json }
       fn_conciliacao_pendencias_cadastro: { Args: never; Returns: Json }
@@ -204791,8 +205193,20 @@ export type Database = {
         Returns: Json
       }
       fn_devolucao_dados_nf: { Args: { p_devolucao_id: string }; Returns: Json }
+      fn_devolucao_definir_emitente: {
+        Args: { p_devolucao_id: string; p_emitente: string; p_motivo?: string }
+        Returns: Json
+      }
       fn_devolucao_descartar_vinculo: {
         Args: { p_motivo: string; p_vinculo_id: string }
+        Returns: Json
+      }
+      fn_devolucao_desistir: {
+        Args: { p_devolucao_id: string; p_motivo: string }
+        Returns: Json
+      }
+      fn_devolucao_desistir_info: {
+        Args: { p_devolucao_id: string }
         Returns: Json
       }
       fn_devolucao_desvincular_ressarcimento: {
@@ -204841,6 +205255,25 @@ export type Database = {
         Args: { p_devolucao_id: string; p_nf_original_id: string }
         Returns: boolean
       }
+      fn_devolucao_nf_email_xpm_fila: {
+        Args: never
+        Returns: {
+          devolucao_id: string
+          numero: string
+        }[]
+      }
+      fn_devolucao_nf_emitente: {
+        Args: { p_devolucao_id: string }
+        Returns: string
+      }
+      fn_devolucao_nf_emitente_info: {
+        Args: { p_devolucao_id: string }
+        Returns: Json
+      }
+      fn_devolucao_nf_emitente_sugerido: {
+        Args: { p_devolucao_id: string }
+        Returns: Json
+      }
       fn_devolucao_nf_registrar: {
         Args: {
           p_bling_id?: number
@@ -204875,6 +205308,10 @@ export type Database = {
           mov_id: string
           valor: number
         }[]
+      }
+      fn_devolucao_retorno_xpm: {
+        Args: { p_devolucao_id: string }
+        Returns: boolean
       }
       fn_devolucao_sugerir_vinculos: { Args: never; Returns: Json }
       fn_devolucao_trs_auto_marcar: {
@@ -206502,6 +206939,10 @@ export type Database = {
           p_transportadora_id: string
         }
         Returns: string
+      }
+      fn_processo_decisao_opcoes: {
+        Args: { p_tarefa_id: string }
+        Returns: Json
       }
       fn_processo_devolucao_avaliar: {
         Args: { p_dry_run?: boolean; p_incluir_inativos?: boolean }

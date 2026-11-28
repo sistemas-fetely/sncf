@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { rotulosCamposBling as rotulos, mostrarCampoBling as mostrarCampo } from "@/lib/acervo/rotulosCamposBling";
 import { CodProduto } from "@/components/produto/CodProduto";
 import { Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -239,43 +240,4 @@ export function CorrigirBlingLote({ produtos, onFeito, sempreVisivel = false, ro
       </DialogContent>
     </Dialog>
   </>;
-}
-
-const rotulos: Record<string, string> = {
-  nome: "Nome",
-  preco: "Preço",
-  gtin: "GTIN",
-  pesoLiquido: "Peso líquido (kg)",
-  pesoBruto: "Peso bruto (kg)",
-  largura: "Largura",
-  altura: "Altura",
-  profundidade: "Profundidade",
-  ncm: "NCM",
-  cest: "CEST",
-  situacao: "Situação do card",
-  grupoTributario: "Grupo tributário",
-  origem: "Origem fiscal",
-  marca: "Marca",
-  unidadeMedida: "Unidade das medidas",
-  gtinEmbalagem: "DUN (GTIN da caixa)",
-  itensPorCaixa: "Itens por caixa",
-};
-
-const unidadeMedidaRotulos: Record<string, string> = {
-  "1": "Metros",
-  "2": "Centímetros",
-  "3": "Milímetros",
-};
-
-function mostrarCampo(campo: string, v: unknown): string {
-  if (campo === "unidadeMedida") {
-    if (v === null || v === undefined || v === "") return "(vazio)";
-    return unidadeMedidaRotulos[String(v)] ?? "(vazio)";
-  }
-  return mostrar(v);
-}
-
-function mostrar(v: unknown): string {
-  if (v === null || v === undefined || v === "") return "—";
-  return String(v);
 }

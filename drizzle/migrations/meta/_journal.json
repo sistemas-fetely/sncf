@@ -855,6 +855,13 @@
       "when": 1795885704096,
       "tag": "0121_conciliacao_superficie_regra",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1795905504623,
+      "tag": "0122_conciliacao_divergencia_celulas",
+      "breakpoints": true
     }
   ]
 }

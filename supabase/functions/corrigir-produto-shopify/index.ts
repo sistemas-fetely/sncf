@@ -2,22 +2,21 @@
 // Mapa: sncf_documentacao slug `mapa-corrigir-shopify-conciliacao-v1`. Irmã de corrigir-produto-bling.
 // SISTEMA SUGERE / HUMANO DECIDE: dry_run é o default; só grava com dry_run explicitamente false.
 // Campos = os da regra shopify_cadastro_difere: preço, EAN, SKU do anúncio, peso, marca. Título fora.
+// Grade por célula (28/11/2026): campos restringe de_para e os dois planos; sem campos preserva o legado.
 // Nunca cria anúncio. FAIL-LOUD por SKU + integracoes_sync_log.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders as cors } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3.25.76";
+import { CAMPOS_SHOPIFY, campoPermitido, planejarCamposShopify, mesclarVarianteEspelho } from "./campos.ts";
 import { makeShopifyAdmin } from "../_shared/shopify/admin-client.ts";
 import { mapaCodigoExterno, exigirCodigoExterno } from "../_shared/produto-codigo.ts";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const TETO = 50;
 const ACAO = "acao.produto_corrigir_externo";
-const TOL_PESO_G = 1;
+const Body = z.object({ skus: z.array(z.string().trim().min(1).max(255)).min(1).max(TETO), dry_run: z.boolean().optional(), campos: z.array(z.enum(CAMPOS_SHOPIFY)).optional() });
 
 // deno-lint-ignore no-explicit-any
 type Linha = any;
@@ -40,7 +39,6 @@ const M_PROD = `mutation($input: ProductUpdateInput!) {
   productUpdate(product: $input) { product { id vendor } userErrors { field message } }
 }`;
 
-const FATOR_G: Record<string, number> = { GRAMS: 1, KILOGRAMS: 1000, OUNCES: 28.349523125, POUNDS: 453.59237 };
 const txt = (v: unknown) => (v === null || v === undefined ? "" : String(v).trim());
 const soDig = (v: unknown) => txt(v).replace(/\D/g, "");
 const semZero = (v: unknown) => soDig(v).replace(/^0+/, "");
@@ -54,7 +52,9 @@ const idNumerico = (gid: unknown): string | null => {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const t0 = Date.now();
-  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return json({ ok: false, erro: "Configuração ausente." }, 500);
+  const supabase = createClient(url, key);
 
   const auth = req.headers.get("Authorization");
   if (!auth) return json({ ok: false, erro: "Não autorizado" }, 401);
@@ -64,14 +64,11 @@ Deno.serve(async (req) => {
   const { data: pode } = await supabase.rpc("usuario_tem_acao", { p_slug: ACAO, p_user_id: userId });
   if (!pode) return json({ ok: false, erro: `Sem permissão para esta ação (${ACAO}).` }, 403);
 
-  let body: Linha = {};
-  try { body = await req.json(); } catch { /* sem body */ }
-  const skus: string[] = Array.isArray(body?.skus)
-    ? [...new Set<string>(body.skus.map((s: unknown) => String(s).trim()).filter(Boolean))]
-    : [];
-  const dryRun = body?.dry_run === false ? false : true;
-  if (!skus.length) return json({ ok: false, erro: "Informe ao menos um SKU em skus." }, 400);
-  if (skus.length > TETO) return json({ ok: false, erro: `Teto de ${TETO} SKUs por chamada (recebido ${skus.length}).` }, 400);
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return json({ ok: false, erro: parsed.error.flatten() }, 400);
+  const body = parsed.data;
+  const skus = [...new Set(body.skus)];
+  const dryRun = body.dry_run !== false;
 
   const resultados: Resultado[] = [];
   try {
@@ -88,6 +85,7 @@ Deno.serve(async (req) => {
     const skusPorProduto = new Map<string, string[]>();
     // Peso gravado no Shopify → espelho shopify_variante_peso (lido pela Conciliação).
     const pesoPlanejado = new Map<string, { produtoId: string; invId: string; peso_g: number }>();
+    const espelhos = new Map<string, { sku: string; atual: Linha; input: Record<string, unknown>; peso: number | null; invId: string | null; vendor: string }[]>();
 
     const codigosPorSku = await mapaCodigoExterno(supabase, skus);
     for (const sku of skus) {
@@ -111,47 +109,14 @@ Deno.serve(async (req) => {
       if (!v) { resultados.push({ sku, status: "sem_anuncio" }); continue; }
 
       const produtoId: string = v.product.id;
-      const de_para: DePara[] = [];
-      const inputVar: Linha = { id: v.id };
-      const inv: Linha = {};
-
-      // Preço
-      const preco = f.preco_varejo === null || f.preco_varejo === undefined ? null : Number(f.preco_varejo);
-      if (preco !== null && Number.isFinite(preco) && preco > 0 && Math.abs(Number(v.price) - preco) > 0.005) {
-        de_para.push({ campo: "Preço", shopify: v.price, novo: preco.toFixed(2) });
-        inputVar.price = preco.toFixed(2);
-      }
-      // Código de barras
-      if (ean && semZero(v.barcode) !== semZero(ean)) {
-        de_para.push({ campo: "Código de barras", shopify: v.barcode ?? null, novo: txt(f.ean) });
-        inputVar.barcode = txt(f.ean);
-      }
-      // SKU do anúncio (achado por EAN com outro SKU)
-      if (txt(v.sku).toUpperCase() !== codigo_externo.toUpperCase()) {
-        de_para.push({ campo: "SKU do anúncio", shopify: v.sku ?? null, novo: codigo_externo });
-        inv.sku = codigo_externo;
-      }
-      // Peso
-      const pesoSncf = f.peso_g === null || f.peso_g === undefined ? null : Number(f.peso_g);
-      const w = v.inventoryItem?.measurement?.weight;
-      const pesoLoja = w && FATOR_G[w.unit] !== undefined && w.value !== null ? Number(w.value) * FATOR_G[w.unit] : null;
-      if (pesoSncf !== null && pesoSncf > 0 && (pesoLoja === null || Math.abs(pesoLoja - pesoSncf) > TOL_PESO_G)) {
-        de_para.push({ campo: "Peso (g)", shopify: pesoLoja === null ? null : Math.round(pesoLoja * 1000) / 1000, novo: pesoSncf });
-        inv.measurement = { weight: { unit: "GRAMS", value: pesoSncf } };
-        const invId = idNumerico(v.inventoryItem?.id);
-        if (invId) pesoPlanejado.set(sku, { produtoId, invId, peso_g: pesoSncf });
-      }
-      if (Object.keys(inv).length > 0) inputVar.inventoryItem = inv;
-
-      // Marca (por produto)
-      const marca = txt(f.marca);
-      if (marca) {
-        const vendorLoja = txt(v.product.vendor);
-        const mfLoja = txt(v.product.marca?.value);
-        const p = planoProduto.get(produtoId) ?? {};
-        if (vendorLoja !== marca) { de_para.push({ campo: "Marca (fabricante)", shopify: v.product.vendor ?? null, novo: marca }); p.vendor = marca; }
-        if (mfLoja !== marca) { de_para.push({ campo: "Marca (metacampo)", shopify: v.product.marca?.value ?? null, novo: marca }); p.marca = marca; }
-        if (p.vendor || p.marca) planoProduto.set(produtoId, p);
+      const { de_para, inputVar, produto, peso_g, peso_loja } = planejarCamposShopify(f, v, codigo_externo, body.campos);
+      if (produto.vendor || produto.marca) planoProduto.set(produtoId, { ...(planoProduto.get(produtoId) ?? {}), ...produto });
+      const invId = idNumerico(v.inventoryItem?.id);
+      if (invId && peso_g !== undefined) pesoPlanejado.set(sku, { produtoId, invId, peso_g });
+      if (!dryRun && body.campos !== undefined) {
+        const es = espelhos.get(produtoId) ?? [];
+        es.push({ sku, atual: v, input: inputVar, peso: peso_g ?? peso_loja, invId, vendor: produto.vendor ?? v.product.vendor });
+        espelhos.set(produtoId, es);
       }
 
       if (de_para.length === 0) { resultados.push({ sku, status: "sem_mudanca", produto: v.product.title }); continue; }
@@ -201,13 +166,49 @@ Deno.serve(async (req) => {
       }
       for (const r of resultados) if (r.status === "pendente") r.status = "corrigido";
 
+      // Grade: reflita só campos selecionados e confirmados, inclusive quando a
+      // leitura ao vivo já os encontrou iguais. Sem isto Preço/EAN/SKU reapareciam
+      // até o pull diário. CAS preserva um pull concorrente; falha fica explícita.
+      if (body.campos !== undefined) {
+        const camposSelecionados = body.campos;
+        for (const [produtoId, es] of espelhos) {
+          const confirmados = es.filter(e => resultados.some(r => r.sku === e.sku && ['corrigido', 'sem_mudanca'].includes(r.status)));
+          if (!confirmados.length) continue;
+          try {
+            const id = idNumerico(produtoId);
+            if (!id) throw new Error('ID do produto Shopify inválido para espelhar.');
+            const atual = await supabase.from('shopify_produtos').select('variants,updated_at').eq('shopify_id', id).single();
+            if (atual.error) throw atual.error;
+            let variants = atual.data?.variants ?? [];
+            for (const e of confirmados) variants = mesclarVarianteEspelho(variants, e.atual, e.input, camposSelecionados);
+            const patch: Linha = { variants, updated_at: new Date().toISOString() };
+            if (campoPermitido('Marca (fabricante)', camposSelecionados)) patch.vendor = confirmados[0]?.vendor;
+            const gravado = await supabase.from('shopify_produtos').update(patch).eq('shopify_id', id).eq('updated_at', atual.data?.updated_at).select('shopify_id');
+            if (gravado.error) throw gravado.error;
+            if (!gravado.data?.length) throw new Error('Espelho Shopify mudou durante a correção. Atualize e tente de novo.');
+            if (campoPermitido('Peso (g)', camposSelecionados)) {
+              const pesos = confirmados.filter(e => e.invId && e.peso !== null).map(e => ({ inventory_item_id: e.invId, peso_g: e.peso, lido_em: new Date().toISOString() }));
+              if (pesos.length) {
+                const gravadoPeso = await supabase.from('shopify_variante_peso').upsert(pesos, { onConflict: 'inventory_item_id' });
+                if (gravadoPeso.error) throw gravadoPeso.error;
+              }
+            }
+          } catch (e) {
+            for (const x of confirmados) {
+              const r = resultados.find(r => r.sku === x.sku);
+              if (r) { r.status = 'erro'; r.erro = `Shopify confirmado, mas espelho falhou: ${(e as Error).message}`; }
+            }
+          }
+        }
+      }
+
       const ok = resultados.filter((r) => r.status === "corrigido").length;
       const erro = resultados.filter((r) => r.status === "erro").length;
       const { error: logErr } = await supabase.from("integracoes_sync_log").insert({
         sistema: "shopify", tipo: "corrigir_produto_shopify",
         status: erro === 0 ? "sucesso" : ok > 0 ? "parcial" : "erro",
         registros_atualizados: ok, registros_erro: erro, iniciado_por: userId, duracao_ms: Date.now() - t0,
-        detalhes: JSON.stringify({ skus, resultados }),
+        detalhes: JSON.stringify({ skus, campos: body.campos, resultados }),
       });
       if (logErr) return json({ ok: false, erro: `Correções aplicadas, mas o log falhou: ${logErr.message}`, resultados }, 500);
     }

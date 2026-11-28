@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Divergências: RPC estruturada 0122, grades Bling/Shopify e aplicação pelo conjunto exato de campos; duas edges implantadas para espelhos/células confirmadas sumirem. 40 testes frontend + 39 Bling, Deno e compilação OK; prévia real Shopify (01441/Peso) conferida sem aplicar; confirmação/sucesso/erro testados com respostas simuladas, XPM/ML preservados; sem publicar o front.
 - [x] Devolução: desfechos de Cancelar pela RPC pronta; testes de nada pago/pago e envio sem ressarcimento aprovados; tarefa real mostra Sem ressarcimento/Troca, sem confirmar decisão.
 - [x] Devolução: Cancelar devolução com bloqueio pela RPC, motivo, permissão existente e atualização/fechamento; 50 testes e compilação OK, DEV-B2C-1671 conferida sem confirmar; sem banco/publicação.
 - [x] Conciliação Novos: cadeia resolvida até conteúdo e propostas confirmadas filtradas na fonte compartilhada; leitor implantado; 28 testes; sessão real confirmou 207 nascimentos + 1 reserva, Ajustes 1 e ambos avisos v2, sem aplicar propostas/publicar.

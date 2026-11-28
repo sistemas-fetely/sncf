@@ -1,3 +1,4 @@
+// Divergências: grade por célula (28/11/2026) — Bling e Shopify; XPM e ML na lista até ganharem filtro por campo.
 import { lerPropostas } from './nascimentoCatalogo';
 
 export type AbaConciliacao = 'novos' | 'ajustes' | 'saida';

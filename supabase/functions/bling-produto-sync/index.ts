@@ -102,6 +102,15 @@ Deno.serve(async (req) => {
       const fotos = await fotosEmLote(sb, [...fichas.values()].map((f: any) => f.cod_cadastro));
       await garantirGrupos();
       const escrever = body.acao === "corrigir";
+      // Grade por célula: a correção ao vivo resolve só as células confirmadas
+      // da última comparação; sem isto elas voltavam pendentes após invalidar.
+      const ultimaR = escrever && body.campos !== undefined ? await sb.from("bling_produto_sync_execucao").select("id").in("status", ["comparado", "concluido", "aplicando"]).order("criado_em", { ascending: false }).order("id", { ascending: false }).limit(1) : null;
+      if (ultimaR) check(ultimaR);
+      const ultimaId = ultimaR?.data?.[0]?.id;
+      const resolverCelulas = async (sku: string, confirmados: string[]) => {
+        if (!ultimaId || !confirmados.length) return;
+        check(await sb.from("bling_produto_sync_item").update({ status: "aplicado", erro: null, atualizado_em: agora() }).eq("execucao_id", ultimaId).eq("sku", sku).eq("status", "pendente").in("campo", confirmados));
+      };
       const resultados = await emParalelo(skus, PARALELO, async (sku) => {
         const ficha = fichas.get(sku);
         if (!ficha) return { sku, status: "erro", erro: "SKU não encontrado no SNCF." };
@@ -118,17 +127,23 @@ Deno.serve(async (req) => {
             for (const d of difs.filter((x) => x.campo === "grupoTributario")) { try { montarPatch([d], fonte, ctx); } catch (e) { avisos.push(msg(e)); } }
             return { sku, bling_id: r.bling_id, status: difs.length ? "tem_diferenca" : "sem_diferenca", de_para: difs.map(deParaDe), avisos };
           }
-          const sel = body.campos ? difs.filter((d) => body.campos!.includes(d.campo)) : difs;
-          if (!sel.length) return { sku, bling_id: r.bling_id, status: "sem_diferenca", aplicados: [], avisos };
+          const camposPedidos = body.campos;
+          const sel = camposPedidos ? difs.filter((d) => camposPedidos.includes(d.campo)) : difs;
+          if (!sel.length) {
+            await resolverCelulas(sku, camposPedidos ?? []);
+            return { sku, bling_id: r.bling_id, status: "sem_diferenca", aplicados: [], avisos };
+          }
           const pedidos = sel.map((d) => d.campo);
           const patch = montarPatch(sel, fonte, ctx, r.detalhe);
           await bl.patch(`/produtos/${encodeURIComponent(r.bling_id)}`, patch);
-          const { depois, restantes } = await confirmarAposPatch(async () => (await bl.get(`/produtos/${encodeURIComponent(r.bling_id!)}`))?.data, fonte, campos, ctx, pedidos, avisos);
+          const blingId = r.bling_id;
+          const { depois, restantes } = await confirmarAposPatch(async () => (await bl.get(`/produtos/${encodeURIComponent(blingId)}`))?.data, fonte, campos, ctx, pedidos, avisos);
           if (!depois?.id) throw new Error("PATCH concluído, mas leitura de confirmação vazia.");
           confirmarCodigo(depois, codigo, r.bling_id);
           const e2 = await espelho(r.bling_id, depois, true); if (e2) avisos.push(e2);
           if (restantes.length) throw new Error(`Bling não confirmou os campos: ${restantes.map((d) => d.campo).join(", ")}`);
           fiscaisPreservados(r.detalhe, depois, pedidos);
+          await resolverCelulas(sku, camposPedidos ?? pedidos);
           return { sku, bling_id: r.bling_id, status: "ok", aplicados: pedidos, avisos };
         } catch (e) { return { sku, status: "erro", erro: msg(e), avisos }; }
       });
