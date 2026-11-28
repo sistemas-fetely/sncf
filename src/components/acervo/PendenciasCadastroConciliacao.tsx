@@ -16,7 +16,7 @@ export function PendenciasCadastroConciliacao({ linhas, carregando, erro }: { li
   const grupos = agruparPendencias(linhas);
   return <section className="rounded-md border bg-card" aria-label="Pendências de cadastro">
     <div className="border-b px-4 py-3">
-      <h3 className="font-semibold">Pendências de cadastro · {carregando ? "…" : linhas.length}</h3>
+      <h3 className="font-medium">Pendências de cadastro · {carregando ? "…" : linhas.length}</h3>
       <p className="text-xs text-muted-foreground">Cadastro incompleto no próprio SNCF. Corrija na planilha ou no lugar indicado em cada regra.</p>
     </div>
     {erro && <Alert variant="destructive" className="m-3"><AlertDescription>Não foi possível carregar as pendências de cadastro: {erro.message}</AlertDescription></Alert>}

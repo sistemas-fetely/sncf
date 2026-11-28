@@ -123,10 +123,10 @@ export function BotaoRegua({ linhas }: { linhas: LinhaReposicaoTabela[] }) {
     <Button variant="outline" size="sm" className="h-9" onClick={() => setAberto(true)}><SlidersHorizontal className="mr-2 h-4 w-4" />Régua</Button>
     <Sheet open={aberto} onOpenChange={setAberto}><SheetContent className="w-full overflow-y-auto sm:max-w-xl">
       <SheetHeader><SheetTitle>Régua de reposição</SheetTitle></SheetHeader>
-      <section className="mt-4 space-y-2"><h3 className="text-sm font-semibold">Régua por classe</h3><p className="text-xs text-muted-foreground">Vale para todos os produtos da classe que não têm mín/teto manual.</p>
+      <section className="mt-4 space-y-2"><h3 className="text-sm font-medium">Régua por classe</h3><p className="text-xs text-muted-foreground">Vale para todos os produtos da classe que não têm mín/teto manual.</p>
         {regua.error ? <p className="text-xs text-destructive">{formatError(regua.error)}</p> : <table className="w-full text-xs"><thead><tr className="text-left text-muted-foreground"><th className="p-2">Classe</th><th className="p-2">Mín</th><th className="p-2">Teto</th><th className="p-2">Teto = mín + inner</th><th /></tr></thead><tbody>{(regua.data ?? []).map(r => <LinhaRegua key={`${r.classe}-${r.minimo}-${r.teto}-${r.teto_mais_inner}`} r={r} />)}{regua.isLoading && <tr><td colSpan={5} className="p-2 text-muted-foreground">Carregando…</td></tr>}</tbody></table>}
       </section>
-      <section className="mt-6 space-y-2"><h3 className="text-sm font-semibold">Mín/Teto manual por produto</h3>
+      <section className="mt-6 space-y-2"><h3 className="text-sm font-medium">Mín/Teto manual por produto</h3>
         <Input className="h-9" placeholder="Buscar código ou nome (todos os produtos)" value={busca} onChange={e => setBusca(e.target.value)} />
         {!lista.length ? <p className="text-xs text-muted-foreground">{busca ? "Nenhum produto encontrado." : "Nenhum produto com mín/teto manual."}</p> : <ul>{lista.map(l => <LinhaExcecao key={l.sku} l={l} />)}</ul>}
       </section>

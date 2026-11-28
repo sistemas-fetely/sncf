@@ -65,7 +65,7 @@ export function ProdutosNovosCatalogo({ totais, leituraId }: { totais: unknown; 
     {erroFop && <Alert variant="destructive"><AlertDescription className="whitespace-pre-wrap break-words">Os produtos nasceram no SNCF, mas o registro no FOP falhou e eles ficaram pendentes de FOP: {erroFop}</AlertDescription></Alert>}
     {resultadoFop.length > 0 && <div className="rounded-md border bg-card p-3 card-shadow"><ResultadoRegistroFop resultado={resultadoFop} /></div>}
     <div className="max-w-full overflow-hidden rounded-md border bg-card card-shadow"><div className="flex flex-wrap items-center justify-between gap-2 border-b p-3">
-      <div><h3 className="font-semibold">Produtos novos · Códigos e EAN</h3><p className="text-xs text-muted-foreground">Vindos da planilha v2. O par código↔EAN e o inner vêm da aba Códigos e EAN; nada é gravado até você confirmar.</p></div>
+      <div><h3 className="font-medium">Produtos novos · Códigos e EAN</h3><p className="text-xs text-muted-foreground">Vindos da planilha v2. O par código↔EAN e o inner vêm da aba Códigos e EAN; nada é gravado até você confirmar.</p></div>
       <BotaoGuardado slug="acao.produto_importar_planilha_cadastro" rotuloAcao="Conferir produtos novos" size="sm" disabled={vazio || rodando} onClick={() => void conferir()}><Sparkles className="mr-2 h-4 w-4" />{rodando && !previa ? 'Conferindo…' : `Conferir (${lote.p_produtos.length} nasc. · ${lote.p_cartorio.length} cartório)`}</BotaoGuardado>
     </div>
     {erro && !previa && <Alert variant="destructive"><AlertDescription className="whitespace-pre-wrap break-words">{erro}</AlertDescription></Alert>}

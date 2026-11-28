@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { Loader2, Mail } from "lucide-react";
 import { toast } from "sonner";
+import { formatError } from "@/lib/format-error";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -62,7 +63,7 @@ export function EnviarNfXpm({ devolucaoId, onMudou }: { devolucaoId: string; onM
       toast.success(`NF enviada à XPM (${(data.para ?? []).join(", ")})`);
       setConfirmar(false);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(formatError(e));
     } finally {
       setEnviando(false);
       await Promise.all([

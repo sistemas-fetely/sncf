@@ -156,7 +156,7 @@ function ContaMercadoLivre({ conta, segredos, lendo, erro }: { conta: ContaML; s
     </CardHeader>
     <CardContent className="space-y-6">
       <section className="space-y-3">
-        <h3 className="text-sm font-semibold">Passo 1 · Aplicação</h3>
+        <h3 className="text-sm font-medium">Passo 1 · Aplicação</h3>
         <CampoSegredo id={`meli-id-${conta.codigo}`} rotulo="App ID" nome={conta.segredo_client_id} descricao={`${conta.rotulo} — App ID (client_id)`} linha={linhaId} lendo={lendo} erro={erro} />
         <CampoSegredo id={`meli-secret-${conta.codigo}`} rotulo="Secret Key" nome={conta.segredo_client_secret} descricao={`${conta.rotulo} — Secret Key (client_secret)`} linha={linhaSecret} lendo={lendo} erro={erro} />
         <p className="text-sm text-muted-foreground">Cadastre estas duas URLs na aplicação do Mercado Livre.</p>
@@ -166,7 +166,7 @@ function ContaMercadoLivre({ conta, segredos, lendo, erro }: { conta: ContaML; s
         </div>
       </section>
       <section className="space-y-3">
-        <h3 className="text-sm font-semibold">Passo 2 · Conectar</h3>
+        <h3 className="text-sm font-medium">Passo 2 · Conectar</h3>
         <div className="flex flex-wrap gap-2">
           <Button disabled={!prontoParaConectar || conectar.isPending} onClick={() => conectar.mutate()}>
             {conectar.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Conectar ao Mercado Livre

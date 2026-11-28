@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { formatError } from "@/lib/format-error";
 import { X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEstadoTela } from "@/lib/navegacao";
@@ -100,7 +101,7 @@ export function VisaoCustoFrete({ transportadoraId }: { transportadoraId: string
         qc.invalidateQueries({ queryKey: ["faturas-frete", transportadoraId] }),
       ]);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(formatError(e));
     } finally { setSalvando(false); }
   }
 

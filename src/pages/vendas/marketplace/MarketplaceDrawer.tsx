@@ -90,7 +90,7 @@ export function MarketplaceDrawer({ pedido: p, recebivel, onClose, onTransporte,
       {freteMkt != null && <Linha label="− Frete marketplace" valor={<Valor v={pos(freteMkt)} bling={recebivel ? pos(p.frete_marketplace) : undefined} />} />}
       {recebivel && naoZero(recebivel.mp_parcelamento) && <Linha label="− Parcelamento" valor={dinheiro(pos(recebivel.mp_parcelamento))} />}
       {recebivel && naoZero(recebivel.mp_impostos) && <Linha label="− Impostos" valor={dinheiro(pos(recebivel.mp_impostos))} />}
-      <div className="font-semibold"><Linha label={recebivel ? 'Líquido a receber' : 'Líquido estimado'} valor={recebivel ? <Valor v={recebivel.mp_liquido} bling={p.liquido_estimado} /> : dinheiro(p.liquido_estimado)} /></div>
+      <div className="font-medium"><Linha label={recebivel ? 'Líquido a receber' : 'Líquido estimado'} valor={recebivel ? <Valor v={recebivel.mp_liquido} bling={p.liquido_estimado} /> : dinheiro(p.liquido_estimado)} /></div>
     </Bloco>
 
     <Dobra aberto={temRastreio} resumo={<>Entrega · {[p.servico_marketplace, temRastreio ? (p.rastreio_status ?? p.rastreio_codigo) : 'sem rastreio ainda'].filter(Boolean).join(' · ')}</>}>
