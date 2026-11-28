@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { comparar, montarPatch, fotosDoBling, exigirEscrita, dentroDoFiltro, confirmarCodigo, confirmarAposPatch, type Campo } from "./regras.ts";
+import { comparar, montarPatch, fotosDoBling, exigirEscrita, dentroDoFiltro, confirmarCodigo, confirmarAposPatch, decidirEnvioFotos, type Campo } from "./regras.ts";
 import { innerConfirmado } from "./inner.ts";
 const campos: Campo[] = [
   { campo: "pesoBruto", origem: "peso_g", destino: "pesoBruto", tipo: "numero", divisor: 1000 },
@@ -13,6 +13,29 @@ const campos: Campo[] = [
   { campo: "itensPorCaixa", origem: "inner_qtd", destino: "itensPorCaixa", tipo: "numero" },
 ];
 describe("Cadastro SNCF → Bling F1", () => {
+  test("massa envia fotos somente se o GET fresco tem zero fotos", () => {
+    for (const acao of ["aplicar", "automatico"]) {
+      expect(decidirEnvioFotos(acao, {})).toEqual({ status: "enviar", erro: null });
+      expect(decidirEnvioFotos(acao, { midia: { imagens: { externas: [], internas: [], imagensURL: [] } } })).toEqual({ status: "enviar", erro: null });
+    }
+  });
+  test("massa ignora uma ou mais fotos em qualquer fonte do Bling", () => {
+    for (const acao of ["aplicar", "automatico"]) for (const fonte of ["externas", "internas", "imagensURL"]) for (const links of [[{ link: "a" }], [{ link: "a" }, { link: "b" }]]) {
+      expect(decidirEnvioFotos(acao, { midia: { imagens: { [fonte]: links } } })).toEqual({
+        status: "ignorado", erro: "Bling já tem fotos — envio em massa só preenche produto vazio; corrigir um a um.",
+      });
+    }
+  });
+  test("corrigir e previa mantêm fotos elegíveis mesmo com fotos existentes", () => {
+    for (const acao of ["corrigir", "previa"]) expect(decidirEnvioFotos(acao, { midia: { imagens: { internas: [{ link: "a" }] } } })).toEqual({ status: "enviar", erro: null });
+  });
+  test("ignorar fotos deixa outros campos do SKU no PATCH", () => {
+    const fonte = { fotos: ["nova1", "nova2"], marca: "Fetely" };
+    const atual = { midia: { imagens: { internas: [{ link: "antiga" }] } } };
+    const difs = comparar(fonte, atual, [...campos.filter((c) => c.campo === "marca"), { campo: "fotos", origem: "fotos", destino: "midia.imagens.externas", tipo: "fotos" }]);
+    const decisao = decidirEnvioFotos("aplicar", atual);
+    expect(montarPatch(difs.filter((d) => d.campo !== "fotos" || decisao.status === "enviar"), fonte)).toEqual({ marca: "Fetely" });
+  });
   test("peso_g/1000 vai nos dois pesos em kg", () => { expect(montarPatch(comparar({ peso_g: 250 }, {}, campos))).toEqual({ pesoBruto: 0.25, pesoLiquido: 0.25 }); });
   test("dimensões completas em cm", () => { const fonte = { altura_cm: 12, largura_cm: 20, profundidade_cm: 3 }; expect(montarPatch(comparar(fonte, {}, campos), fonte)).toEqual({ dimensoes: { altura: 12, largura: 20, profundidade: 3, unidadeMedida: 1 } }); });
   test("EAN preserva zeros e mapeia para gtin", () => { expect(montarPatch(comparar({ ean: "0631911283932" }, {}, campos))).toEqual({ gtin: "0631911283932" }); });

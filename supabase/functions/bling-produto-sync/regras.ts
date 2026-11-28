@@ -79,6 +79,12 @@ export function fotosDoBling(bling: Record<string, any>): string[] {
   return [...new Set([...ler(im?.externas), ...ler(im?.internas), ...ler(im?.imagensURL)])];
 }
 export const contagemFotosBling = (bling: Record<string, any>) => fotosDoBling(bling).length;
+export const ERRO_FOTOS_MASSA = "Bling já tem fotos — envio em massa só preenche produto vazio; corrigir um a um.";
+/** Regra Flávio (28/11/2026): decidir pelo GET fresco, nunca pela foto da comparação. */
+export function decidirEnvioFotos(acao: string, atual: Record<string, any>): { status: "enviar" | "ignorado"; erro: string | null } {
+  const ignorar = (acao === "aplicar" || acao === "automatico") && contagemFotosBling(atual) > 0;
+  return ignorar ? { status: "ignorado", erro: ERRO_FOTOS_MASSA } : { status: "enviar", erro: null };
+}
 export const resumoFotos = (l: string[]) => l.length ? `${l.length} foto${l.length > 1 ? "s" : ""} · ${l[0]}` : "sem fotos";
 export function comparar(fonte: Record<string, any>, bling: Record<string, any>, campos: Campo[], ctx: Contexto = {}): Diferenca[] {
   const diferencas = campos.flatMap((c): Diferenca[] => {

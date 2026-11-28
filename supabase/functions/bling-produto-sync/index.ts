@@ -1,4 +1,6 @@
 // Repositório de Mídia · F3 (mapa-repositorio-midia-v1, 28/11/2026): fotos de produto_midia entram como campo fotos.
+// Regra Flávio (28/11/2026): aplicar/automatico só preenchem fotos quando o GET fresco do Bling tem zero imagens;
+// com fotos existentes, o campo fica ignorado e os demais seguem. previa/corrigir podem sobrescrever como antes.
 // BLING-MOTOR-UNICO-2 (26/11/2026): único motor que lê e escreve cadastro de produto no Bling.
 // Ações: diff (segundo plano encadeado) · incremental (diff só do que mudou) · aplicar (envio em massa só de sobrescreve=true)
 // · previa/corrigir (até 20 skus, ao vivo) · consultar · automatico (fila).
@@ -9,7 +11,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3.25.76";
 import { BlingHttpError, ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
 import { carregarFaseDestino, carregarGruposBling } from "../_shared/bling/montar-valores-produto.ts";
-import { comparar, montarPatch, confirmarAposPatch, exigirEscrita, dentroDoFiltro, confirmarCodigo, camposDoBanco, camposEmMassa, enriquecerFonte, fiscaisPreservados, ROTULOS, AVISO_FOTOS_PROCESSANDO, type Contexto, type Diferenca } from "./regras.ts";
+import { comparar, montarPatch, confirmarAposPatch, exigirEscrita, dentroDoFiltro, confirmarCodigo, camposDoBanco, camposEmMassa, enriquecerFonte, fiscaisPreservados, decidirEnvioFotos, ROTULOS, AVISO_FOTOS_PROCESSANDO, type Contexto, type Diferenca } from "./regras.ts";
 import { resolverProduto, codigoBling } from "./resolver.ts";
 import { fonteComInner, innersEmLote } from "./inner.ts";
 import { fotosEmLote, fotosParaBling } from "../_shared/bling/fotos-produto.ts";
@@ -273,6 +275,12 @@ Deno.serve(async (req) => {
         const codigo = codigoBling(fonteR.data);
         const atual = (await bl.get(`/produtos/${encodeURIComponent(blingId)}`))?.data;
         confirmarCodigo(atual, codigo, blingId);
+        const decisaoFotos = decidirEnvioFotos(body.acao, atual);
+        if (camposSelecionados.includes("fotos") && decisaoFotos.status === "ignorado") {
+          check(await sb.from("bling_produto_sync_item").update({ status: "ignorado", erro: decisaoFotos.erro, atualizado_em: agora() })
+            .eq("execucao_id", execucaoId).eq("sku", sku).eq("campo", "fotos").eq("status", "pendente"));
+          camposSelecionados = camposSelecionados.filter((c: string) => c !== "fotos");
+        }
         const frescas = comparar(fonte, atual, campos, ctx);
         const aplicar = frescas.filter((d) => camposSelecionados.includes(d.campo));
         const patch = montarPatch(aplicar, fonte, ctx, atual);
@@ -291,11 +299,12 @@ Deno.serve(async (req) => {
         fiscaisPreservados(atual, detalhe, camposSelecionados);
         const espelhoAviso = await espelho(blingId, detalhe, true);
         if (espelhoAviso) console.warn("Espelho Bling:", sku, espelhoAviso);
-        check(await sb.from("bling_produto_sync_item").update({ status: "aplicado", erro: null, atualizado_em: agora() }).eq("execucao_id", execucaoId).eq("sku", sku).eq("status", "pendente").in("campo", camposSelecionados));
+        if (camposSelecionados.length) check(await sb.from("bling_produto_sync_item").update({ status: "aplicado", erro: null, atualizado_em: agora() }).eq("execucao_id", execucaoId).eq("sku", sku).eq("status", "pendente").in("campo", camposSelecionados));
         if (avisosFotos.length) check(await sb.from("bling_produto_sync_item").update({ erro: AVISO_FOTOS_PROCESSANDO, atualizado_em: agora() }).eq("execucao_id", execucaoId).eq("sku", sku).eq("campo", "fotos").eq("status", "aplicado"));
         const saldoR = await sb.from("bling_produto_sync_item").select("campo", { count: "exact", head: true }).eq("execucao_id", execucaoId).eq("sku", sku).neq("status", "aplicado"); check(saldoR);
         check(await sb.from("bling_produto_sync_produto").update({ status: saldoR.count ? "comparado" : "aplicado", erro: espelhoAviso }).eq("execucao_id", execucaoId).eq("sku", sku));
-        resultados.push({ sku, bling_id: blingId, patch, status: "aplicado", espelho_aviso: espelhoAviso });
+        resultados.push({ sku, bling_id: blingId, patch, status: camposSelecionados.length ? "aplicado" : "ignorado", espelho_aviso: espelhoAviso,
+          ...(itens.some((i: any) => i.campo === "fotos") && decisaoFotos.status === "ignorado" ? { fotos_ignoradas: decisaoFotos.erro } : {}) });
         const filaSku = fila.find((f) => f.sku === sku);
         if (filaSku) check(await sb.from("bling_produto_sync_fila").update({ status: "aplicado", execucao_id: execucaoId }).eq("sku", sku).eq("versao", filaSku.versao));
       } catch (e) {
