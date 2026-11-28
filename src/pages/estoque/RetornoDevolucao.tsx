@@ -55,6 +55,7 @@ import { mostrarRessarcimentoExtrato } from "@/lib/devolucao/ressarcimentoExtrat
 import { DeclararCancelamentoDialog } from "@/components/devolucao/DeclararCancelamentoDialog";
 import { BlocoFiscalDevolucao } from "@/components/devolucao/FiscalDevolucao";
 import { EnviarNfXpm } from "@/components/devolucao/EnviarNfXpm";
+import { EmitenteNfRetorno } from "@/components/devolucao/EmitenteNfRetorno";
 import { chamarRascunhoNfDevolucao } from "@/components/devolucao/NfDevolucaoBloco";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ItensGavetaDevolucao } from "@/components/devolucao/ItensGavetaDevolucao";
@@ -535,6 +536,7 @@ export default function RetornoDevolucao() {
                               {(d.fiscal_acao || d.nf_vinculo_sugerido_id || d.nf_vinculo_confirmado) && (
                                 <div className="min-w-0 space-y-2 border-t pt-4">
                                   <div className="text-xs font-medium text-muted-foreground">Fiscal</div>
+                                  {d.fiscal_acao === "nf_devolucao" && <EmitenteNfRetorno key={d.id} devolucaoId={d.id} onMudou={invalidar} />}
                                   <BlocoFiscalDevolucao devolucaoId={d.id} nfResolvida={d.e5_nf_resolvida} vinculoSugeridoId={d.nf_vinculo_sugerido_id} nfRetornoSugerida={d.nf_retorno_sugerida} grauSugerido={d.grau_sugerido ?? null} onMudou={invalidar} />
                                   {nfDevQ.data?.get(d.id) === "autorizada" && ehAberta(d) && <EnviarNfXpm devolucaoId={d.id} onMudou={invalidar} />}
                                 </div>
