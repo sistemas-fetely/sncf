@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -31,12 +31,13 @@ describe('aplicação por célula', () => {
     abrir('shopify');
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar célula A Peso (g) shopify' }));
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar (1 células)' }));
-    await screen.findByRole('button', { name: 'Confirmar aplicação' });
+    await screen.findByRole('button', { name: 'Aplicar 1 células' });
     expect(mocks.invoke).toHaveBeenCalledTimes(1);
     expect(mocks.invoke).toHaveBeenLastCalledWith('corrigir-produto-shopify', { body: { skus: ['A'], campos: ['Peso (g)'], dry_run: true } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar aplicação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar 1 células' }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke).toHaveBeenLastCalledWith('corrigir-produto-shopify', { body: { skus: ['A'], campos: ['Peso (g)'], dry_run: false } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Fechar' }));
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Selecionar célula A Peso (g) shopify' })).not.toBeInTheDocument());
     expect(screen.getByRole('checkbox', { name: 'Selecionar célula A Preço shopify' })).not.toBeChecked();
   });
@@ -46,11 +47,11 @@ describe('aplicação por célula', () => {
     abrir('bling');
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar célula B Preço bling' }));
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar (1 células)' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar aplicação' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Aplicar 1 células' }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke).toHaveBeenLastCalledWith('bling-produto-sync', { body: { skus: ['B'], campos: ['preco'], acao: 'corrigir' } });
     await waitFor(() => expect(screen.getAllByText('B: Bling recusou o preço').length).toBeGreaterThan(0));
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(screen.getByRole('checkbox', { name: 'Selecionar célula B Preço bling' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Selecionar célula B GTIN bling' })).not.toBeChecked();
   });
@@ -63,10 +64,56 @@ describe('aplicação por célula', () => {
     abrir('bling');
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar célula C GTIN bling' }));
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar (1 células)' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar aplicação' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Aplicar 1 células' }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
     expect(mocks.invoke).toHaveBeenLastCalledWith('bling-produto-sync', { body: { skus: ['C'], campos: ['gtin'], acao: 'corrigir' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Fechar' }));
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Selecionar célula C GTIN bling' })).not.toBeInTheDocument());
     expect(screen.getByRole('checkbox', { name: 'Selecionar célula C Preço bling' })).not.toBeChecked();
+  });
+});
+
+describe.each([
+  { sistema: 'shopify' as const, campo: 'Peso (g)', total: 181, teto: 50, levas: 4 },
+  { sistema: 'bling' as const, campo: 'preco', total: 41, teto: 20, levas: 3 },
+])('progresso por leva: $sistema', ({ sistema, campo, total, teto, levas }) => {
+  it('atualiza células concluídas entre chamadas, sem mudar campos nem encerrar a confirmação', async () => {
+    mocks.dados = Array.from({ length: total }, (_, i) => celula(`P${i}`, campo));
+    const pendentes: { resolver: (r: unknown) => void; skus: string[] }[] = [];
+    mocks.invoke.mockImplementation((_fn, { body }) => {
+      if (body.dry_run === true || body.acao === 'previa') return Promise.resolve({ data: { ok: true, resultados: body.skus.map((sku: string) => ({ sku, status: sistema === 'bling' ? 'tem_diferenca' : 'dry_run' })) } });
+      return new Promise(resolver => pendentes.push({ resolver, skus: body.skus }));
+    });
+    abrir(sistema);
+    const todos = await screen.findByRole('checkbox', { name: `Selecionar todos do filtro ${sistema}` });
+    await waitFor(() => expect(todos).toBeEnabled());
+    fireEvent.click(todos);
+    fireEvent.click(screen.getByRole('button', { name: `Aplicar (${total} células)` }));
+    const confirmar = await screen.findByRole('button', { name: `Aplicar ${total} células` });
+    expect(mocks.invoke).toHaveBeenCalledTimes(levas);
+    fireEvent.click(confirmar);
+    const dialog = within(screen.getByRole('dialog'));
+    await waitFor(() => expect(pendentes).toHaveLength(1));
+    expect(dialog.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
+    expect(dialog.getByRole('button', { name: 'Fechar' })).toBeDisabled();
+    for (let i = 0; i < levas; i++) {
+      await act(async () => {
+        const lote = pendentes[i];
+        lote.resolver({ data: { ok: true, resultados: lote.skus.map(sku => ({ sku, status: 'corrigido' })) } });
+      });
+      if (i < levas - 1) {
+        await waitFor(() => expect(pendentes).toHaveLength(i + 2));
+        expect(Number(dialog.getByRole('progressbar').getAttribute('aria-valuenow'))).toBeCloseTo((i + 1) * teto / total * 100);
+        expect(dialog.getByRole('button', { name: 'Fechar' })).toBeDisabled();
+      }
+    }
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Fechar' })).toBeEnabled());
+    expect(mocks.invoke).toHaveBeenCalledTimes(levas * 2);
+    expect(pendentes.flatMap(lote => lote.skus)).toEqual(mocks.dados.map(c => c.sku));
+    const escritas = mocks.invoke.mock.calls.slice(levas);
+    expect(escritas.every(([, { body }]) => body.campos.length === 1 && body.campos[0] === campo)).toBe(true);
+    fireEvent.click(dialog.getByRole('button', { name: 'Fechar' }));
+    expect(screen.getByRole('checkbox', { name: `Selecionar todos do filtro ${sistema}` })).not.toBeChecked();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

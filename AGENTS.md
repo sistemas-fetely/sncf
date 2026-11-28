@@ -1,6 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
-- Divergence cells read the structured authenticated RPC; group writes by exact field set and preserve preview/confirmation. Successful field corrections refresh only acknowledged mirror/snapshot fields so unrelated selections remain pending.
+- Divergence cells use the structured RPC and exact-field batches; confirmation retains a fixed footer and frozen selection, with completed-cell progress updated before/after each invoke. Only acknowledged fields refresh their mirrors so unrelated cells remain pending.
 - Unchanged catalog reads resolve the full reference chain through the shared tested resolver; review badges and tables share live-filtered content proposals so applied cells never hide births or revive confirmed reservations.
 - Catalog review shares one reading header across URL-backed new/adjustment views; the pure view/count selector maps legacy input links to adjustments and keeps births/cartório in one table, while older comparable pending cells stay separate from latest read status.
 - Shopify variant suggestions learn normalized conflict-free attribute-to-option maps from registered siblings in a tested local helper; similarity identifies the response sibling only and is a flagged fallback, so store wording is preserved without copying another color.
