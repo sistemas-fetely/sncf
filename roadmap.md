@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Devolução: desfechos de Cancelar pela RPC pronta; testes de nada pago/pago e envio sem ressarcimento aprovados; tarefa real mostra Sem ressarcimento/Troca, sem confirmar decisão.
+- [x] Devolução: Cancelar devolução com bloqueio pela RPC, motivo, permissão existente e atualização/fechamento; 50 testes e compilação OK, DEV-B2C-1671 conferida sem confirmar; sem banco/publicação.
 - [x] Conciliação Novos: cadeia resolvida até conteúdo e propostas confirmadas filtradas na fonte compartilhada; leitor implantado; 28 testes; sessão real confirmou 207 nascimentos + 1 reserva, Ajustes 1 e ambos avisos v2, sem aplicar propostas/publicar.
 - [x] PRODUTO-REORGANIZACAO planilha v2: aba Códigos e EAN no gerador; leitura propõe cartório/nascimento (12 testes Deno + 3 Vitest); porta atômica fn_catalogo_nascer_da_planilha (0113/0114) com prévia conferida sem gravar; edges gerar-v2 e ler implantadas; front só em preview.
 - [ ] PRODUTO-REORGANIZACAO: primeiro nascimento real pela tela (aguarda Flavio trocar o arquivo configurado para a v2); depois a limpeza da Chegada e da Mesa.

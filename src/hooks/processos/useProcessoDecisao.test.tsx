@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import {
   podeConfirmarDecisao, tarefaPermiteDecisao, useProcessoDecidir, useProcessoDecisaoPrevia,
+  useProcessoDecisaoOpcoes,
   type DesfechoProcesso, type ProcessoDecisaoPrevia,
 } from "./useProcessoDecisao";
 import type { ProcessoTarefa } from "./useProcessoTarefas";
@@ -125,7 +126,7 @@ it("reenviar chama a RPC sem desfecho e invalida a fila e o mapa de processos", 
   unmount();
 });
 
-it.each<DesfechoProcesso>(["haver", "troca", "reembolso"])("cancelar envia o desfecho %s e retorna a devolução aberta", async (desfecho) => {
+it.each<DesfechoProcesso>(["haver", "troca", "reembolso", "sem_ressarcimento"])("cancelar envia o desfecho %s e retorna a devolução aberta", async (desfecho) => {
   rpcMock.mockResolvedValue({ data: { ok: true, decisao: "cancelar", devolucao: "DEV-123" }, error: null });
   const { result, unmount } = renderHook(() => useProcessoDecidir(), { wrapper: preparar().wrapper });
   await act(async () => { await result.current.mutateAsync({ tarefaId: "tarefa-1", decisao: "cancelar", motivo: "Cliente pediu cancelamento", desfecho }); });
@@ -133,6 +134,45 @@ it.each<DesfechoProcesso>(["haver", "troca", "reembolso"])("cancelar envia o des
     p_tarefa_id: "tarefa-1", p_decisao: "cancelar", p_motivo: "Cliente pediu cancelamento", p_desfecho: desfecho,
   });
   expect(toast.success).toHaveBeenCalledWith("Pedido cancelado · devolução DEV-123 aberta");
+  unmount();
+});
+
+it.each([
+  { nada_pago: true, desfechos: ["sem_ressarcimento", "troca"] },
+  { nada_pago: false, desfechos: ["haver", "troca", "reembolso"] },
+])("opções vêm da RPC só ao cancelar (nada_pago=$nada_pago)", async (opcoes) => {
+  rpcMock.mockResolvedValue({ data: opcoes, error: null });
+  const { result, rerender, unmount } = renderHook(({ cancelar }) => useProcessoDecisaoOpcoes("tarefa-1", cancelar), {
+    wrapper: preparar().wrapper, initialProps: { cancelar: false },
+  });
+  expect(rpcMock).not.toHaveBeenCalled();
+  rerender({ cancelar: true });
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(rpcMock).toHaveBeenCalledWith("fn_processo_decisao_opcoes", { p_tarefa_id: "tarefa-1" });
+  expect(result.current.data).toEqual(opcoes);
+  unmount();
+});
+
+it("nada pago permite sem ressarcimento e troca, nunca crédito ou reembolso", () => {
+  const opcoes: DesfechoProcesso[] = ["sem_ressarcimento", "troca"];
+  expect(podeConfirmarDecisao(previa, "cancelar", "Cliente pediu", "sem_ressarcimento", false, opcoes)).toBe(true);
+  expect(podeConfirmarDecisao(previa, "cancelar", "Cliente pediu", "troca", false, opcoes)).toBe(true);
+  expect(podeConfirmarDecisao(previa, "cancelar", "Cliente pediu", "haver", false, opcoes)).toBe(false);
+  expect(podeConfirmarDecisao(previa, "cancelar", "Cliente pediu", "reembolso", false, opcoes)).toBe(false);
+});
+
+it("com pagamento permite só as opções retornadas e sem leitura não confirma cancelar", () => {
+  const opcoes: DesfechoProcesso[] = ["haver", "troca", "reembolso"];
+  for (const d of opcoes) expect(podeConfirmarDecisao(previa, "cancelar", "Cliente pediu", d, false, opcoes)).toBe(true);
+  expect(podeConfirmarDecisao(previa, "cancelar", "Cliente pediu", "sem_ressarcimento", false, opcoes)).toBe(false);
+  expect(podeConfirmarDecisao(previa, "cancelar", "Cliente pediu", "haver", false, [])).toBe(false);
+});
+
+it("erro ao ler opções é explícito e preserva a mensagem do banco", async () => {
+  rpcMock.mockResolvedValue({ data: null, error: { message: "A tarefa não está disponível." } });
+  const { result, unmount } = renderHook(() => useProcessoDecisaoOpcoes("tarefa-1", true), { wrapper: preparar().wrapper });
+  await waitFor(() => expect(result.current.isError).toBe(true));
+  expect(result.current.error?.message).toBe("A tarefa não está disponível.");
   unmount();
 });
 

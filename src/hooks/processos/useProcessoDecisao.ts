@@ -6,7 +6,13 @@ import { KEY_FILA } from "@/hooks/tarefas/useFilaProcessos";
 import { KEY_PROCESSO_TAREFA, type ProcessoTarefa } from "./useProcessoTarefas";
 
 export type DecisaoProcesso = "reenviar" | "cancelar";
-export type DesfechoProcesso = "haver" | "troca" | "reembolso";
+export type DesfechoProcesso = "haver" | "troca" | "reembolso" | "sem_ressarcimento";
+export interface ProcessoDecisaoOpcoes { nada_pago: boolean; desfechos: DesfechoProcesso[] }
+export const ROTULO_DESFECHO_PROCESSO: Record<DesfechoProcesso, string> = {
+  haver: "Crédito para o cliente", troca: "Troca", reembolso: "Reembolso",
+  sem_ressarcimento: "Sem ressarcimento (nada pago — boletos em baixa)",
+};
+const DESFECHOS_PROCESSO: DesfechoProcesso[] = ["haver", "troca", "reembolso", "sem_ressarcimento"];
 
 export interface ProcessoDecisaoPrevia {
   ok: boolean;
@@ -53,11 +59,28 @@ export function podeConfirmarDecisao(
   motivo: string,
   desfecho: DesfechoProcesso | "",
   enviando = false,
+  desfechosPermitidos: readonly DesfechoProcesso[] = DESFECHOS_PROCESSO,
 ) {
   if (enviando || !previa?.ok || !previa.aberta || motivo.trim().length < 5) return false;
   if (decisao === "reenviar") return true;
   return decisao === "cancelar" && previa.pode_cancelar
-    && (desfecho === "haver" || desfecho === "troca" || desfecho === "reembolso");
+    && desfecho !== "" && desfechosPermitidos.includes(desfecho);
+}
+
+/** Opções financeiras vivas, consultadas somente ao escolher cancelar. Não derivar do resumo da prévia. */
+export function useProcessoDecisaoOpcoes(tarefaId: string, cancelar: boolean) {
+  return useQuery({
+    queryKey: ["processos", "devolucao-decisao-opcoes", tarefaId],
+    enabled: cancelar && !!tarefaId, staleTime: 0, gcTime: 0, retry: false,
+    queryFn: async (): Promise<ProcessoDecisaoOpcoes> => {
+      const { data, error } = await supabase.rpc("fn_processo_decisao_opcoes" as never, { p_tarefa_id: tarefaId } as never);
+      if (error) throw error;
+      const opcoes = data as unknown as ProcessoDecisaoOpcoes | null;
+      if (!opcoes || typeof opcoes.nada_pago !== "boolean" || !Array.isArray(opcoes.desfechos)
+        || !opcoes.desfechos.every((d) => DESFECHOS_PROCESSO.includes(d))) throw new Error("Não foi possível carregar os desfechos do cancelamento.");
+      return opcoes;
+    },
+  });
 }
 
 /** A prévia só existe enquanto a janela está aberta; não reutilizar uma decisão financeira antiga. */
@@ -84,7 +107,7 @@ export function useProcessoDecidir() {
   return useMutation({
     mutationFn: async (entrada: EntradaDecisao): Promise<ResultadoDecisao> => {
       if (entrada.motivo.trim().length < 5) throw new Error("O motivo deve ter no mínimo 5 caracteres.");
-      if (entrada.decisao === "cancelar" && !["haver", "troca", "reembolso"].includes(entrada.desfecho ?? "")) {
+      if (entrada.decisao === "cancelar" && (!entrada.desfecho || !DESFECHOS_PROCESSO.includes(entrada.desfecho))) {
         throw new Error("Escolha o desfecho do cancelamento.");
       }
       const { data, error } = await supabase.rpc("processo_devolucao_decidir" as never, {

@@ -56,6 +56,7 @@ import { DeclararCancelamentoDialog } from "@/components/devolucao/DeclararCance
 import { BlocoFiscalDevolucao } from "@/components/devolucao/FiscalDevolucao";
 import { EnviarNfXpm } from "@/components/devolucao/EnviarNfXpm";
 import { EmitenteNfRetorno } from "@/components/devolucao/EmitenteNfRetorno";
+import { CancelarDevolucao } from "@/components/devolucao/CancelarDevolucao";
 import { chamarRascunhoNfDevolucao } from "@/components/devolucao/NfDevolucaoBloco";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ItensGavetaDevolucao } from "@/components/devolucao/ItensGavetaDevolucao";
@@ -588,6 +589,7 @@ export default function RetornoDevolucao() {
                                   <TooltipContent>Falta: {(d.pendencias_encerramento ?? []).join(" · ")}</TooltipContent>
                                 )}
                               </Tooltip>
+                              <CancelarDevolucao key={d.id} devolucaoId={d.id} numero={d.numero} onCancelou={async () => { await invalidar(); setExpandido(null); }} />
                             </div>
                           )}
 

@@ -26,6 +26,7 @@ import {
 import { fmtPrazoCurto, linkDoCaso, tarefaEstaAtrasada, useProcessoTarefas } from "@/hooks/processos/useProcessoTarefas";
 import {
   podeConfirmarDecisao, tarefaPermiteDecisao, useProcessoDecidir, useProcessoDecisaoPrevia,
+  useProcessoDecisaoOpcoes, ROTULO_DESFECHO_PROCESSO,
   type DecisaoProcesso, type DesfechoProcesso,
 } from "@/hooks/processos/useProcessoDecisao";
 
@@ -445,8 +446,10 @@ function DecisaoClienteDialog({ tarefa, fechar }: { tarefa: TarefaFila; fechar: 
   const [escolha, setEscolha] = useState<DecisaoProcesso | "">("");
   const [desfecho, setDesfecho] = useState<DesfechoProcesso | "">("");
   const [combinado, setCombinado] = useState("");
+  const opcoesQ = useProcessoDecisaoOpcoes(tarefa.id, escolha === "cancelar");
+  const desfechos = opcoesQ.isError || opcoesQ.isFetching ? [] : opcoesQ.data?.desfechos ?? [];
   const previa = previaQ.isError ? undefined : previaQ.data;
-  const confirmar = podeConfirmarDecisao(previa, escolha, combinado, desfecho, decidir.isPending || previaQ.isFetching);
+  const confirmar = podeConfirmarDecisao(previa, escolha, combinado, desfecho, decidir.isPending || previaQ.isFetching, desfechos);
 
   return (
     <Dialog open onOpenChange={(aberto) => { if (!aberto && !decidir.isPending) fechar(); }}>
@@ -462,11 +465,11 @@ function DecisaoClienteDialog({ tarefa, fechar }: { tarefa: TarefaFila; fechar: 
             <p className="text-sm">Pedido {previa.pedido ?? "—"} · {previa.momento ?? "—"}</p>
             <div className="grid grid-cols-2 gap-2">
               <Button className="h-auto min-h-16 whitespace-normal" variant={escolha === "reenviar" ? "default" : "outline"}
-                aria-pressed={escolha === "reenviar"} disabled={decidir.isPending} onClick={() => setEscolha("reenviar")}>
+                aria-pressed={escolha === "reenviar"} disabled={decidir.isPending} onClick={() => { setEscolha("reenviar"); setDesfecho(""); }}>
                 Reenviar
               </Button>
               <Button className="h-auto min-h-16 whitespace-normal" variant={escolha === "cancelar" ? "default" : "outline"}
-                aria-pressed={escolha === "cancelar"} disabled={decidir.isPending} onClick={() => setEscolha("cancelar")}>
+                aria-pressed={escolha === "cancelar"} disabled={decidir.isPending} onClick={() => { setEscolha("cancelar"); setDesfecho(""); }}>
                 Cancelar o pedido
               </Button>
             </div>
@@ -483,16 +486,18 @@ function DecisaoClienteDialog({ tarefa, fechar }: { tarefa: TarefaFila; fechar: 
                   </ul>
                 </div>
                 <p className="text-xs text-destructive">O boleto baixado no banco não volta: se o cliente mudar de ideia será preciso emitir outro.</p>
+                {opcoesQ.isPending && <p className="text-xs text-muted-foreground">Carregando desfechos…</p>}
+                {opcoesQ.isError && <p role="alert" className="text-xs text-destructive">{formatError(opcoesQ.error)}</p>}
+                {opcoesQ.data?.nada_pago && !opcoesQ.isError && <p className="text-xs text-muted-foreground">Nada foi pago neste pedido: não há crédito nem reembolso.</p>}
                 <div className="space-y-1.5">
                   <Label htmlFor="decisao-desfecho">Desfecho</Label>
                   <Select value={desfecho} onValueChange={(valor) => {
-                    if (valor === "haver" || valor === "troca" || valor === "reembolso") setDesfecho(valor);
-                  }} disabled={decidir.isPending}>
+                    const opcao = desfechos.find((d) => d === valor);
+                    if (opcao) setDesfecho(opcao);
+                  }} disabled={decidir.isPending || desfechos.length === 0}>
                     <SelectTrigger id="decisao-desfecho" aria-required="true"><SelectValue placeholder="Escolha o desfecho" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="haver">Crédito para o cliente</SelectItem>
-                      <SelectItem value="troca">Troca</SelectItem>
-                      <SelectItem value="reembolso">Reembolso</SelectItem>
+                      {desfechos.map((d) => <SelectItem key={d} value={d}>{ROTULO_DESFECHO_PROCESSO[d]}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
