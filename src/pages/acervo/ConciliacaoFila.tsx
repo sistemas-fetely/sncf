@@ -49,6 +49,8 @@ import { contadoresConciliacao, resolverAbaConciliacao } from "@/lib/acervo/abas
 import { estadoLeituraCatalogo } from "@/lib/acervo/estadoLeituraCatalogo";
 import { DivergenciasGrade } from "@/components/acervo/DivergenciasGrade";
 import { regraCelula, type CelulaDivergencia } from "@/lib/acervo/divergenciasGrade";
+import { chaveSistema, resolverSistemaConciliacao } from "@/lib/acervo/sistemaConciliacao";
+import { ControleDivergenciasMl } from "@/components/acervo/ControleDivergenciasMl";
 import { AtualizacaoCatalogoDia } from "@/components/acervo/AtualizacaoCatalogoDia";
 
 /** Regra de cadastro incompleto — única que o ciclo de planilha resolve. */
@@ -309,24 +311,16 @@ export default function ConciliacaoFila() {
     // recorte com sem_produto=1. Vale para tudo, inclusive os cards.
     if (semProduto && l.cod_cadastro !== null) return false;
     for (const g of PARAMS) {
-      if (g === ignorar) continue;
+      if (g === ignorar || g === "onde") continue;
       const sel = lista(g);
       if (!sel.length) continue;
-      const v = g === "camada" ? l.camada : g === "onde" ? l.onde_resolver : g === "regra" ? l.regra : g === "fase" ? l.fase : l.colecao;
+      const v = g === "camada" ? l.camada : g === "regra" ? l.regra : g === "fase" ? l.fase : l.colecao;
       if (!sel.includes(String(v ?? "__sem__"))) return false;
     }
     return true;
   };
 
-  const recorte = useMemo(() => linhas.filter(l => aplica(l)),
-  // aplica depende dos parâmetros da URL, que entram na dependência via `sp`
-  [linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
-  // As três regras com campos estruturados saem da lista; casos sem correção
-  // por campo (ex.: SKU duplicado) continuam visíveis, assim como XPM e ML.
-  const recorteLista = useMemo(() => recorte.filter(l => !['bling_cadastro_difere', 'bling_medidas_diferem', 'shopify_cadastro_difere'].includes(l.regra)), [recorte]);
-  const produtosRecorte = useMemo(() => ordenarProdutos(agruparPorProduto(recorteLista), ordem.coluna, ordem.dir), [recorteLista, ordem]);
-
-  const chaveFiltros = [...PARAMS, "q", "sem_produto"].map((k) => sp.get(k) ?? "").join("|");
+  const chaveFiltros = [...PARAMS, "q", "sem_produto", "sistema"].map((k) => sp.get(k) ?? "").join("|");
   const primeiraRender = useRef(true);
   useEffect(() => {
     if (primeiraRender.current) { primeiraRender.current = false; return; }
@@ -366,6 +360,29 @@ export default function ConciliacaoFila() {
     return [...principais, ...fallback];
   // aplica depende dos parâmetros da URL
   }, [linhas, sp, sistemasDim.data, regrasSup.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const canalSel = resolverSistemaConciliacao(sp.get("sistema"), cards, lista("onde").length === 1 ? lista("onde")[0] : null);
+  useEffect(() => {
+    if (aba !== 'saida' || carregando) return;
+    if (sp.get('sistema') === chaveSistema(canalSel) && !sp.has('onde')) return;
+    const novo = new URLSearchParams(sp);
+    novo.set('sistema', chaveSistema(canalSel));
+    novo.delete('onde');
+    setSp(novo, { replace: true });
+  }, [aba, carregando, canalSel, sp, setSp]);
+  function escolherSistema(onde: string) {
+    const novo = new URLSearchParams(sp);
+    novo.set('sistema', chaveSistema(onde));
+    novo.delete('onde');
+    novo.delete('pagina');
+    setSp(novo);
+    setSelecionados(new Set());
+    setExpandido(null);
+  }
+  const recorte = useMemo(() => linhas.filter(l => l.onde_resolver === canalSel && aplica(l)),
+    [linhas, sp, canalSel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const recorteLista = useMemo(() => recorte.filter(l => !['bling_cadastro_difere', 'bling_medidas_diferem', 'shopify_cadastro_difere'].includes(l.regra)), [recorte]);
+  const produtosRecorte = useMemo(() => ordenarProdutos(agruparPorProduto(recorteLista), ordem.coluna, ordem.dir), [recorteLista, ordem]);
 
   const facet = (g: Grupo, ops: { valor: string; rotulo: string }[], chave: (l: FilaLinha) => string) =>
     ops.map(o => ({ ...o, contagem: linhas.filter(l => aplica(l, g) && chave(l) === o.valor).length }));
@@ -459,8 +476,6 @@ export default function ConciliacaoFila() {
     for (const s of skusRecorte) { if (marcar) novo.add(s); else novo.delete(s); }
     return novo;
   });
-  // Canal selecionado nos cards (filtro `onde` com um único valor).
-  const canalSel = lista("onde").length === 1 ? lista("onde")[0] : null;
   // Com card: só a ação daquele canal (VoltarFase em SNCF ou sem card). Sem card: ações com ao menos 1 produto pendente.
   const mostrarAcao = (canal: string, n: number) => canalSel ? canalSel === canal : n > 0;
   const estado = <>
@@ -548,18 +563,18 @@ export default function ConciliacaoFila() {
 
     <section className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Indicadores por onde resolver">
       {carregando ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20" />) : cards.map(c => {
-        const selecionado = lista("onde").includes(c.onde);
+        const selecionado = canalSel === c.onde;
         const cor = c.cor ?? undefined;
         const zera = c.n === 0;
         const botao = <Button
           variant="outline"
-          disabled={zera}
-          className={cn("h-auto min-h-20 items-start justify-center border border-l-4 p-3 text-left", zera && "opacity-50", selecionado && !cor && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
+          aria-pressed={selecionado}
+          className={cn("h-auto min-h-20 items-start justify-center border border-l-4 p-3 text-left", zera && !selecionado && "text-muted-foreground", selecionado && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
           style={{
             ...(selecionado && cor ? { borderColor: cor, background: `${cor}1A` } : {}),
             ...(cor ? { borderLeftColor: cor } : {}),
           }}
-          onClick={() => setLista("onde", selecionado ? [] : [c.onde])}
+          onClick={() => escolherSistema(c.onde)}
         >
           <span className="flex w-full flex-col">
             <span className="truncate text-[11px] font-normal" style={cor ? { color: cor } : undefined}>{c.label}</span>
@@ -571,8 +586,8 @@ export default function ConciliacaoFila() {
       })}
     </section>
     {/* Faixa do canal selecionado: Bling = motor de cadastro; XPM/Shopify = varredura compacta. SNCF/nenhum = sem faixa. */}
-    {canalSel && ["Bling", "XPM", "Shopify"].includes(canalSel) && <section className="rounded-md border bg-card p-3" aria-label={`Controle ${canalSel}`}>
-      {canalSel === "Bling" ? <BlingSyncControle /> : <VarreduraSistemaCard sistema={canalSel as "XPM" | "Shopify"} compacto />}
+    {canalSel && <section className="border-y py-3" aria-label={`Controle ${canalSel}`}>
+      {canalSel === "Bling" ? <BlingSyncControle /> : canalSel === "Mercado Livre" ? <ControleDivergenciasMl divergencias={cards.find(c => c.onde === canalSel)?.divergencias ?? 0} /> : <VarreduraSistemaCard sistema={canalSel as "XPM" | "Shopify"} compacto />}
     </section>}
 
     <section className="flex flex-wrap items-center gap-2 border-y py-3">
@@ -588,14 +603,15 @@ export default function ConciliacaoFila() {
       {filtrosAtivos > 0 && <Button variant="ghost" size="sm" onClick={limpar}>Limpar filtros ({filtrosAtivos})</Button>}
     </section>
 
-    {(['bling', 'shopify'] as const).filter(sistema => !canalSel || canalSel === (sistema === 'bling' ? 'Bling' : 'Shopify')).map(sistema => <DivergenciasGrade key={sistema} sistema={sistema}
+    {(['bling', 'shopify'] as const).filter(sistema => canalSel === (sistema === 'bling' ? 'Bling' : 'Shopify')).map(sistema => <DivergenciasGrade key={sistema} sistema={sistema}
+      temFiltros={!!busca.trim() || semProduto || ['camada', 'regra', 'colecao'].some(k => !!sp.get(k)) || (!!sp.get('fase') && sp.get('fase') !== 'ativo')}
       filtrar={(c: CelulaDivergencia) => {
         const regra = regraCelula(sistema, c.campo);
         const info = linhas.find(l => l.regra === regra);
         return aplica({ ...(info ?? {} as FilaLinha), ...c, regra, onde_resolver: sistema === 'bling' ? 'Bling' : 'Shopify' });
       }}
       instrucao={c => linhas.find(l => l.regra === regraCelula(sistema, c.campo))?.o_que_fazer ?? null} />)}
-    {carregando ? <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}</div>
+    {!['Bling', 'Shopify'].includes(canalSel) && (carregando ? <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}</div>
     : recorteLista.length === 0 ? (canalSel && !['Bling', 'Shopify'].includes(canalSel) ? <div className="py-12 text-center"><p className="text-sm text-muted-foreground">Nenhuma divergência neste recorte.</p><Button variant="link" onClick={limpar}>Limpar filtros</Button></div> : null)
     : <div className="overflow-hidden rounded-md border bg-card">
       {selecionados.size > 0 && <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs">
@@ -646,7 +662,7 @@ export default function ConciliacaoFila() {
         </Fragment>)}</TableBody>
       </Table>
       <RodapePaginacao total={produtosRecorte.length} pagina={paginaAtual} tamanhoPagina={tamanho} tela="conciliacao_cadastro" onPagina={setPagina} onTamanhoPagina={setTamanho} />
-    </div>}
+    </div>)}
       </TabsContent>
     </Tabs>
   </PageShell></TooltipProvider>;

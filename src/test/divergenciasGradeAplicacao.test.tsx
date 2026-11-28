@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { DivergenciasGrade } from '@/components/acervo/DivergenciasGrade';
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn(), dados: [] as Record<string, unknown>[] }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: mocks.rpc, functions: { invoke: mocks.invoke } } }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn(), from: vi.fn(), dados: [] as Record<string, unknown>[] }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: mocks.rpc, from: mocks.from, functions: { invoke: mocks.invoke } } }));
 vi.mock('@/components/acesso/BotaoGuardado', () => ({ BotaoGuardado: ({ slug, rotuloAcao, contexto, ...props }: Record<string, unknown>) => <button {...props} /> }));
 vi.mock('@/components/produto/CodProduto', () => ({ CodProduto: ({ chave }: { chave: string }) => <span>{chave}</span> }));
 vi.mock('@/components/tabela/RodapePaginacao', () => ({ RodapePaginacao: () => null, DEFAULT_PAGE_SIZE: 20 }));
@@ -17,6 +17,9 @@ function abrir(sistema: 'bling' | 'shopify') {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.dados = [];
+  mocks.from.mockImplementation(() => {
+    const builder = { select: () => builder, order: () => builder, limit: () => Promise.resolve({ data: [{ criado_em: '2026-11-28T23:00:00Z' }], error: null }) }; return builder;
+  });
   mocks.rpc.mockImplementation(() => {
     const builder = { order: () => builder, range: () => Promise.resolve({ data: mocks.dados, error: null }) }; return builder;
   });

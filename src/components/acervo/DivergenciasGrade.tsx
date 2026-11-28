@@ -17,6 +17,7 @@ import { RodapePaginacao, DEFAULT_PAGE_SIZE } from '@/components/tabela/RodapePa
 import { CodProduto } from '@/components/produto/CodProduto';
 import { useEstadoTela } from '@/lib/navegacao';
 import { formatError } from '@/lib/format-error';
+import { fmtDataHora } from '@/lib/data';
 import { mostrarCampoBling, rotulosCamposBling } from '@/lib/acervo/rotulosCamposBling';
 import { chaveCelula, lotesCelulas, type CelulaDivergencia, type SistemaGrade } from '@/lib/acervo/divergenciasGrade';
 
@@ -42,8 +43,9 @@ async function chamar(sistema: SistemaGrade, lote: ReturnType<typeof lotesCelula
   return resultados;
 }
 
-export function DivergenciasGrade({ sistema, filtrar, instrucao }: {
+export function DivergenciasGrade({ sistema, filtrar, instrucao, temFiltros = false }: {
   sistema: SistemaGrade; filtrar: (c: CelulaDivergencia) => boolean; instrucao: (c: CelulaDivergencia) => string | null;
+  temFiltros?: boolean;
 }) {
   const qc = useQueryClient();
   const [nav, setNav] = useEstadoTela({ pagina: 1 }, { prefixo: `grade-${sistema}` });
@@ -53,6 +55,11 @@ export function DivergenciasGrade({ sistema, filtrar, instrucao }: {
   const [progresso, setProgresso] = useState<Progresso | null>(null);
   const [envio, setEnvio] = useState<Envio | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
+  const comparacao = useQuery({ queryKey: ['bling-sync', 'execucoes'], enabled: sistema === 'bling', queryFn: async () => {
+    const r = await supabase.from('bling_produto_sync_execucao').select('*').order('criado_em', { ascending: false }).limit(1);
+    if (r.error) throw r.error;
+    return r.data;
+  } });
   const q = useQuery({ queryKey: ['conciliacao-divergencia-celulas', sistema], queryFn: async () => {
     const out: CelulaDivergencia[] = [];
     for (let de = 0; ; de += 1000) {
@@ -129,6 +136,7 @@ export function DivergenciasGrade({ sistema, filtrar, instrucao }: {
   return <section className="space-y-3" aria-label={`Grade ${sistema}`}>
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-sm font-medium">{sistema === 'bling' ? 'Bling' : 'Shopify'}</h2><span className="text-xs text-muted-foreground">{produtos.length} produtos · {recorte.length} células</span></div>
     {q.error && <Alert variant="destructive"><AlertDescription>{formatError(q.error)}</AlertDescription></Alert>}
+    {comparacao.error && <Alert variant="destructive"><AlertDescription>{formatError(comparacao.error)}</AlertDescription></Alert>}
     {falha && <Alert variant="destructive"><AlertDescription className="whitespace-pre-wrap">{falha}</AlertDescription></Alert>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <label className="flex items-center gap-2 text-sm"><Checkbox aria-label={`Selecionar todos do filtro ${sistema}`} checked={checked(recorte)} disabled={!recorte.length || ocupado} onCheckedChange={v => marcar(recorte, v === true)} />Selecionar todos do filtro ({recorte.length} células)</label>
@@ -137,7 +145,7 @@ export function DivergenciasGrade({ sistema, filtrar, instrucao }: {
     {progresso && !envio && <div className="space-y-2" role="status"><p className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Comparando · leva {Math.min(progresso.feitas + 1, progresso.total)} de {progresso.total} · {progresso.celulas}/{progresso.totalCelulas} células</p><Progress value={progresso.celulas / Math.max(1, progresso.totalCelulas) * 100} /></div>}
     <div className="max-w-full overflow-hidden rounded-md border bg-card card-shadow"><Table containerClassName="max-h-[calc(100vh-9rem)] min-h-[18rem]" className="w-max min-w-[800px] border-separate border-spacing-0"><TableHeader className="sticky top-0 z-20 bg-muted"><TableRow><TableHead className="sticky left-0 z-30 w-10 min-w-10" /><TableHead className="sticky left-10 z-30 w-44 min-w-44 sm:w-64 sm:min-w-64 border-r">Produto</TableHead>{colunas.map(campo => <TableHead key={campo} className="min-w-44 border-l"><span className="flex items-center gap-2"><Checkbox aria-label={`Selecionar coluna ${rotulo(campo)} ${sistema}`} checked={checked(recorte.filter(c => c.campo === campo))} disabled={ocupado} onCheckedChange={v => marcar(recorte.filter(c => c.campo === campo), v === true)} />{rotulo(campo)}</span></TableHead>)}</TableRow></TableHeader><TableBody>
       {visiveis.map(cs => { const p = cs[0]; if (!p) return null; return <TableRow key={p.sku} className="group bg-card hover:bg-muted/50" data-foco-id={p.cod_cadastro ?? p.sku}><TableCell className="sticky left-0 z-10 bg-card align-top group-hover:bg-muted"><Checkbox aria-label={`Selecionar produto ${p.cod_cadastro ?? p.sku} ${sistema}`} checked={checked(cs)} disabled={ocupado} onCheckedChange={v => marcar(cs, v === true)} /></TableCell><TableCell className="sticky left-10 z-10 w-44 min-w-44 sm:w-64 sm:min-w-64 border-r bg-card align-top group-hover:bg-muted"><CodProduto chave={p.sku} variant="compacto" /><p className="mt-1 text-sm">{p.nome_comercial ?? '—'}</p></TableCell>{colunas.map(campo => { const c = cs.find(x => x.campo === campo); const dica = c ? instrucao(c) : null; return <TableCell key={campo} className="min-w-44 max-w-64 border-l align-top"><div className="space-y-2">{c ? <><div className="flex items-center justify-between"><Checkbox aria-label={`Selecionar célula ${p.cod_cadastro ?? p.sku} ${rotulo(campo)} ${sistema}`} checked={selecao.has(chaveCelula(c))} disabled={ocupado} onCheckedChange={v => marcar([c], v === true)} />{dica && <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`O que fazer: ${rotulo(campo)}`}><Info className="h-3.5 w-3.5 text-muted-foreground" /></Button></TooltipTrigger><TooltipContent className="max-w-sm">{dica}</TooltipContent></Tooltip>}</div><div className="flex flex-wrap items-baseline gap-1 break-words text-sm"><span className="text-warning line-through decoration-warning/50">{valor(campo, c.valor_destino)}</span><span className="text-warning">→</span><span className="font-medium">{valor(campo, c.valor_sncf)}</span></div></> : <span className="text-muted-foreground">—</span>}</div></TableCell>; })}</TableRow>; })}
-      {(q.isLoading || !visiveis.length) && <TableRow><TableCell colSpan={colunas.length + 2} className="py-8 text-center text-muted-foreground">{q.error ? 'Não foi possível carregar as células.' : q.isLoading ? 'Carregando células…' : 'Nenhuma divergência neste filtro.'}</TableCell></TableRow>}
+      {(q.isLoading || !visiveis.length) && <TableRow><TableCell colSpan={colunas.length + 2} className="py-8 text-center text-muted-foreground">{q.error ? 'Não foi possível carregar as células.' : q.isLoading ? 'Carregando células…' : temFiltros ? 'Nenhuma divergência neste filtro.' : <>Nenhuma divergência no {nomeSistema}.{sistema === 'bling' && <> Última comparação {comparacao.isLoading ? '…' : comparacao.data?.[0]?.criado_em ? fmtDataHora(comparacao.data[0].criado_em) : 'não registrada'}.</>}</>}</TableCell></TableRow>}
     </TableBody></Table></div>
     <RodapePaginacao total={produtos.length} pagina={pagina} tamanhoPagina={tamanho} tela={`conciliacao_grade_${sistema}`} onPagina={v => setNav({ pagina: v })} onTamanhoPagina={v => { setTamanho(v); setNav({ pagina: 1 }); }} />
     <Dialog open={!!previa} onOpenChange={v => { if (!v && !ocupado) fechar(); }}>
