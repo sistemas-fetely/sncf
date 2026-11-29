@@ -1,6 +1,8 @@
 // receber-precos — recebe do FOP o espelho da tabela de preço:
-// vigências (product_prices) e histórico (product_price_history).
-// Escrita SOMENTE em fop_preco_vigencia e fop_preco_historico — nunca em
+// vigências (product_prices), histórico (product_price_history) e
+// parâmetros de canal (preco_canal_parametro, sempre a lista completa).
+// Escrita SOMENTE em fop_preco_vigencia, fop_preco_historico e
+// fop_preco_canal_parametro — nunca em
 // sncf_produtos, nunca no FOP. Padrão: recebe-pedido (CORS, FOP_INBOUND_TOKEN
 // no vault, service role, resposta com contagem).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -71,10 +73,12 @@ Deno.serve(async (req) => {
     const vigencias = Array.isArray(body?.vigencias) ? body.vigencias : [];
     const historico = Array.isArray(body?.historico) ? body.historico : [];
 
-    if (vigencias.length === 0 && historico.length === 0) {
+    const canais = Array.isArray(body?.canais) ? body.canais : [];
+
+    if (vigencias.length === 0 && historico.length === 0 && canais.length === 0) {
       return jsonResponse(400, {
         error: "Payload vazio",
-        detalhe: "envie ao menos um dos arrays: vigencias ou historico",
+        detalhe: "envie ao menos um dos arrays: vigencias, historico ou canais",
       });
     }
 
@@ -82,6 +86,7 @@ Deno.serve(async (req) => {
     let errosOmitidos = 0;
     let gravadosVigencias = 0;
     let gravadosHistorico = 0;
+    let gravadosCanais = 0;
 
     const registrarErro = (tabela: string, ids: string[], erro: unknown) => {
       console.error(`[receber-precos] falha no upsert de ${tabela}`, { ids, erro });
@@ -162,16 +167,59 @@ Deno.serve(async (req) => {
       }
     }
 
+    // ── Canais: lista completa do FOP; upsert por slug, depois desativa sumidos ──
+    if (canais.length > 0) {
+      const espelhadoEm = new Date().toISOString();
+      const linhas = canais.map((c: any) => ({
+        slug: c.slug,
+        rotulo: c.rotulo ?? null,
+        base: c.base ?? null,
+        percentual: c.percentual ?? null,
+        ordem: c.ordem ?? null,
+        ativo: c.ativo ?? null,
+        atualizado_em: c.atualizado_em ?? null,
+        atualizado_por_nome: c.atualizado_por_nome ?? null,
+        espelhado_em: espelhadoEm,
+      }));
+      const { error } = await supabase
+        .from("fop_preco_canal_parametro")
+        .upsert(linhas, { onConflict: "slug" });
+      if (error) {
+        registrarErro("fop_preco_canal_parametro", linhas.map((c: any) => String(c.slug)), error);
+      } else {
+        gravadosCanais = linhas.length;
+        const recebidos = new Set(linhas.map((c: any) => String(c.slug)));
+        const { data: locais, error: errLocais } = await supabase
+          .from("fop_preco_canal_parametro")
+          .select("slug");
+        if (errLocais) {
+          registrarErro("fop_preco_canal_parametro", [], errLocais);
+        } else {
+          const sumidos = (locais ?? [])
+            .map((l: any) => String(l.slug))
+            .filter((s: string) => !recebidos.has(s));
+          if (sumidos.length > 0) {
+            const { error: errDesativar } = await supabase
+              .from("fop_preco_canal_parametro")
+              .update({ ativo: false })
+              .in("slug", sumidos);
+            if (errDesativar) registrarErro("fop_preco_canal_parametro", sumidos, errDesativar);
+          }
+        }
+      }
+    }
+
     console.log(
-      `[receber-precos] vigencias=${gravadosVigencias}/${vigencias.length} historico=${gravadosHistorico}/${historico.length} erros=${erros.length + errosOmitidos}`
+      `[receber-precos] canais=${gravadosCanais}/${canais.length} vigencias=${gravadosVigencias}/${vigencias.length} historico=${gravadosHistorico}/${historico.length} erros=${erros.length + errosOmitidos}`
     );
 
-    if (gravadosVigencias + gravadosHistorico === 0) {
+    if (gravadosVigencias + gravadosHistorico + gravadosCanais === 0) {
       return jsonResponse(500, {
         ok: false,
         error: "Nada foi gravado",
         vigencias: 0,
         historico: 0,
+        canais: 0,
         erros,
         erros_omitidos: errosOmitidos,
       });
@@ -182,6 +230,7 @@ Deno.serve(async (req) => {
         ok: false,
         vigencias: gravadosVigencias,
         historico: gravadosHistorico,
+        canais: gravadosCanais,
         erros,
         erros_omitidos: errosOmitidos,
       });
