@@ -7,15 +7,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useServicosCorreios } from "@/hooks/pedidos/useServicosCorreios";
+import { entregaPrevista, servicosDaOrigem } from "@/lib/logistica/correiosEntrega";
 
 type Centro = { codigo: string; nome: string | null; cep: string };
-type Cotacao = { servico: string; preco: number | null; prazo_dias: number | null; erro: string | null };
+type Cotacao = { codigo: string; servico: string; preco: number | null; prazo_dias: number | null; erro: string | null; data_prevista?: string | null };
 type Resultado = { contrato: string | null; cotacoes: Cotacao[] };
 
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const digitos = (valor: string) => valor.replace(/\D/g, "");
 
 export function CotacaoApiCorreios() {
+  const servicosQ = useServicosCorreios();
   const [origem, setOrigem] = useState("");
   const [destino, setDestino] = useState("");
   const [peso, setPeso] = useState("");
@@ -59,6 +62,10 @@ export function CotacaoApiCorreios() {
     const dimensao = (valor: string) => valor.trim() ? Number(valor.replace(",", ".")) : undefined;
     setCotando(true);
     try {
+      if (servicosQ.error) throw servicosQ.error;
+      if (!servicosQ.data) throw new Error("Serviços Correios ainda carregando.");
+      const siteSp = centrosQ.data?.find((c) => c.codigo === "SITE-SP");
+      const servicos = servicosDaOrigem(servicosQ.data, centro.cep, siteSp?.cep ?? "");
       const { data, error } = await supabase.functions.invoke("correios-cotar", {
         body: {
           cep_origem: digitos(centro.cep),
@@ -67,6 +74,7 @@ export function CotacaoApiCorreios() {
           comprimento_cm: dimensao(comprimento),
           largura_cm: dimensao(largura),
           altura_cm: dimensao(altura),
+          servicos: servicos.map((s) => s.codigo_servico),
         },
       });
       if (error) {
@@ -80,7 +88,10 @@ export function CotacaoApiCorreios() {
       if (data?.ok !== true) throw new Error(data?.erro ?? "Falha na cotação dos Correios.");
       setResultado({
         contrato: data.contrato ?? null,
-        cotacoes: (data.cotacoes ?? []).filter((c: Cotacao) => ["SEDEX", "PAC"].includes(String(c.servico).toUpperCase())),
+        cotacoes: (data.cotacoes ?? []).filter((c: Cotacao) => {
+          const s = servicos.find((s) => s.codigo_servico === c.codigo || s.servico === c.servico || s.rotulo === c.servico);
+          return !!s && (!s.expresso || (c.preco != null && !c.erro));
+        }),
       });
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
@@ -111,7 +122,7 @@ export function CotacaoApiCorreios() {
           <div className="space-y-1.5"><Label htmlFor="cotacao-largura">Largura (cm)</Label><Input id="cotacao-largura" placeholder="15" value={largura} onChange={(e) => setLargura(e.target.value)} inputMode="decimal" /></div>
           <div className="space-y-1.5"><Label htmlFor="cotacao-altura">Altura (cm)</Label><Input id="cotacao-altura" placeholder="10" value={altura} onChange={(e) => setAltura(e.target.value)} inputMode="decimal" /></div>
         </div>
-        <Button onClick={() => void cotar()} disabled={cotando || centrosQ.isLoading}>
+        <Button onClick={() => void cotar()} disabled={cotando || centrosQ.isLoading || servicosQ.isLoading}>
           {cotando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Calculator className="mr-2 h-4 w-4" />}Cotar
         </Button>
         {erro ? <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">Correios: {erro}</div> : null}
@@ -123,11 +134,11 @@ export function CotacaoApiCorreios() {
                 <div key={c.servico} className="rounded-md border p-3">
                   <div className="text-sm font-medium">{c.servico}</div>
                   {c.erro ? <div className="mt-1 text-xs text-destructive">{c.erro}</div> : (
-                    <div className="mt-1 flex items-baseline justify-between gap-3"><span className="text-lg font-medium">{c.preco == null ? "—" : BRL.format(c.preco)}</span><span className="text-xs text-muted-foreground">{c.prazo_dias == null ? "prazo indisponível" : `${c.prazo_dias} dias`}</span></div>
+                    <div className="mt-1 flex items-baseline justify-between gap-3"><span className="text-lg font-medium">{c.preco == null ? "—" : BRL.format(c.preco)}</span><span className="text-xs text-muted-foreground">{entregaPrevista(c.data_prevista) ?? (c.prazo_dias == null ? "prazo indisponível" : `${c.prazo_dias} dias`)}</span></div>
                   )}
                 </div>
               ))}
-              {resultado.cotacoes.length === 0 ? <div className="text-sm text-muted-foreground">Nenhuma cotação SEDEX ou PAC retornada.</div> : null}
+              {resultado.cotacoes.length === 0 ? <div className="text-sm text-muted-foreground">Nenhuma cotação disponível retornada.</div> : null}
             </div>
           </div>
         ) : null}

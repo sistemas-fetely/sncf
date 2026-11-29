@@ -83,7 +83,10 @@ export function chaveDaLinha(l: LinhaAviso, servicos: ServicoCorreios[] = []): C
 }
 
 function servicoDe(l: LinhaAviso, servicos: ServicoCorreios[]) {
-  return rotuloServico(servicos, l.rastreio_servico ?? (l.modal === "entrega" ? "pac" : l.modal));
+  const modal = l.modal === "entrega" ? "pac" : l.modal;
+  const escolhido = servicos.find((s) => s.modo === modal);
+  // O SRO pode devolver só a categoria genérica SEDEX; não perde o expresso comprado.
+  return escolhido?.expresso ? escolhido.rotulo : rotuloServico(servicos, l.rastreio_servico ?? modal);
 }
 
 export function montarMensagem(tpl: string, l: LinhaAviso, p: ParametrosVD, linkPagamento: string | null, servicos: ServicoCorreios[] = []) {

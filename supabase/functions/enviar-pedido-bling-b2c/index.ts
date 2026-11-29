@@ -597,13 +597,21 @@ Deno.serve(async (req) => {
 
           // Endereço: entrega → `pedidos.endereco_entrega`; retirada → cadastro do cliente.
           const endPed = (ped.endereco_entrega ?? {}) as Record<string, unknown>;
-          // Modal VD: retirada | balcao (= retirada) | sedex | pac | frete_fetely | transportadora (legado `entrega` = PAC).
+          // Modos postais vêm da dimensão; expressos usam SEDEX no volume Bling, não na etiqueta SNCF.
           const modalVd = String(endPed.modal ?? "");
           // BALCAO (17/11/2026): venda presencial no evento = retirada (sem frete; endereço do cadastro do cliente).
           const retirada = modalVd === "retirada" || modalVd === "balcao";
           const freteFetely = modalVd === "frete_fetely";
           const viaTransportadora = modalVd === "transportadora";
-          const servicoVd = modalVd === "sedex" ? servicoSedex : servicoPac;
+          const { data: servicosVd, error: eServicosVd } = await supabase
+            .from("correios_servico_codigo").select("modo,expresso").eq("ativo", true);
+          if (eServicosVd) {
+            await falharVd(`ler correios_servico_codigo: ${eServicosVd.message}`);
+            continue;
+          }
+          const postalVd = (servicosVd ?? []).find((s: { modo: string }) => s.modo === modalVd);
+          const usaSedexVd = postalVd?.expresso === true || postalVd?.modo === "sedex";
+          const servicoVd = usaSedexVd ? servicoSedex : servicoPac;
           const endVd = retirada
             ? {
               logradouro: limparTexto(cli.logradouro),
@@ -629,11 +637,11 @@ Deno.serve(async (req) => {
             );
             continue;
           }
-          if (!retirada && !freteFetely && !["sedex", "pac", "entrega", "transportadora"].includes(modalVd)) {
+          if (!retirada && !freteFetely && !viaTransportadora && modalVd !== "entrega" && !postalVd) {
             await falharVd(`Pedido ${idExterno} com modal de entrega desconhecido ("${modalVd || "(vazio)"}") — nada enviado.`);
             continue;
           }
-          if (!viaTransportadora && modalVd === "sedex" && !servicoSedex) {
+          if (!viaTransportadora && usaSedexVd && !servicoSedex) {
             await falharVd("config do serviço SEDEX ausente (integracoes_config.b2c_servico_sedex) — pedido NÃO enviado.");
             continue;
           }

@@ -148,16 +148,24 @@ Deno.serve(async (req) => {
         let cotacao_id: string | null = null;
         let valida_ate: string | null = null;
         let correios_erro: string | null = null;
+        let cotacoesCorreios: any[] = [];
 
-        const [resModos, resModais, resCd] = await Promise.all([
+        const [resModos, resModais, resCd, resServicos, resSite] = await Promise.all([
           supabase.from("vd_modo_modal").select("modo, modal_codigo, centro_tipo_exigido"),
           supabase.from("b2c_modal_entrega").select("codigo, sem_despacho, ativo").eq("ativo", true),
           supabase.from("centro_distribuicao").select("cep, tipo, poder_de_terceiro").eq("codigo", centroOrigem).maybeSingle(),
+          supabase.from("correios_servico_codigo").select("servico,codigo_servico,rotulo,modo,expresso,ordem").eq("ativo", true).order("ordem"),
+          supabase.from("centro_distribuicao").select("cep").eq("codigo", "SITE-SP").maybeSingle(),
         ]);
         if (resModos.error) return erroRpc(resModos.error);
         if (resModais.error) return erroRpc(resModais.error);
         if (resCd.error) return erroRpc(resCd.error);
+        if (resServicos.error) return erroRpc(resServicos.error);
+        if (resSite.error) return erroRpc(resSite.error);
         const cd = resCd.data;
+        const saiSiteSp = !!resSite.data?.cep && String(cd?.cep ?? "").replace(/\D/g, "") === String(resSite.data.cep).replace(/\D/g, "");
+        const servicosCorreios = (resServicos.data ?? []).filter((s) => !s.expresso || saiSiteSp);
+        const postalPorModo = new Map(servicosCorreios.map((s) => [s.modo, s]));
         const cdArmazemTerceiro = cd?.tipo === "armazem" && cd?.poder_de_terceiro === true;
         const modosDoTipo = (resModos.data ?? []).filter((m) =>
           m.centro_tipo_exigido != null && m.centro_tipo_exigido === cd?.tipo
@@ -166,11 +174,12 @@ Deno.serve(async (req) => {
           ? modosDoTipo
           : (resModos.data ?? []).filter((m) => m.centro_tipo_exigido == null);
         const modais = new Map((resModais.data ?? []).map((m) => [m.codigo, m]));
-        const ordemAtual = ["retirada", "sedex", "pac", "frete_fetely", "transportadora"];
+        const ordemAtual = ["retirada", ...servicosCorreios.map((s) => s.modo), "frete_fetely", "transportadora"];
         const modosValidos = modosDoCentro.filter((m) => {
           const modal = modais.get(m.modal_codigo);
           if (cdArmazemTerceiro) return m.modo === "transportadora" && !!modal && cepValido;
           if (m.modo === "transportadora") return false;
+          if (m.modal_codigo === "CORREIOS" && !postalPorModo.has(m.modo)) return false;
           return modal && (modal.sem_despacho === true || (modal.sem_despacho === false && cepValido));
         }).sort((a, b) => {
           const ordemA = ordemAtual.indexOf(a.modo);
@@ -186,10 +195,12 @@ Deno.serve(async (req) => {
           } else {
             const r = await chamarInterna("correios-cotar", {
               cep_origem: cepOrigem, cep_destino: cepDestino, itens, registrar: true, contexto: "venda_direta",
+              servicos: servicosCorreios.map((s) => s.codigo_servico),
             });
             if (r.json?.ok === true) {
               cotacao_id = r.json.cotacao_id ?? null;
               valida_ate = r.json.valida_ate ?? null;
+              cotacoesCorreios = r.json.cotacoes ?? [];
             } else {
               correios_erro = r.json?.erro ?? r.json?.error ?? `correios-cotar HTTP ${r.status}`;
             }
@@ -198,6 +209,9 @@ Deno.serve(async (req) => {
 
         const opcoes: unknown[] = [];
         for (const { modo } of modosValidos) {
+          const postal = postalPorModo.get(modo);
+          const cotacao = postal ? cotacoesCorreios.find((c) => c.codigo === postal.codigo_servico || c.modo === modo || c.servico_dim === postal.servico || c.servico === postal.rotulo) : null;
+          if (postal?.expresso && (!cotacao_id || cotacao?.preco == null || Number(cotacao.preco) <= 0 || cotacao.erro)) continue;
           const { data, error } = await supabase.rpc("fn_vd_calcular", {
             p_cliente: body.cliente ?? {},
             p_itens: itens,
@@ -206,6 +220,10 @@ Deno.serve(async (req) => {
           if (error) { opcoes.push({ modo, ok: false, erro: error.message }); continue; }
           const d: any = data ?? {};
           const frete = d.endereco_entrega?.frete;
+          if (postal?.expresso && (frete?.gratis === true || !(Number(d.frete_cobrado) > 0))) {
+            opcoes.push({ modo, ok: false, erro: "Serviço expresso exige frete cobrado, nunca grátis." });
+            continue;
+          }
           opcoes.push({
             modo, ok: true,
             valor_itens: d.valor_itens, desconto_pedido: d.desconto_pedido,
@@ -213,6 +231,7 @@ Deno.serve(async (req) => {
             prazo_dias: frete?.prazo_dias ?? null, gratis: frete?.gratis ?? false,
             transportadora_id: frete?.transportadora_id ?? null, transportadora_nome: frete?.transportadora_nome ?? null,
             fonte: frete?.fonte ?? null, avisos: d.avisos,
+            ...(postal ? { data_prevista: cotacao?.data_prevista ?? frete?.data_prevista ?? null } : {}),
           });
         }
         return jsonResponse(200, { ok: true, cotacao_id, valida_ate, correios_erro, opcoes });

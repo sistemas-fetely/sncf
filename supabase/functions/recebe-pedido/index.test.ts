@@ -3,12 +3,20 @@ import { expect, test } from "bun:test";
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { code?: string; message: string } | null };
 const mappings = [
+  ...["sedex_hoje", "sedex10", "sedex12"].map(modo => ({ modo, modal_codigo: "CORREIOS", centro_tipo_exigido: null })),
   { modo: "pac", modal_codigo: "CORREIOS", centro_tipo_exigido: null },
   { modo: "balcao", modal_codigo: "BALCAO", centro_tipo_exigido: "evento" },
   { modo: "frete_fetely", modal_codigo: "FRETE_FETELY", centro_tipo_exigido: null },
   { modo: "sedex", modal_codigo: "CORREIOS", centro_tipo_exigido: null },
   { modo: "retirada", modal_codigo: "RETIRADA", centro_tipo_exigido: null },
   { modo: "transportadora", modal_codigo: "TRANSPORTADORA", centro_tipo_exigido: null },
+];
+const services = [
+  { servico: "SEDEX HOJE", rotulo: "SEDEX Hoje", modo: "sedex_hoje", codigo_servico: "03204", expresso: true, ativo: true, ordem: 1 },
+  { servico: "SEDEX 10", rotulo: "SEDEX 10", modo: "sedex10", codigo_servico: "03158", expresso: true, ativo: true, ordem: 2 },
+  { servico: "SEDEX 12", rotulo: "SEDEX 12", modo: "sedex12", codigo_servico: "03140", expresso: true, ativo: true, ordem: 3 },
+  { servico: "SEDEX", rotulo: "SEDEX", modo: "sedex", codigo_servico: "03220", expresso: false, ativo: true, ordem: 10 },
+  { servico: "PAC", rotulo: "PAC", modo: "pac", codigo_servico: "03298", expresso: false, ativo: true, ordem: 20 },
 ];
 const modals = [
   { codigo: "CORREIOS", sem_despacho: false, ativo: true },
@@ -24,7 +32,7 @@ export async function handlerFor(options: {
   rpc?: (name: string, args: Row) => Promise<Result>;
   internal?: (url: string, init: RequestInit) => Promise<Response>;
 } = {}) {
-  const tables = options.tables ?? {
+  const tables = { correios_servico_codigo: services, ...(options.tables ?? {
     vd_modo_modal: mappings,
     b2c_modal_entrega: modals,
     centro_distribuicao: [
@@ -33,7 +41,7 @@ export async function handlerFor(options: {
       { codigo: "EVENTO-SP", tipo: "evento", cep: "01139000" },
       { codigo: "XPM-SC", tipo: "armazem", poder_de_terceiro: true, cep: "89200000" },
     ],
-  };
+  }) };
   const calls: { name: string; args: Row }[] = [];
   const quotes: Row[] = [];
   const sb = {
@@ -45,6 +53,7 @@ export async function handlerFor(options: {
         select: () => query,
         eq: (key: string, value: unknown) => { rows = rows.filter(row => row[key] === value); return query; },
         in: (key: string, values: unknown[]) => { rows = rows.filter(row => values.includes(row[key])); return query; },
+        order: (key: string) => { rows = [...rows].sort((a, b) => Number(a[key]) - Number(b[key])); return query; },
         single: async () => ({ ...result(), data: rows[0] ?? null }),
         maybeSingle: async () => ({ ...result(), data: rows[0] ?? null }),
         then: (resolve: (value: Result) => unknown) => Promise.resolve(result()).then(resolve),
@@ -260,4 +269,55 @@ test("cotação preserva ok=false e erro literal da RPC", async () => {
     expect(response.status).toBe(error ? 400 : 200);
     expect(await response.json()).toEqual(error ? { ok: false, error: "CEP não atendido" } : { ok: false, erro: "Sem opções" });
   }
+});
+
+test("Balcão SP oferece expressos cotados na ordem da dimensão e devolve data prevista", async () => {
+  const cotacoes = services.map(s => ({ codigo: s.codigo_servico, preco: 30, data_prevista: "2026-12-02", erro: null }));
+  const { invoke, calls, quotes } = await handlerFor({
+    internal: async () => Response.json({ ok: true, cotacao_id: "cotacao", cotacoes }),
+    rpc: async () => ({ data: { frete_cobrado: 38, valor_total: 53, endereco_entrega: { frete: { gratis: false } } }, error: null }),
+  });
+  const data = await (await invoke({ tipo: "balcao_calcular", centro_codigo: "SITE-SP", endereco: { cep: "01310100" } })).json();
+  expect(data.opcoes.map((o: Row) => o.modo)).toEqual(["retirada", "sedex_hoje", "sedex10", "sedex12", "sedex", "pac", "frete_fetely"]);
+  expect(data.opcoes.filter((o: Row) => services.some(s => s.modo === o.modo)).every((o: Row) => o.data_prevista === "2026-12-02")).toBe(true);
+  expect(data.opcoes.filter((o: Row) => ["sedex_hoje", "sedex10", "sedex12"].includes(String(o.modo))).map((o: Row) => [o.frete_cobrado, o.gratis])).toEqual([[38, false], [38, false], [38, false]]);
+  expect(quotes[0].servicos).toEqual(["03204", "03158", "03140", "03220", "03298"]);
+  expect(calls).toHaveLength(7);
+});
+
+for (const modo of ["sedex_hoje", "sedex10", "sedex12"]) {
+  test(`${modo} sem preço ou com erro não aparece e não recebe fallback`, async () => {
+    for (const cotacao of [{ preco: null }, { preco: 30, erro: "PRZ-008" }]) {
+      const { invoke, calls } = await handlerFor({ internal: async () => Response.json({ ok: true, cotacao_id: "cotacao", cotacoes: [{ modo, ...cotacao }] }) });
+      const data = await (await invoke({ tipo: "balcao_calcular", endereco: { cep: "01310100" } })).json();
+      expect(data.opcoes.some((o: Row) => o.modo === modo)).toBe(false);
+      expect(calls.some(c => (c.args.p_entrega as Row).modo === modo)).toBe(false);
+    }
+  });
+  test(`${modo} nunca é oferecido grátis`, async () => {
+    const { invoke } = await handlerFor({
+      internal: async () => Response.json({ ok: true, cotacao_id: "cotacao", cotacoes: [{ modo, preco: 30 }] }),
+      rpc: async () => ({ data: { frete_cobrado: 0, endereco_entrega: { frete: { gratis: true } } }, error: null }),
+    });
+    const data = await (await invoke({ tipo: "balcao_calcular", endereco: { cep: "01310100" } })).json();
+    expect(data.opcoes.find((o: Row) => o.modo === modo)).toMatchObject({ ok: false, erro: "Serviço expresso exige frete cobrado, nunca grátis." });
+  });
+}
+
+test("origem SC própria mantém só Correios comuns mesmo com preço expresso", async () => {
+  const { invoke, quotes } = await handlerFor({ tables: {
+    vd_modo_modal: mappings, b2c_modal_entrega: modals,
+    centro_distribuicao: [{ codigo: "SITE-SP", cep: "01139000", tipo: "armazem" }, { codigo: "SC", cep: "89200000", tipo: "armazem" }],
+  }, internal: async () => Response.json({ ok: true, cotacao_id: "cotacao", cotacoes: services.map(s => ({ modo: s.modo, preco: 30 })) }) });
+  const data = await (await invoke({ tipo: "balcao_calcular", centro_codigo: "SC", endereco: { cep: "01310100" } })).json();
+  expect(data.opcoes.map((o: Row) => o.modo)).toEqual(["retirada", "sedex", "pac", "frete_fetely"]);
+  expect(quotes[0].servicos).toEqual(["03220", "03298"]);
+});
+
+test("falha na dimensão Correios retorna a mensagem real e não calcula", async () => {
+  const { invoke, calls, quotes } = await handlerFor({ tableError: "correios_servico_codigo" });
+  const response = await invoke({ tipo: "balcao_calcular" });
+  expect(response.status).toBe(500);
+  expect((await response.json()).error).toBe("Leitura recusada");
+  expect(calls).toHaveLength(0); expect(quotes).toHaveLength(0);
 });

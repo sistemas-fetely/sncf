@@ -102,3 +102,51 @@ Deno.test("other VD modes do not enter the carrier lookup", async () => {
   assertEquals(await runCarrier(db, false, carrierPed, carrierItem, "VD-0162"), { carrier: null, audit: null, errors: [] });
   assertEquals(db.calls, []);
 });
+
+const postalStart = source.indexOf("          const { data: servicosVd");
+const postalEnd = source.indexOf("          const endVd", postalStart);
+const modalStart = source.indexOf("          if (!retirada && !freteFetely && !viaTransportadora && modalVd", postalEnd);
+const modalEnd = source.indexOf("          let transportadoraBlingVd", modalStart);
+const postalBlock = source.slice(postalStart, postalEnd).replace(/: \{ modo: string \}/g, "");
+const modalBlock = source.slice(modalStart, modalEnd);
+const runPostal = new Function("supabase", "modalVd", "servicoSedex", `
+  return (async () => {
+    const errors = [], servicoPac = "Bling PAC", idExterno = "VD-teste", transporteCfgFaltando = [];
+    const retirada = ["retirada", "balcao"].includes(modalVd), freteFetely = modalVd === "frete_fetely", viaTransportadora = modalVd === "transportadora";
+    const falharVd = async (message) => errors.push(message);
+    for (const once of [true]) {
+      ${postalBlock}
+      ${modalBlock}
+      return { servico: servicoVd, errors };
+    }
+    return { errors };
+  })();
+`);
+function postalDb(modo: string, expresso = true, ativo = true, error: unknown = null) {
+  const filtros: unknown[] = [];
+  const query = { select() { return query; }, eq(k: string, v: unknown) { filtros.push([k, v]); return query; },
+    then(resolve: (r: unknown) => unknown) { return Promise.resolve({ data: ativo ? [{ modo, expresso }] : [], error }).then(resolve); } };
+  return { filtros, from(tabela: string) { assertEquals(tabela, "correios_servico_codigo"); return query; } };
+}
+for (const modo of ["sedex10", "sedex12", "sedex_hoje"]) {
+  Deno.test(`VD ${modo} ativo usa serviço Bling SEDEX`, async () => {
+    const db = postalDb(modo);
+    assertEquals(await runPostal(db, modo, "Bling SEDEX"), { servico: "Bling SEDEX", errors: [] });
+    assertEquals(db.filtros, [["ativo", true]]);
+  });
+  Deno.test(`VD ${modo} exige configuração SEDEX`, async () => {
+    assertEquals(await runPostal(postalDb(modo), modo, ""), { errors: ["config do serviço SEDEX ausente (integracoes_config.b2c_servico_sedex) — pedido NÃO enviado."] });
+  });
+}
+Deno.test("VD aceita novo modo expresso da dimensão sem lista fixa", async () => {
+  assertEquals(await runPostal(postalDb("novo_expresso"), "novo_expresso", "Bling SEDEX"), { servico: "Bling SEDEX", errors: [] });
+});
+Deno.test("VD serviço postal inativo falha antes de enviar", async () => {
+  assertEquals(await runPostal(postalDb("sedex12", true, false), "sedex12", "Bling SEDEX"), { errors: ['Pedido VD-teste com modal de entrega desconhecido ("sedex12") — nada enviado.'] });
+});
+Deno.test("VD erro ao ler serviços não é mascarado", async () => {
+  assertEquals(await runPostal(postalDb("sedex12", true, true, { message: "Leitura recusada" }), "sedex12", "Bling SEDEX"), { errors: ["ler correios_servico_codigo: Leitura recusada"] });
+});
+Deno.test("VD PAC e legado entrega mantêm serviço Bling PAC", async () => {
+  for (const modo of ["pac", "entrega"]) assertEquals(await runPostal(postalDb("pac", false), modo, "Bling SEDEX"), { servico: "Bling PAC", errors: [] });
+});
