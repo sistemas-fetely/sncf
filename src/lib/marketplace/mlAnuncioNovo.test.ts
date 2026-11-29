@@ -12,7 +12,7 @@ describe('Anunciar em massa — regras da tela', () => {
     expect(bloqueiosDaLinha([], 'ok', tipos, { ml_classico: 1, ml_premium: null })).toEqual(['sem preço Premium']);
   });
   it('mantém os demais bloqueios do servidor', () => {
-    expect(bloqueiosDaLinha(['sem foto'], 'ok', [], {})).toEqual(['sem foto']);
+    expect(bloqueiosDaLinha(['sem foto da variante'], 'ok', [], {})).toEqual(['sem foto da variante']);
   });
   it('modelo usado uma vez não gera de novo', () => {
     expect(motivoBloqueioAnuncioNovo({ temModelo: true, modeloUsado: true, marcados: 3, marcadosBloqueados: 0 })).toMatch(/já foi usado/);

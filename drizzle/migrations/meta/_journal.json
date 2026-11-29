@@ -904,6 +904,13 @@
       "when": 1795978906574,
       "tag": "0128_ml_anuncio_novo_geracao",
       "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1795987217989,
+      "tag": "0129_ml_elegibilidade_preco_base_site",
+      "breakpoints": true
     }
   ]
 }

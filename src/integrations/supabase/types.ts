@@ -154291,24 +154291,6 @@ export type Database = {
           preco_varejo: number | null
           sku: string | null
         }
-        Insert: {
-          cod_cadastro?: string | null
-          desde?: string | null
-          exige_acao_nossa?: never
-          id?: string | null
-          nome_comercial?: string | null
-          preco_varejo?: number | null
-          sku?: string | null
-        }
-        Update: {
-          cod_cadastro?: string | null
-          desde?: string | null
-          exige_acao_nossa?: never
-          id?: string | null
-          nome_comercial?: string | null
-          preco_varejo?: number | null
-          sku?: string | null
-        }
         Relationships: []
       }
       vw_fila_ml_vinculo_quebrado: {
@@ -165140,6 +165122,7 @@ export type Database = {
       }
       vw_ml_sem_anuncio: {
         Row: {
+          categoria_path: string | null
           cod_cadastro: string | null
           desde: string | null
           exige_acao_nossa: boolean | null
@@ -165147,24 +165130,7 @@ export type Database = {
           nome_comercial: string | null
           preco_varejo: number | null
           sku: string | null
-        }
-        Insert: {
-          cod_cadastro?: string | null
-          desde?: string | null
-          exige_acao_nossa?: never
-          id?: string | null
-          nome_comercial?: string | null
-          preco_varejo?: number | null
-          sku?: string | null
-        }
-        Update: {
-          cod_cadastro?: string | null
-          desde?: string | null
-          exige_acao_nossa?: never
-          id?: string | null
-          nome_comercial?: string | null
-          preco_varejo?: number | null
-          sku?: string | null
+          valores: Json | null
         }
         Relationships: []
       }
@@ -169719,13 +169685,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
-            columns: ["conta_destino_id"]
-            isOneToOne: false
-            referencedRelation: "contas_bancarias"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
             columns: ["conta_origem_id"]
             isOneToOne: false
             referencedRelation: "contas_bancarias"
@@ -169734,13 +169693,20 @@ export type Database = {
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
             columns: ["conta_destino_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
+            columns: ["conta_origem_id"]
             isOneToOne: false
             referencedRelation: "vw_conta_saldo_vigente"
             referencedColumns: ["conta_bancaria_id"]
           },
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
-            columns: ["conta_origem_id"]
+            columns: ["conta_destino_id"]
             isOneToOne: false
             referencedRelation: "vw_conta_saldo_vigente"
             referencedColumns: ["conta_bancaria_id"]
@@ -180278,6 +180244,7 @@ export type Database = {
           alertas: string[] | null
           atualizado_em: string | null
           canais: Json | null
+          canais_base: Json | null
           cod_cadastro: string | null
           colecao: string | null
           cor_nome: string | null
@@ -193863,14 +193830,14 @@ export type Database = {
           },
           {
             foreignKeyName: "tarefas_status_fkey"
-            columns: ["bloqueador_status"]
+            columns: ["bloqueada_status"]
             isOneToOne: false
             referencedRelation: "tarefa_status_dim"
             referencedColumns: ["codigo"]
           },
           {
             foreignKeyName: "tarefas_status_fkey"
-            columns: ["bloqueada_status"]
+            columns: ["bloqueador_status"]
             isOneToOne: false
             referencedRelation: "tarefa_status_dim"
             referencedColumns: ["codigo"]

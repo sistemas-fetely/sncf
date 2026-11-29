@@ -53,10 +53,10 @@ export function descricaoPadrao(p: Produto): string {
   return l.filter(Boolean).join("\n");
 }
 
-/** Capa da variante → demais da variante → do produto; só imagens com link público; até 10; descarta < 500 px. */
+/** Só a variante: capa → demais; link público, canal ml, até 10 e sem largura conhecida < 500 px. */
 export function fotosDoProduto(midias: Midia[]): string[] {
-  const ok = midias.filter((m) => m.tipo === "foto" && m.ativo && !!m.url_fonte && (!m.canais?.length || m.canais.includes("ml")) && (m.largura_px == null || m.largura_px >= FOTO_LARGURA_MIN));
-  const peso = (m: Midia) => m.vinculo === "variante" ? (m.principal ? 0 : 1) : 2;
+  const ok = midias.filter((m) => m.tipo === "foto" && m.vinculo === "variante" && m.ativo && !!m.url_fonte && (!m.canais?.length || m.canais.includes("ml")) && (m.largura_px == null || m.largura_px >= FOTO_LARGURA_MIN));
+  const peso = (m: Midia) => m.principal ? 0 : 1;
   const ord = ok.sort((a, b) => peso(a) - peso(b) || (a.ordem ?? 9999) - (b.ordem ?? 9999));
   return [...new Set(ord.map((m) => m.url_fonte!))].slice(0, FOTOS_MAX);
 }
@@ -92,7 +92,7 @@ export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos
     const bloqueios: string[] = [];
     if (!titulo) bloqueios.push("título vazio");
     if (titulo.length > TITULO_MAX) bloqueios.push(`título com ${titulo.length} caracteres (máx. ${TITULO_MAX})`);
-    if (!fotos.length) bloqueios.push("sem foto");
+    if (!fotos.length) bloqueios.push("sem foto da variante");
     if (preco == null) bloqueios.push(`sem preço ${tipo.texto}`);
     if (!emb) bloqueios.push("sem dimensões de embalagem");
     for (const c of aba.colunas) {

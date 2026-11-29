@@ -12,7 +12,7 @@ const p01001: Produto = {
   nome_comercial: "Vela Frost Glow Nº 1, cor Plain Pink, 5 cm (1un.)", colecao: "Frost Glow", linha: "Lumier", cor: "Rosa", qtd_kit: 1, tamanho_numero: "5 cm",
   largura_cm: 4.2, altura_cm: 10.5, profundidade_cm: 1.4, peso_g: 15.4,
   valores: { "Cor": "Rosa", "SKU": "VNRSL.FG.5.1", "Set": "Não", "Base": "Não", "Forma": "Número", "Linha": "Lumier", "Marca": "FETELY", "Altura": "5", "Modelo": "Frost Glow", "Estoque": "1", "Material": "Cera", "Condição": "Novo", "Quantidade": "1", "Custo de envio": "Por conta do comprador", "Forma de envio": "Mercado Envios", "Tipo de produto": "Vela", "Formato de venda": "Unidade", "Tipo de garantia": "Garantia do vendedor", "Tempo de garantia": "30", "Unidade de Altura": "cm", "Retirar pessoalmente": "Concordo", "Quantidade de unidades": "1", "Código universal de produto": "0631911275043", "Unidade de Tempo de garantia": "dias", "Varia por: Nome comercial da cor": "Plain Pink" },
-  canais: { ml_classico: 7.38, ml_premium: 7.73 }, preco_manual: null, midias, medida_ref: null,
+  canais: { ml_classico: 10.59, ml_premium: 11.09 }, preco_manual: null, midias, medida_ref: null,
 };
 const tipos = [{ slug: "ml_classico", texto: "Clássico" }, { slug: "ml_premium", texto: "Premium" }];
 
@@ -29,7 +29,7 @@ Deno.test("casar coluna: igualdade vence 'começa com'; categoria vence '*'", ()
   assertEquals(casarColuna("Código universal de produto (EAN)", CAT_VELA, mapa)?.valor, "ean");
 });
 
-Deno.test("01001 sai igual ao anúncio aprovado MLB8073133642", () => {
+Deno.test("01001 mantém os atributos aprovados e usa preço do site e foto da variante", () => {
   assertEquals(tituloPadrao(p01001), "Vela Frost Glow Rosa Nº 1 - 5cm - 1un - Fetély");
   const [aba] = lerModelo(modeloVela());
   const ls = montarLinhas(p01001, aba, mapa, tipos);
@@ -45,20 +45,39 @@ Deno.test("01001 sai igual ao anúncio aprovado MLB8073133642", () => {
   assertEquals(v("Tempo de garantia"), 30); assertEquals(v("Unidade de Tempo de garantia"), "dias");
   assertEquals(v("Forma de envio"), "Mercado Envios"); assertEquals(v("Retirar pessoalmente"), "Concordo");
   assertEquals(v("Tipo de anúncio"), "Clássico"); assertEquals(v("Tipo de anúncio", ls[1]), "Premium");
-  assertEquals(v("Preço [R$]"), 7.38); assertEquals(v("Preço [R$]", ls[1]), 7.73);
+  assertEquals(v("Preço [R$]"), 10.59); assertEquals(v("Preço [R$]", ls[1]), 11.09);
   assertEquals([v("Largura (cm)"), v("Altura (cm)"), v("Profundidade (cm)"), v("Peso físico (kg)")], [5, 11, 2, 0.016]);
   assertEquals(v("NCM"), undefined); // fiscal fica vazio e não bloqueia
-  // Fotos: capa da variante primeiro; com a regra da tela (variante → produto, até 10) o 01001 sai com 8, não 4.
+  // Somente a capa da variante entra; as sete fotos do produto pai não complementam o anúncio.
   const fotos = String(v("Fotos")).split(",");
   assert(fotos[0].includes("frost_glow_-_pink"));
-  assertEquals(fotos.length, fotosDoProduto(midias).length);
+  assertEquals(fotos.length, 1);
+  assertEquals(fotos, fotosDoProduto(midias));
+});
+
+Deno.test("fotos: produto pai nunca entra; variante respeita capa, canal, largura e limite", () => {
+  const apenasPai = midias.filter((m: { vinculo: string }) => m.vinculo === "produto");
+  assertEquals(fotosDoProduto(apenasPai), []);
+  const variantes = Array.from({ length: 12 }, (_, i) => ({
+    tipo: "foto", vinculo: "variante", principal: i === 11, ordem: i,
+    url_fonte: `https://img.teste/v${i}.jpg`, largura_px: 1200, ativo: true, canais: ["ml"],
+  }));
+  const fotos = fotosDoProduto([
+    ...apenasPai,
+    ...variantes,
+    { ...variantes[0], url_fonte: "https://img.teste/pequena.jpg", largura_px: 499 },
+    { ...variantes[0], url_fonte: "https://img.teste/outro-canal.jpg", canais: ["bling"] },
+  ]);
+  assertEquals(fotos.length, 10);
+  assertEquals(fotos[0], "https://img.teste/v11.jpg");
+  assert(!fotos.some((u) => u.includes("pequena") || u.includes("outro-canal") || u.includes("cdn.shopify.com")));
 });
 
 Deno.test("bloqueios: título > 60, sem foto, sem preço e obrigatória sem mapa", () => {
   const [aba] = lerModelo(modeloVela(undefined, new Set(["Título", "Personagem"])));
   const [l] = montarLinhas({ ...p01001, midias: [], canais: {} }, aba, mapa, tipos.slice(0, 1), { titulo: "x".repeat(61) });
   assert(l.bloqueios.includes("título com 61 caracteres (máx. 60)"));
-  assert(l.bloqueios.includes("sem foto")); assert(l.bloqueios.includes("sem preço Clássico"));
+  assert(l.bloqueios.includes("sem foto da variante")); assert(l.bloqueios.includes("sem preço Clássico"));
   assert(l.bloqueios.includes(`falta Personagem na categoria ${CAT_VELA}`));
 });
 

@@ -20,10 +20,11 @@ const Body = z.object({
 });
 function b64(u: Uint8Array) { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); }
 function deB64(s: string) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
-async function sha256(u: Uint8Array) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", u))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+async function sha256(u: Uint8Array) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(u).buffer))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
 
 // deno-lint-ignore no-explicit-any
 type Sb = any;
+type ProdutoBase = Omit<Produto, "categoria_path" | "valores" | "canais" | "preco_manual" | "midias" | "medida_ref">;
 async function todos<T>(q: () => Sb, ordem: string): Promise<T[]> {
   const out: T[] = [];
   for (let de = 0; ; de += 1000) {
@@ -44,27 +45,24 @@ async function emBlocos<T>(chaves: string[], q: (b: string[]) => Sb, rotulo: str
 }
 
 async function carregar(sb: Sb, abas: AbaModelo[]) {
-  const [mapa, canais, fichas, anunciados, plA, plF, kits, refs] = await Promise.all([
+  // vw_ml_sem_anuncio é o único critério de elegibilidade, compartilhado com Destinos › Mercado Livre.
+  const [mapa, canais, elegiveis, refs] = await Promise.all([
     todos<Atributo>(() => sb.from("ml_atributo_map").select("categoria_path,coluna,fonte,valor,ordem").eq("ativo", true), "coluna"),
     todos<{ slug: string; rotulo: string }>(() => sb.from("fop_preco_canal_parametro").select("slug,rotulo,ordem").eq("ativo", true).like("slug", "ml\\_%"), "ordem"),
-    todos<{ sku: string; cod_cadastro: string; categoria_path: string | null; sem_categoria: boolean; valores: Record<string, string | null> }>(() => sb.from("vw_ml_ficha_produto").select("sku,cod_cadastro,categoria_path,sem_categoria,valores").eq("sem_categoria", false), "sku"),
-    todos<{ sku: string | null }>(() => sb.from("bling_anuncio").select("sku,id").is("sumiu_em", null).not("sku", "is", null), "id"),
-    todos<{ sku: string | null }>(() => sb.from("ml_anuncio_planilha").select("sku,mlb").not("sku", "is", null), "mlb"),
-    todos<{ sku: string | null }>(() => sb.from("ml_ficha_planilha").select("sku,mlb").not("sku", "is", null), "mlb"),
-    todos<{ sku: string }>(() => sb.from("produto_kit").select("sku").eq("ativo", true), "sku"),
+    todos<{ sku: string; cod_cadastro: string; categoria_path: string; valores: Record<string, string | null> }>(() => sb.from("vw_ml_sem_anuncio").select("sku,cod_cadastro,categoria_path,valores"), "sku"),
     todos<{ grupo: string; largura_cm: number; altura_cm: number; comprimento_cm: number; peso_kg: number }>(() => sb.from("xpm_medida_referencia").select("grupo,largura_cm,altura_cm,comprimento_cm,peso_kg"), "grupo"),
   ]);
   if (!canais.length) throw new Error("Nenhum canal ML ativo em fop_preco_canal_parametro (ml_*).");
   // Tipo de anúncio = rótulo do canal sem o prefixo do marketplace ("ML Clássico" → "Clássico").
   const tipos: TipoAnuncio[] = canais.map((c) => ({ slug: c.slug, texto: c.rotulo.replace(/^ML\s+/i, "").trim() }));
-  const fora = new Set([...anunciados, ...plA, ...plF].map((r) => r.sku!).concat(kits.map((k) => k.sku)));
-  const eleg = fichas.filter((f) => !fora.has(f.sku) && f.categoria_path && abaDaCategoria(abas, f.categoria_path));
+  // A categoria precisa estar no modelo enviado; o restante da elegibilidade já veio resolvido pela view.
+  const eleg = elegiveis.filter((f) => abaDaCategoria(abas, f.categoria_path));
   const skus = eleg.map((f) => f.sku), cods = [...new Set(eleg.map((f) => f.cod_cadastro).filter(Boolean))];
   const [prods, precos, manuais, midias] = await Promise.all([
-    emBlocos<Record<string, unknown>>(skus, (b) => sb.from("sncf_produtos").select("sku,cod_cadastro,grupo,tipo,nome_comercial,colecao,linha,cor,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g").eq("ativo", true).in("sku", b), "sncf_produtos"),
+    emBlocos<ProdutoBase>(skus, (b) => sb.from("sncf_produtos").select("sku,cod_cadastro,grupo,tipo,nome_comercial,colecao,linha,cor,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g").eq("ativo", true).in("sku", b), "sncf_produtos"),
     emBlocos<{ sku: string; canais: Record<string, number | null> }>(skus, (b) => sb.from("vw_preco_canal").select("sku,canais").in("sku", b), "vw_preco_canal"),
     emBlocos<{ sku: string; preco: number | null }>(skus, (b) => sb.from("produto_loja").select("sku,preco").eq("loja", "ml").in("sku", b), "produto_loja"),
-    emBlocos<Record<string, unknown>>(cods, (b) => sb.from("produto_midia").select("cod_cadastro,tipo,vinculo,principal,ordem,url_fonte,largura_px,ativo,canais").eq("ativo", true).eq("tipo", "foto").in("cod_cadastro", b), "produto_midia"),
+    emBlocos<Record<string, unknown>>(cods, (b) => sb.from("produto_midia").select("cod_cadastro,tipo,vinculo,principal,ordem,url_fonte,largura_px,ativo,canais").eq("ativo", true).eq("tipo", "foto").eq("vinculo", "variante").in("cod_cadastro", b), "produto_midia"),
   ]);
   const porSku = new Map(prods.map((p) => [p.sku as string, p]));
   const precoSku = new Map(precos.map((p) => [p.sku, p.canais]));
@@ -75,7 +73,7 @@ async function carregar(sb: Sb, abas: AbaModelo[]) {
   const produtos: Produto[] = eleg.flatMap((f) => {
     const p = porSku.get(f.sku); if (!p) return [];
     return [{
-      ...(p as never), categoria_path: f.categoria_path!, valores: f.valores ?? {}, canais: precoSku.get(f.sku) ?? {},
+      ...p, categoria_path: f.categoria_path, valores: f.valores ?? {}, canais: precoSku.get(f.sku) ?? {},
       preco_manual: manual.get(f.sku) ?? null, midias: midiaCod.get(f.cod_cadastro) ?? [],
       medida_ref: ref.get(String(p.grupo)) ?? null,
     } as Produto];

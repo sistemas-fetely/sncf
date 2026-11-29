@@ -3,7 +3,7 @@ import { lerFiltroProduto } from "@/lib/produto/filtrosMultiplos";
 // Tabela de Preço — VISÃO OPERACIONAL, leitura pura.
 // Mostra o preço vigente em cada canal; o preço é definido no FOP.
 // Canais vêm de fop_preco_canal_parametro (ativo, ordem, rotulo, percentual);
-// os valores vêm prontos do jsonb `canais` de vw_preco_canal (chave = slug).
+// os valores vêm prontos do jsonb `canais` de vw_preco_canal (chave = slug); `canais_base` marca a reserva no varejo.
 // Alertas: rótulo e severidade de preco_regra_validacao; nada fixo no código.
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -52,6 +52,7 @@ interface LinhaPreco {
   preco_varejo: number | null;
   preco_site: number | null;
   canais: Record<string, number | null> | null;
+  canais_base: Record<string, "site" | "varejo" | "varejo_reserva" | null> | null;
   ml_anuncios_ativos: number | null;
   ml_anuncios_fora_faixa: number | null;
   alertas: string[] | null;
@@ -388,7 +389,9 @@ export default function TabelaPreco() {
                     {canais.map((c) => (
                       <TableHead key={c.slug} className="whitespace-nowrap text-right">
                         <div>{c.rotulo}</div>
-                        <div className="text-[10px] font-normal text-muted-foreground">{fmtPct(c.percentual)}{c.base ? ` sobre ${c.base}` : ""}</div>
+                        <div className="text-[10px] font-normal text-muted-foreground">
+                          {fmtPct(c.percentual)}{c.base ? ` sobre ${c.base}${c.base === "site" ? " · reserva: varejo" : ""}` : ""}
+                        </div>
                       </TableHead>
                     ))}
                     <TableHead className="whitespace-nowrap">Anúncios ML</TableHead>
@@ -440,9 +443,11 @@ export default function TabelaPreco() {
                         ))}
                         {canais.map((c) => {
                           const v = l.canais?.[c.slug] ?? null;
+                          const reserva = l.canais_base?.[c.slug] === "varejo_reserva";
                           return (
-                            <TableCell key={c.slug} className="whitespace-nowrap text-right tabular-nums">
+                            <TableCell key={c.slug} className={cn("whitespace-nowrap text-right tabular-nums", reserva && "bg-warning/10")}>
                               {fmtBRL(typeof v === "number" ? v : null) ?? <Travessao />}
+                              {reserva && <div className="text-[10px] font-normal text-warning-strong">reserva: varejo</div>}
                             </TableCell>
                           );
                         })}
