@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- ML reader pagination lives in tested local paginacao.ts with explicit stable ordering (sheet mlb, mirror id), independent of selected columns, so wildcard projections never generate order(*).
 - VD Bling postal validation reads active service modes and maps express volumes to the configured SEDEX service; Balcão reads ordered service modes, quotes only origin-eligible services and refuses unquoted/free express options, preserving database pricing and forwarding quote delivery dates.
 - ML spreadsheet readers validate only identity/price/status (technical sheets: identity/domain), report missing optional headers and resolve absent SKU by exact mirrored MLB; the ZIP editor requires only identity and requested fields so export variations remain usable.
 - Correios service reads share useServicosCorreios; scheduling and express eligibility/pricing share tested correios-entrega helpers, while B2B carries the dimension's canonical service through the existing estimate/dispatch path so labels never replace FK values.

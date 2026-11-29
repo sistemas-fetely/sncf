@@ -9,20 +9,10 @@ import * as XLSX from "npm:xlsx@0.18.5";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { detectarTipo, lerAnuncios, lerFichas, colunasAusentes, resolverSkuAusente, type Abas } from "./parser.ts";
 import { conferirAlteracoes } from "./conferencia.ts";
+import { todos } from "./paginacao.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-async function todos(sb: any, tabela: string, col: string, filtro?: (q: any) => any) {
-  const out: any[] = [];
-  for (let de = 0; ; de += 1000) {
-    let q = sb.from(tabela).select(col).order(col.split(",")[0]).range(de, de + 999);
-    if (filtro) q = filtro(q);
-    const { data, error } = await q;
-    if (error) throw new Error(`${tabela}: ${error.message}`);
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) return out;
-  }
-}
 const igual = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 
 Deno.serve(async (req) => {
@@ -52,8 +42,8 @@ Deno.serve(async (req) => {
 
     const tabela = tipo === "anuncios" ? "ml_anuncio_planilha" : "ml_ficha_planilha";
     const atuais = new Map<string, any>();
-    for (const r of await todos(sb, tabela, "*")) atuais.set(r.mlb, r);
-    const espelho = await todos(sb, "bling_anuncio", "anuncio_loja_id,sku,sumiu_em,id");
+    for (const r of await todos(sb, tabela, "*", "mlb")) atuais.set(r.mlb, r);
+    const espelho = await todos(sb, "bling_anuncio", "anuncio_loja_id,sku,sumiu_em,id", "id");
     const bling = new Set(espelho.filter((r) => r.sumiu_em == null).map((r) => String(r.anuncio_loja_id)));
     const skuPorMlb = new Map<string, string | null>();
     // Havendo mais de um registro do mesmo MLB, o id mais recente com SKU prevalece.
