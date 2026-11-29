@@ -127,6 +127,24 @@ Deno.serve(async (req) => {
       "id,product_id,sku,nome_comercial,preco_atacado_anterior,preco_varejo_anterior,preco_atacado_novo,preco_varejo_novo,variacao_atacado_percent,variacao_varejo_percent,acao,alterado_por_nome,observacao,criado_em",
     );
 
+    // preco_canal_parametro não tem coluna id: leitura própria ordenada por slug.
+    const respCanais = await fetch(
+      `${FOP_URL}/rest/v1/preco_canal_parametro?select=${encodeURIComponent("slug,rotulo,base,percentual,ordem,ativo,atualizado_em,atualizado_por_nome")}&order=slug.asc`,
+      { headers: fopHeaders },
+    );
+    const textoCanais = await respCanais.text();
+    if (!respCanais.ok) {
+      console.error("[sincronizar-precos] leitura do FOP falhou em preco_canal_parametro", { status: respCanais.status, corpo: textoCanais });
+      throw new Error(`FOP recusou a leitura de preco_canal_parametro (${respCanais.status}): ${textoCanais}`);
+    }
+    let canaisFop: any[];
+    try {
+      canaisFop = JSON.parse(textoCanais);
+    } catch {
+      throw new Error(`resposta inválida do FOP em preco_canal_parametro: ${textoCanais}`);
+    }
+    if (!Array.isArray(canaisFop)) throw new Error(`resposta inesperada do FOP em preco_canal_parametro: ${textoCanais}`);
+
     console.log(
       `[sincronizar-precos] lidos do FOP: products=${produtos.length} product_prices=${vigencias.length} product_price_history=${historico.length}`,
     );
@@ -233,6 +251,39 @@ Deno.serve(async (req) => {
       }
     }
 
+    let gravadosCanais = 0;
+    const agoraIso = new Date().toISOString();
+    if (canaisFop.length > 0) {
+      const linhas = canaisFop.map((c: any) => ({
+        slug: c.slug,
+        rotulo: c.rotulo ?? null,
+        base: c.base ?? null,
+        percentual: c.percentual ?? null,
+        ordem: c.ordem ?? null,
+        ativo: c.ativo ?? null,
+        atualizado_em: c.atualizado_em ?? null,
+        atualizado_por_nome: c.atualizado_por_nome ?? null,
+        espelhado_em: agoraIso,
+      }));
+      const { error } = await supabase.from("fop_preco_canal_parametro").upsert(linhas, { onConflict: "slug" });
+      if (error) registrarErro("fop_preco_canal_parametro", linhas.map((c) => String(c.slug)), error);
+      else gravadosCanais = linhas.length;
+    }
+    if (gravadosCanais === canaisFop.length) {
+      const { data: locais, error: errLocais } = await supabase.from("fop_preco_canal_parametro").select("slug");
+      if (errLocais) {
+        registrarErro("fop_preco_canal_parametro", [], errLocais);
+      } else {
+        const vindos = new Set(canaisFop.map((c: any) => String(c.slug)));
+        const sumidos = (locais ?? []).map((l: any) => String(l.slug)).filter((sl) => !vindos.has(sl));
+        if (sumidos.length > 0) {
+          const { error } = await supabase.from("fop_preco_canal_parametro")
+            .update({ ativo: false, espelhado_em: agoraIso }).in("slug", sumidos);
+          if (error) registrarErro("fop_preco_canal_parametro", sumidos, error);
+        }
+      }
+    }
+
     console.log(
       `[sincronizar-precos] vigencias=${gravadosVigencias}/${vigencias.length} historico=${gravadosHistorico}/${historico.length} erros=${erros.length + errosOmitidos}`,
     );
@@ -243,6 +294,7 @@ Deno.serve(async (req) => {
         error: "Nada foi gravado",
         vigencias: 0,
         historico: 0,
+        canais: gravadosCanais,
         erros,
         erros_omitidos: errosOmitidos,
       });
@@ -253,6 +305,7 @@ Deno.serve(async (req) => {
         ok: false,
         vigencias: gravadosVigencias,
         historico: gravadosHistorico,
+        canais: gravadosCanais,
         erros,
         erros_omitidos: errosOmitidos,
       });
@@ -262,6 +315,7 @@ Deno.serve(async (req) => {
       ok: true,
       vigencias: gravadosVigencias,
       historico: gravadosHistorico,
+      canais: gravadosCanais,
       erros: [],
     });
   } catch (err) {

@@ -1,17 +1,10 @@
 import { MultiSelectFilter } from "@/components/shared/MultiSelectFilter";
 import { lerFiltroProduto } from "@/lib/produto/filtrosMultiplos";
-// Tabela de Preço (espelho) — LEITURA PURA.
-// O preço é gerido pelo time comercial e vive no FOP. Esta tela não escreve
-// preço em lugar nenhum: nem em sncf_produtos, nem no FOP, nem por edge
-// function. O papel dela é mostrar a tabela e APONTAR incoerências.
-//
-// DIMENSAO-VIA-TABELA:
-//  - as colunas da escada vêm de preco_faixa_desconto (ativo, ordem, rotulo);
-//    os valores vêm prontos do jsonb `escada` da view, com a chave = slug.
-//    Nada de desconto é recalculado aqui.
-//  - os alertas vêm de preco_regra_validacao (nome, descricao, severidade);
-//    a view só devolve os slugs em `alertas`.
-// Nenhuma faixa, percentual, nome de regra ou severidade está escrito no código.
+// Tabela de Preço — VISÃO OPERACIONAL, leitura pura.
+// Mostra o preço vigente em cada canal; o preço é definido no FOP.
+// Canais vêm de fop_preco_canal_parametro (ativo, ordem, rotulo, percentual);
+// os valores vêm prontos do jsonb `canais` de vw_preco_canal (chave = slug).
+// Alertas: rótulo e severidade de preco_regra_validacao; nada fixo no código.
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useEstadoTela, useFocoAoVoltar, useRestaurarScroll, montarFrom, resolverAcao, escreverLista } from "@/lib/navegacao";
@@ -45,7 +38,7 @@ import { toast } from "sonner";
 import { formatError } from "@/lib/format-error";
 import { HistoricoPrecoTab } from "@/components/acervo/HistoricoPrecoTab";
 
-/** Linha da view vw_preco_espelho (1 por SKU). */
+/** Linha da view vw_preco_canal (1 por produto). */
 interface LinhaPreco {
   cod_cadastro: string | null;
   sku: string;
@@ -53,27 +46,34 @@ interface LinhaPreco {
   colecao: string | null;
   grupo: string | null;
   cor_nome: string | null;
-  fase: string | null;
+  fase_sncf: string | null;
   preco_custo: number | null;
   preco_atacado: number | null;
   preco_varejo: number | null;
-  margem_atacado_pct: number | null;
-  varejo_sobre_atacado: number | null;
-  atacado_maior_desconto: number | null;
+  preco_site: number | null;
+  canais: Record<string, number | null> | null;
+  ml_anuncios_ativos: number | null;
+  ml_anuncios_fora_faixa: number | null;
   alertas: string[] | null;
   qtd_alertas: number | null;
   tem_critico: string | boolean | null;
-  escada: Record<string, number | null> | null;
   atualizado_em: string | null;
 }
 
-interface Faixa {
+interface Canal {
   slug: string;
   rotulo: string;
   percentual: number | null;
   base: string | null;
   ordem: number | null;
 }
+
+const ROTULO_FASE: Record<string, string> = {
+  previsto: "Previsto", em_transito: "Em trânsito", operacional: "Operacional", descontinuado: "Descontinuado",
+};
+const rotuloFase = (f: string | null | undefined) => (f ? ROTULO_FASE[f] ?? f : null);
+const fmtPct = (p: number | null | undefined) =>
+  typeof p === "number" ? `${p > 0 ? "+" : ""}${p.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : "";
 
 interface Regra {
   slug: string;
@@ -84,7 +84,7 @@ interface Regra {
 }
 
 
-type ColunaOrdem = "cod_cadastro" | "nome_comercial" | "preco_varejo" | "preco_atacado" | "margem_atacado_pct";
+type ColunaOrdem = "cod_cadastro" | "nome_comercial" | "preco_varejo" | "preco_atacado";
 
 const fmtBRL = (v: number | null | undefined) =>
   typeof v === "number" && v !== 0
@@ -149,16 +149,16 @@ export default function TabelaPreco() {
   const setPagina = (v: number) => setNav({ pagina: v });
   const [tamanho, setTamanho] = useState<PageSizeOption>(DEFAULT_PAGE_SIZE);
 
-  const faixasQ = useQuery({
-    queryKey: ["preco-faixas"],
-    queryFn: async (): Promise<Faixa[]> => {
+  const canaisQ = useQuery({
+    queryKey: ["preco-canais"],
+    queryFn: async (): Promise<Canal[]> => {
       const { data, error } = await (supabase as unknown as SupabaseClient)
-        .from("preco_faixa_desconto")
+        .from("fop_preco_canal_parametro")
         .select("slug, rotulo, percentual, base, ordem")
         .eq("ativo", true)
         .order("ordem", { ascending: true });
       if (error) throw error;
-      return (data ?? []) as Faixa[];
+      return (data ?? []) as Canal[];
     },
   });
 
@@ -175,33 +175,31 @@ export default function TabelaPreco() {
     },
   });
 
-  const faixas = useMemo(() => faixasQ.data ?? [], [faixasQ.data]);
+  const canais = useMemo(() => canaisQ.data ?? [], [canaisQ.data]);
   const regras = useMemo(() => regrasQ.data ?? [], [regrasQ.data]);
   const regraPorSlug = useMemo(() => new Map(regras.map(r => [r.slug, r])), [regras]);
   const ehCritico = useCallback((l: LinhaPreco) => (l.alertas ?? []).some(slug => regraPorSlug.get(slug)?.severidade === "critico"), [regraPorSlug]);
-  const selecaoProduto = { colecao: lerFiltroProduto(colecao), grupo: lerFiltroProduto(grupo), fase: lerFiltroProduto(fase) };
+  const selecaoProduto = { colecao: lerFiltroProduto(colecao), grupo: lerFiltroProduto(grupo), fase_sncf: lerFiltroProduto(fase) };
   const filtros: FiltroLista[] = Object.entries(selecaoProduto).flatMap(([c, v]) => v.length ? [{ c, op: "in" as const, v }] : []);
   if (alerta === "com_alerta") filtros.push({ c: "qtd_alertas", op: "gt", v: 0 });
-  else if (alerta === "criticos") filtros.push({ c: "tem_critico", op: "not_null" });
   else if (alerta !== "todos") filtros.push({ c: "alertas", op: "contains", v: [alerta] });
   const ignorarAlerta = ["qtd_alertas", "tem_critico", "alertas"];
   const listaParams: ParamsLista = {
-    relacao: "vw_preco_espelho", busca, filtros, pagina, tamanho,
+    relacao: "vw_preco_canal", busca, filtros, pagina, tamanho,
     ordem: [{ c: "tem_critico", dir: "desc" }, { c: ordem?.coluna ?? "cod_cadastro", dir: ordem?.dir ?? "asc" }, { c: "sku", dir: "asc" }],
     facetas: ["alertas"],
     agregados: [
       { id: "total", fn: "count", ignorar: ignorarAlerta },
       { id: "comAlerta", fn: "count", ignorar: ignorarAlerta, onde: [{ c: "qtd_alertas", op: "gt", v: 0 }] },
-      { id: "criticos", fn: "count", ignorar: ignorarAlerta, onde: [{ c: "tem_critico", op: "not_null" }] },
-      ...["colecao", "grupo", "fase"].map(c => ({ id: c, fn: "count" as const, por: [c], ignorar: [c] })),
+      ...["preco_zero", "sem_custo", "ml_fora_faixa"].map(slug => ({ id: slug, fn: "count" as const, ignorar: ignorarAlerta, onde: [{ c: "alertas", op: "contains" as const, v: [slug] }] })),
+      ...["colecao", "grupo", "fase_sncf"].map(c => ({ id: c, fn: "count" as const, por: [c], ignorar: [c] })),
     ],
   };
   const listaQ = useListaPaginada<LinhaPreco>(listaParams);
-  const alertasQ = useListaPaginada<LinhaPreco>({ ...listaParams, pagina: 1, tamanho: 1, filtros: filtros.filter(f => !ignorarAlerta.includes(f.c)), agregados: [], facetas: ["alertas"] });
   const ag = listaQ.data?.agregados;
-  const contadores = { total: numeroAgregado(ag, "total"), comAlerta: numeroAgregado(ag, "comAlerta"), criticos: numeroAgregado(ag, "criticos"),
-    porRegra: new Map((alertasQ.data?.facetas.alertas ?? []).map(f => [f.valor, f.contagem])) };
-  const opcoesDimensao = (c: string) => gruposAgregado(ag, c).filter(g => g[c] != null).map(g => ({ valor: String(g[c]), rotulo: String(g[c]), contagem: Number(g.valor ?? 0) })).sort((a,b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
+  const contadores = { total: numeroAgregado(ag, "total"), comAlerta: numeroAgregado(ag, "comAlerta") };
+  const chipsRegra = ["preco_zero", "sem_custo", "ml_fora_faixa"];
+  const opcoesDimensao = (c: string) => gruposAgregado(ag, c).filter(g => g[c] != null).map(g => ({ valor: String(g[c]), rotulo: c === "fase_sncf" ? rotuloFase(String(g[c]))! : String(g[c]), contagem: Number(g.valor ?? 0) })).sort((a,b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
 
   const primeiraRender = useRef(true);
   useEffect(() => {
@@ -234,17 +232,17 @@ export default function TabelaPreco() {
     try {
     const recorte = await exportarLista<LinhaPreco>(listaParams);
     const cabecalho = [
-      "Código", "SKU", "Nome comercial", "Coleção", "Cor", "Preço custo", "Preço varejo",
-      ...faixas.map((f) => f.rotulo),
-      "Markup atacado (%)", "Alertas",
+      "Código", "SKU", "Nome comercial", "Coleção", "Cor", "Fase SNCF", "Custo", "Atacado", "Varejo", "Site",
+      ...canais.map((c) => `${c.rotulo} (${fmtPct(c.percentual)})`),
+      "Anúncios ML", "Anúncios ML fora das faixas", "Alertas",
     ];
     const corpo = recorte.map((l) => {
       const nomesAlertas = (l.alertas ?? []).map((s) => regraPorSlug.get(s)?.nome ?? s).join(";");
       return [
-        l.cod_cadastro, l.sku, l.nome_comercial, l.colecao, l.cor_nome,
-        l.preco_custo, l.preco_varejo,
-        ...faixas.map((f) => l.escada?.[f.slug] ?? ""),
-        l.margem_atacado_pct,
+        l.cod_cadastro, l.sku, l.nome_comercial, l.colecao, l.cor_nome, rotuloFase(l.fase_sncf),
+        l.preco_custo, l.preco_atacado, l.preco_varejo, l.preco_site,
+        ...canais.map((c) => l.canais?.[c.slug] ?? ""),
+        l.ml_anuncios_ativos, l.ml_anuncios_fora_faixa,
         nomesAlertas,
       ].map(csvCelula).join(";");
     }).join("\n");
@@ -253,13 +251,13 @@ export default function TabelaPreco() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `tabela-preco-espelho-${hojeIso()}.csv`;
+    a.download = `tabela-preco-canais-${hojeIso()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     } catch (error) { toast.error(formatError(error)); }
   }
 
-  const erro = listaQ.error ?? alertasQ.error ?? faixasQ.error ?? regrasQ.error;
+  const erro = listaQ.error ?? canaisQ.error ?? regrasQ.error;
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -267,7 +265,7 @@ export default function TabelaPreco() {
         <PageHeader
           titulo="Tabela de Preço"
           icone={Tags}
-          estado="Leitura do preço de cada produto. O preço é definido pelo time comercial."
+          estado="Preço vigente em cada canal. O preço é definido pelo time comercial no FOP."
           acoes={aba === "tabela" ? (
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" onClick={() => { void exportarCsv(); }} disabled={!listaQ.data?.total}>
@@ -322,38 +320,21 @@ export default function TabelaPreco() {
           >
             Com alerta <span className="ml-1.5 tabular-nums">{contadores.comAlerta}</span>
           </Button>
-          <Button
-            variant={alerta === "criticos" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setAlerta("criticos")}
-            className={alerta === "criticos" ? undefined : "border-destructive/40 text-destructive"}
-          >
-            Críticos <span className="ml-1.5 tabular-nums">{contadores.criticos}</span>
-          </Button>
-          <span className="mx-1 h-5 w-px bg-border" />
-          {regras
-            .filter((r) => (contadores.porRegra.get(r.slug) ?? 0) > 0)
-            .map((r) => (
-              <Tooltip key={r.slug}>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant={alerta === r.slug ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setAlerta(r.slug)}
-                    className={cn(
-                      alerta === r.slug
-                        ? undefined
-                        : r.severidade === "critico"
-                          ? "border-destructive/40 text-destructive"
-                          : "border-warning/40 text-warning",
-                    )}
-                  >
-                    {r.nome} <span className="ml-1.5 tabular-nums">{contadores.porRegra.get(r.slug)}</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent className="max-w-xs">{r.descricao ?? r.nome}</TooltipContent>
-              </Tooltip>
-            ))}
+          {chipsRegra.map((slug) => {
+            const r = regraPorSlug.get(slug);
+            const crit = r?.severidade === "critico";
+            return (
+              <Button
+                key={slug}
+                variant={alerta === slug ? "default" : "outline"}
+                size="sm"
+                onClick={() => setAlerta(slug)}
+                className={alerta === slug ? undefined : crit ? "border-destructive/40 text-destructive" : "border-warning/40 text-warning"}
+              >
+                {r?.nome ?? slug} <span className="ml-1.5 tabular-nums">{numeroAgregado(ag, slug)}</span>
+              </Button>
+            );
+          })}
         </div>
 
         {/* Filtros */}
@@ -369,13 +350,12 @@ export default function TabelaPreco() {
           </div>
           <MultiSelectFilter label="Todas as coleções" plural="coleções" opcoes={opcoesDimensao("colecao")} selecionados={selecaoProduto.colecao} onChange={setColecao} className="w-[190px] h-10" />
           <MultiSelectFilter label="Todos os grupos" plural="grupos" opcoes={opcoesDimensao("grupo")} selecionados={selecaoProduto.grupo} onChange={setGrupo} className="w-[180px] h-10" />
-          <MultiSelectFilter label="Todas as fases" plural="fases" opcoes={opcoesDimensao("fase")} selecionados={selecaoProduto.fase} onChange={setFase} className="w-[160px] h-10" />
+          <MultiSelectFilter label="Todas as fases" plural="fases" opcoes={opcoesDimensao("fase_sncf")} selecionados={selecaoProduto.fase_sncf} onChange={setFase} className="w-[160px] h-10" />
           <Select value={alerta} onValueChange={setAlerta}>
             <SelectTrigger className="w-[230px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="todos">Todos os produtos</SelectItem>
               <SelectItem value="com_alerta">Só com alerta</SelectItem>
-              <SelectItem value="criticos">Só críticos</SelectItem>
               {regras.map((r) => <SelectItem key={r.slug} value={r.slug}>{r.nome}</SelectItem>)}
             </SelectContent>
           </Select>
@@ -396,42 +376,29 @@ export default function TabelaPreco() {
                     </TableHead>
                     <TableHead className="whitespace-nowrap">Coleção</TableHead>
                     <TableHead className="whitespace-nowrap">Cor</TableHead>
+                    <TableHead className="whitespace-nowrap">Fase SNCF</TableHead>
                     <TableHead className="whitespace-nowrap text-right">Custo</TableHead>
-                    <TableHead
-                      className="cursor-pointer select-none whitespace-nowrap text-right"
-                      onClick={() => ordenar("preco_varejo")}
-                    >
+                    <TableHead className="cursor-pointer select-none whitespace-nowrap text-right" onClick={() => ordenar("preco_atacado")}>
+                      Atacado<Seta coluna="preco_atacado" />
+                    </TableHead>
+                    <TableHead className="cursor-pointer select-none whitespace-nowrap text-right" onClick={() => ordenar("preco_varejo")}>
                       Varejo<Seta coluna="preco_varejo" />
                     </TableHead>
-                    {faixas.map((f) => {
-                      const base = Number(f.percentual ?? 0) === 0;
-                      return (
-                        <TableHead
-                          key={f.slug}
-                          className={cn(
-                            "whitespace-nowrap text-right",
-                            base && "cursor-pointer select-none bg-muted font-medium text-foreground",
-                          )}
-                          onClick={base ? () => ordenar("preco_atacado") : undefined}
-                        >
-                          {f.rotulo}
-                          {base && <Seta coluna="preco_atacado" />}
-                        </TableHead>
-                      );
-                    })}
-                    <TableHead
-                      className="cursor-pointer select-none whitespace-nowrap text-right"
-                      onClick={() => ordenar("margem_atacado_pct")}
-                    >
-                      Markup atacado<Seta coluna="margem_atacado_pct" />
-                    </TableHead>
+                    <TableHead className="whitespace-nowrap text-right">Site</TableHead>
+                    {canais.map((c) => (
+                      <TableHead key={c.slug} className="whitespace-nowrap text-right">
+                        <div>{c.rotulo}</div>
+                        <div className="text-[10px] font-normal text-muted-foreground">{fmtPct(c.percentual)}{c.base ? ` sobre ${c.base}` : ""}</div>
+                      </TableHead>
+                    ))}
+                    <TableHead className="whitespace-nowrap">Anúncios ML</TableHead>
                     <TableHead>Alertas</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {listaQ.isLoading && (
                     <TableRow>
-                      <TableCell colSpan={9 + faixas.length} className="py-10 text-center text-muted-foreground">
+                      <TableCell colSpan={14 + canais.length} className="py-10 text-center text-muted-foreground">
                         <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
                         Carregando tabela…
                       </TableCell>
@@ -439,7 +406,7 @@ export default function TabelaPreco() {
                   )}
                   {!listaQ.isLoading && naPagina.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={9 + faixas.length} className="py-10 text-center text-muted-foreground">
+                      <TableCell colSpan={14 + canais.length} className="py-10 text-center text-muted-foreground">
                         Nenhum produto neste recorte.
                       </TableCell>
                     </TableRow>
@@ -467,35 +434,27 @@ export default function TabelaPreco() {
                         <TableCell className="min-w-[260px] text-sm">{l.nome_comercial ?? <Travessao />}</TableCell>
                         <TableCell className="whitespace-nowrap text-sm">{l.colecao ?? <Travessao />}</TableCell>
                         <TableCell className="whitespace-nowrap text-sm">{l.cor_nome ?? <Travessao />}</TableCell>
-                        <TableCell className="whitespace-nowrap text-right tabular-nums">
-                          {fmtBRL(l.preco_custo) ?? <Travessao />}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-right tabular-nums">
-                          {fmtBRL(l.preco_varejo) ?? <Travessao />}
-                        </TableCell>
-                        {faixas.map((f) => {
-                          const base = Number(f.percentual ?? 0) === 0;
-                          const v = l.escada?.[f.slug] ?? null;
+                        <TableCell className="whitespace-nowrap text-sm">{rotuloFase(l.fase_sncf) ?? <Travessao />}</TableCell>
+                        {[l.preco_custo, l.preco_atacado, l.preco_varejo, l.preco_site].map((v, k) => (
+                          <TableCell key={k} className="whitespace-nowrap text-right tabular-nums">{fmtBRL(v) ?? <Travessao />}</TableCell>
+                        ))}
+                        {canais.map((c) => {
+                          const v = l.canais?.[c.slug] ?? null;
                           return (
-                            <TableCell
-                              key={f.slug}
-                              className={cn(
-                                "whitespace-nowrap text-right tabular-nums",
-                                base && "bg-muted/50 font-medium",
-                              )}
-                            >
+                            <TableCell key={c.slug} className="whitespace-nowrap text-right tabular-nums">
                               {fmtBRL(typeof v === "number" ? v : null) ?? <Travessao />}
                             </TableCell>
                           );
                         })}
-                        <TableCell className="whitespace-nowrap text-right tabular-nums">
-                          {typeof l.margem_atacado_pct === "number"
-                            ? `${l.margem_atacado_pct.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`
-                            : <Travessao />}
+                        <TableCell className="whitespace-nowrap text-sm">
+                          <span className="tabular-nums">{l.ml_anuncios_ativos ?? 0}</span>
+                          {(l.ml_anuncios_fora_faixa ?? 0) > 0 && (
+                            <span className="ml-2 font-medium text-warning">{l.ml_anuncios_fora_faixa} fora das faixas</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           {(l.alertas ?? []).length === 0 ? <Travessao /> : (
-                            <div className="flex flex-wrap items-center gap-1">
+                            <div className="flex flex-nowrap items-center gap-1">
                               {(l.alertas ?? []).map((slug) => {
                                 const r = regraPorSlug.get(slug);
                                 const crit = r?.severidade === "critico";
@@ -505,7 +464,7 @@ export default function TabelaPreco() {
                                       <Badge
                                         variant="outline"
                                         className={cn(
-                                          "cursor-default text-[11px] font-normal",
+                                          "cursor-default whitespace-nowrap px-1.5 py-0 text-[11px] font-normal leading-5",
                                           crit
                                             ? "border-destructive/40 bg-destructive/10 text-destructive"
                                             : "border-warning/40 bg-warning/10 text-warning",
@@ -542,10 +501,6 @@ export default function TabelaPreco() {
           </CardContent>
         </Card>
 
-        <p className="text-xs text-muted-foreground">
-          Margem calculada sobre o custo registrado no cadastro. Confira o que esse custo representa
-          antes de usar como base de decisão.
-        </p>
           </TabsContent>
 
           <TabsContent value="historico">
