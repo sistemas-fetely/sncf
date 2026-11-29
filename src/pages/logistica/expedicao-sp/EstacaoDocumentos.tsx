@@ -1,3 +1,4 @@
+import { useServicosCorreios, rotuloServico } from "@/hooks/pedidos/useServicosCorreios";
 import { AvisoPostagem } from '@/components/logistica/SeloPostagem';
 import { avisoPostagem } from '@/lib/logistica/agendamentoPostagem';
 import { useState } from "react";
@@ -50,6 +51,8 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
   const aviso = avisoPostagem(pedido);
   const postagemBloqueada = pedido.postagem_bloqueada === true;
   const docsQ = useDocumentosMesa(pedido.id);
+  const servicosQ = useServicosCorreios();
+  const rotulo = (s: string | null) => rotuloServico(servicosQ.data ?? [], s);
   const [trocandoModal, setTrocandoModal] = useState(false);
   const marcar = useMarcarDocumento();
   const registrarEvento = useRegistrarEventoPedido();
@@ -88,7 +91,7 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
   // Pedido marcado para agência: gerar etiqueta SNCF nova pede confirmação (provavelmente não será usada).
   const agencia = useEtiquetaSncfAgencia(ehCorreios ? pedido.id : null);
   const [confirmarAgencia, setConfirmarAgencia] = useState(false);
-  // MESA-SP-TROCA-SERVICO-CORREIOS: PAC|SEDEX escolhível; padrão = serviço do cliente (do banco).
+  // MESA-SP-TROCA-SERVICO-CORREIOS: Serviços da dimensão escolhíveis; padrão = serviço do cliente (do banco).
   const servicoCliente = dados?.servico_cliente ?? null;
   const servicoEfetivo = pp?.servico ?? null;
   const [escolhaServico, setEscolhaServico] = useState<string | null>(null);
@@ -189,19 +192,20 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
           <div className="flex min-w-0 flex-wrap items-center gap-2 [&>button]:h-auto [&>button]:min-h-9 [&>button]:whitespace-normal [&>button]:text-left">
             {pp && servicoEfetivo ? (
               <SeloServicoCorreios
-                servico={servicoCliente && servicoEfetivo !== servicoCliente ? `${servicoEfetivo} (cliente: ${servicoCliente})` : servicoEfetivo}
+                servico={servicoCliente && servicoEfetivo !== servicoCliente ? `${rotulo(servicoEfetivo)} (cliente: ${rotulo(servicoCliente)})` : servicoEfetivo}
                 freteValor={pedido.frete_cliente_valor} freteGratis={pedido.frete_gratis} />
             ) : null}
-            <div role="radiogroup" aria-label="Serviço Correios" className="inline-flex rounded-md border">
-              {["PAC", "SEDEX"].map((sv) => (
+            <div role="radiogroup" aria-label="Serviço Correios" className="inline-flex flex-wrap rounded-md border">
+              {(servicosQ.data ?? []).map((servico) => { const sv = servico.servico; return (
                 <Button key={sv} type="button" size="sm" role="radio" aria-checked={servicoEscolhido === sv}
                   variant={servicoEscolhido === sv ? "default" : "ghost"}
                   disabled={bloqueado || gerarCorreios.isPending}
                   onClick={() => setEscolhaServico(sv)}>
-                  {sv}
+                  {servico.rotulo}
                 </Button>
-              ))}
+              ); })}
             </div>
+            {servicosQ.error && <span role="alert" className="text-sm text-destructive">{formatError(servicosQ.error)}</span>}
             {!pp && (
               <span className="text-sm font-medium">
                 {pedido.frete_gratis ? "frete grátis" : `cliente pagou ${formatBRL(pedido.frete_cliente_valor ?? 0)}`}
@@ -222,10 +226,10 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
             <Button
               size="sm"
               onClick={gerarOuReimprimir}
-              disabled={bloqueado || gerarCorreios.isPending || ppQ.isLoading || !servicoEscolhido || !motivoOk}
+              disabled={bloqueado || gerarCorreios.isPending || ppQ.isLoading || servicosQ.isLoading || !!servicosQ.error || !servicoEscolhido || !motivoOk}
             >
               {gerarCorreios.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Printer aria-hidden="true" />}
-              {trocaViva ? `Trocar etiqueta para ${servicoEscolhido}`
+              {trocaViva ? `Trocar etiqueta para ${rotulo(servicoEscolhido)}`
                 : pp ? `Reimprimir etiqueta Correios${pp.codigo_objeto ? ` (${pp.codigo_objeto})` : ""}` : "Gerar etiqueta Correios"}
             </Button>
             {pp && !trocaViva && <AcoesEtiquetaCorreiosZpl prepostagemId={pp.id} codigo={pp.codigo_objeto} disabled={bloqueado} />}
@@ -234,12 +238,12 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
                 <AlertDialogHeader>
                   <AlertDialogTitle>Trocar serviço da etiqueta</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Isso cancela a etiqueta {pp?.codigo_objeto ?? ""} e gera outra em {servicoEscolhido}.
+                    Isso cancela a etiqueta {pp?.codigo_objeto ?? ""} e gera outra em {rotulo(servicoEscolhido)}.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => disparar(true)}>Cancelar e gerar em {servicoEscolhido}</AlertDialogAction>
+                  <AlertDialogAction onClick={() => disparar(true)}>Cancelar e gerar em {rotulo(servicoEscolhido)}</AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>

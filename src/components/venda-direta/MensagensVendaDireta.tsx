@@ -1,3 +1,4 @@
+import { useServicosCorreios, rotuloServico, type ServicoCorreios } from "@/hooks/pedidos/useServicosCorreios";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, MessageCircle } from "lucide-react";
@@ -66,7 +67,7 @@ export interface LinhaAviso {
   rastreio_servico?: string | null;
 }
 
-export function chaveDaLinha(l: LinhaAviso): ChaveMsg | null {
+export function chaveDaLinha(l: LinhaAviso, servicos: ServicoCorreios[] = []): ChaveMsg | null {
   if (l.pagamento === "conta_corrente_socio" && ["aguardando_pagamento", "descendo_bling", "aguardando_nf", "separacao"].includes(l.situacao)) return null;
   switch (l.situacao) {
     case "descendo_bling": case "aguardando_nf": case "separacao": return "pagamento_confirmado";
@@ -75,18 +76,17 @@ export function chaveDaLinha(l: LinhaAviso): ChaveMsg | null {
     case "aguardando_pagamento": return "cobrar_pagamento";
     case "em_transporte":
       if (l.modal === "frete_fetely") return "saiu_fetely";
-      if (l.modal === "sedex" || l.modal === "pac" || l.modal === "entrega") return "saiu_correios";
+      if (l.rastreio_servico || servicos.some((s) => s.modo === l.modal) || l.modal === "entrega") return "saiu_correios";
       return null;
     default: return null;
   }
 }
 
-function servicoDe(l: LinhaAviso) {
-  if (l.rastreio_servico) return l.rastreio_servico;
-  return l.modal === "sedex" ? "SEDEX" : "PAC";
+function servicoDe(l: LinhaAviso, servicos: ServicoCorreios[]) {
+  return rotuloServico(servicos, l.rastreio_servico ?? (l.modal === "entrega" ? "pac" : l.modal));
 }
 
-export function montarMensagem(tpl: string, l: LinhaAviso, p: ParametrosVD, linkPagamento: string | null) {
+export function montarMensagem(tpl: string, l: LinhaAviso, p: ParametrosVD, linkPagamento: string | null, servicos: ServicoCorreios[] = []) {
   const primeiro = (l.cliente_nome ?? "").trim().split(/\s+/)[0] ?? "";
   const vals: Record<string, string> = {
     nome: primeiro,
@@ -94,7 +94,7 @@ export function montarMensagem(tpl: string, l: LinhaAviso, p: ParametrosVD, link
     total: formatBRL(l.valor_liquido ?? 0),
     rastreio: l.codigo_rastreio ?? "",
     link_rastreio: l.codigo_rastreio ? `https://rastreamento.correios.com.br/app/index.php?objeto=${l.codigo_rastreio}` : "",
-    servico: servicoDe(l),
+    servico: servicoDe(l, servicos),
     endereco_retirada: p.retirada_endereco ?? "",
     horario_retirada: p.retirada_horario ?? "",
     link_pagamento: linkPagamento ?? "",
@@ -130,14 +130,17 @@ export function abrirWhatsApp(telefone: string | null | undefined, texto: string
 
 export function AvisarClienteButton({ linha, chave, label = "Avisar cliente", icone = false }: { linha: LinhaAviso; chave?: ChaveMsg; label?: string; icone?: boolean }) {
   const qp = useParametrosVD();
+  const servicosQ = useServicosCorreios(false);
   const [enviando, setEnviando] = useState(false);
-  const k = chave ?? chaveDaLinha(linha);
+  const k = chave ?? chaveDaLinha(linha, servicosQ.data ?? []);
   if (!k) return null;
   const semRastreio = k === "saiu_correios" && !linha.codigo_rastreio;
 
   const clicar = async () => {
     try {
       setEnviando(true);
+      if (servicosQ.error) throw servicosQ.error;
+      if (!servicosQ.data) throw new Error("Serviços Correios ainda carregando.");
       const p = qp.data;
       if (!p) throw new Error(qp.error ? rawMessage(qp.error) : "Parâmetros dos Pedidos Site SP ainda carregando.");
       if (k === "pronto_retirada" && !(p.retirada_endereco ?? "").trim()) {
@@ -147,7 +150,7 @@ export function AvisarClienteButton({ linha, chave, label = "Avisar cliente", ic
       const tpl = p.mensagens?.[k];
       if (!tpl?.trim()) throw new Error(`Mensagem "${k}" não configurada.`);
       const link = k === "cobrar_pagamento" ? await linkPagamentoDe(linha) : null;
-      abrirWhatsApp(linha.cliente_telefone, montarMensagem(tpl, linha, p, link));
+      abrirWhatsApp(linha.cliente_telefone, montarMensagem(tpl, linha, p, link, servicosQ.data));
     } catch (e) {
       toast.error(rawMessage(e));
     } finally {

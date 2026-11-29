@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { lerServicosCorreios } from "./useServicosCorreios";
+import { servicosDaOrigem } from "@/lib/logistica/correiosEntrega";
 import type { FreteComparativoOpcao } from "@/hooks/pedidos/useFreteComparativo";
 
 export interface TranspCotacaoApi {
@@ -57,6 +59,9 @@ export interface PorVolumeCorreios {
 
 export interface OpcaoCorreios extends FreteComparativoOpcao {
   fonte: "correios";
+  expresso?: boolean;
+  data_prevista?: string | null;
+  data_postagem?: string | null;
   servico_codigo: string | null;
   situacao: PlanoVolumes["situacao"] | null;
   motivo: string | null;
@@ -92,7 +97,7 @@ function opcaoErro(plano: Partial<PlanoVolumes> | null, erro: string): OpcaoCorr
 export interface CotacaoCorreiosBruta {
   cep_origem: string;
   cep_destino: string;
-  cotacoes: { servico: string; codigo: string | null; preco: number; prazo_dias: number | null; erro: null }[];
+  cotacoes: { servico: string; codigo: string | null; preco: number; prazo_dias: number | null; erro: null; data_prevista?: string | null; data_postagem?: string | null; expresso?: boolean }[];
 }
 
 /**
@@ -151,9 +156,17 @@ export function useCotacaoCorreios(pedidoId: string | undefined, valorReferencia
         return { plano, opcoes: [opcaoErro(plano, plano.motivo ?? "Pedido inelegível para Correios.")] };
       }
 
+      const [servicos, site] = await Promise.all([
+        lerServicosCorreios(),
+        (supabase as any).from("centro_distribuicao").select("cep").eq("codigo", "SITE-SP").single(),
+      ]);
+      if (site.error) throw site.error;
+      if (!site.data?.cep) throw new Error("CEP do Site SP não cadastrado.");
+      const permitidos = servicosDaOrigem(servicos, plano.cep_origem, String(site.data.cep));
       const v = plano.volume;
       const { data, error } = await supabase.functions.invoke("correios-cotar", {
         body: {
+          servicos: permitidos.map((s) => s.codigo_servico),
           cep_origem: plano.cep_origem,
           cep_destino: plano.cep_destino,
           volumes: [{
@@ -182,7 +195,7 @@ export function useCotacaoCorreios(pedidoId: string | undefined, valorReferencia
       const hoje = new Date();
       const dataRef = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
 
-      const opcoes: OpcaoCorreios[] = (data.cotacoes ?? []).map((c: any) => {
+      const opcoes: OpcaoCorreios[] = (data.cotacoes ?? []).filter((c: any) => !c.erro && c.preco != null).map((c: any) => {
         const preco = c.preco == null ? null : Number(c.preco);
         const pct = preco != null && valorReferencia > 0 ? Math.round((preco / valorReferencia) * 10000) / 100 : null;
         return {
@@ -198,6 +211,9 @@ export function useCotacaoCorreios(pedidoId: string | undefined, valorReferencia
           breakdown: null,
           fonte: "correios",
           servico_codigo: c.codigo ?? null,
+          expresso: c.expresso === true,
+          data_prevista: c.data_prevista ?? null,
+          data_postagem: c.data_postagem ?? null,
           situacao: plano.situacao,
           motivo: plano.motivo ?? null,
           avisos,
@@ -207,7 +223,10 @@ export function useCotacaoCorreios(pedidoId: string | undefined, valorReferencia
             origem_cotacao: "correios_cotar",
             transportadora_id: plano.transportadora_id,
             transportadora_nome: "Correios",
-            servico: c.servico,
+            servico: c.servico_dim ?? permitidos.find((s) => s.codigo_servico === c.codigo)?.servico ?? c.servico,
+            data_prevista: c.data_prevista ?? null,
+            data_postagem: c.data_postagem ?? null,
+            expresso: c.expresso === true,
             servico_codigo: c.codigo,
             valor_estimado: preco,
             prazo_dias: c.prazo_dias ?? null,
@@ -230,7 +249,7 @@ export function useCotacaoCorreios(pedidoId: string | undefined, valorReferencia
         cep_destino: plano.cep_destino,
         cotacoes: (data.cotacoes ?? [])
           .filter((c: any) => !c.erro && c.preco != null)
-          .map((c: any) => ({ servico: c.servico, codigo: c.codigo ?? null, preco: Number(c.preco), prazo_dias: c.prazo_dias ?? null, erro: null })),
+          .map((c: any) => ({ servico: c.servico_dim ?? permitidos.find((s) => s.codigo_servico === c.codigo)?.servico ?? c.servico, data_prevista: c.data_prevista ?? null, data_postagem: c.data_postagem ?? null, expresso: c.expresso === true, codigo: c.codigo ?? null, preco: Number(c.preco), prazo_dias: c.prazo_dias ?? null, erro: null })),
       };
       return { plano, opcoes, bruta };
     },

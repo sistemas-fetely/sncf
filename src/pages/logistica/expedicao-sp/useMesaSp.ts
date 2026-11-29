@@ -1,3 +1,4 @@
+import { lerServicosCorreios, rotuloServico } from "@/hooks/pedidos/useServicosCorreios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ehTransferenciaMesa, mensagemEntregaTi, type EntregaTransferencia } from "./transferenciaInterna";
 import { useMoverMesaSp } from "./useMoverMesaSp";
@@ -1058,7 +1059,8 @@ export async function lerZplCorreios(prepostagemId: string): Promise<{ zpl: stri
   if (!pp || pp.status === "cancelada") throw new Error("Pré-postagem não encontrada ou cancelada.");
   const { data: ct, error: eC } = await supabaseMesa.from("correios_cartao_postagem").select("contrato").eq("cartao", pp.cartao).maybeSingle();
   if (eC) throw new Error(`ler cartão de postagem: ${mensagemErro(eC)}`);
-  const dados = dadosDaPrepostagem(pp, ct?.contrato ?? null);
+  const servicos = await lerServicosCorreios(false);
+  const dados = dadosDaPrepostagem({ ...pp, servico: rotuloServico(servicos, pp.servico) }, ct?.contrato ?? null);
   return { zpl: montarEtiquetaCorreiosZpl(dados), codigo_objeto: dados.codigoObjeto };
 }
 

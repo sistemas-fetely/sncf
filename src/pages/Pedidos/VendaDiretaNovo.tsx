@@ -95,7 +95,6 @@ interface Resultado {
   pagamento_refeito?: boolean | null; meio_trocado?: boolean | null; valor_anterior?: number | null;
   frete?: { servico: string | null; custo: number | null; cobrado: number | null; fonte: string | null; gratis: boolean | null; prazo_dias: number | null; faixa: string | null; motivo: string | null } | null;
 }
-const MODAIS: ModalVd[] = ["retirada", "sedex", "pac", "frete_fetely", "transportadora"];
 const ATIVAS_DEVOLUCAO = ["solicitada", "aprovada", "aguardando_devolucao", "estorno_enviado", "falhou"];
 const numTexto = (n: unknown) => (n == null || n === "" ? "" : String(n).replace(".", ","));
 /** Remove da observação o sufixo automático de benefício (fn_vd_calcular.obs_beneficio). */
@@ -110,7 +109,7 @@ interface PedidoEdicao {
   cliente: ClienteBusca | null; itens: Item[]; modo: ModalVd; endereco: Endereco; beneficio: BeneficioEstado; observacao: string;
   instrucaoExpedicao: string; transportadoraId: string | null;
 }
-const ROTULO_MODAL: Record<ModalVd, string> = { retirada: "Retirada no Site SP", sedex: "Correios SEDEX", pac: "Correios PAC", frete_fetely: "Frete Fetely", transportadora: "Transportadora" };
+
 
 function CamposEndereco({ v, onChange, cepObrigatorio }: { v: Endereco; onChange: (e: Endereco) => void; cepObrigatorio?: boolean }) {
   const [buscando, setBuscando] = useState(false);
@@ -230,7 +229,7 @@ export default function VendaDiretaNovo() {
         for (const r of prods ?? []) precos.set(r.sku, { nome: r.nome_completo, preco: Number(r.preco_varejo ?? 0) });
       }
       const ee = (p.endereco_entrega ?? {}) as any;
-      const modo: ModalVd = MODAIS.includes(ee.modal) ? ee.modal : "retirada";
+      const modo = (typeof ee.modal === "string" ? ee.modal : "retirada") as ModalVd;
       const bf = ee.frete?.beneficio ?? null;
       const ds = ee.desconto ?? null;
       const beneficio: BeneficioEstado = {
@@ -441,13 +440,15 @@ export default function VendaDiretaNovo() {
       setTransportadoraId(c.recomendada?.transportadora_id ?? c.opcoes[0]?.transportadora_id ?? null);
   }, [cotTransp.cotacao, transportadoraId]);
   const transpSel = cotTransp.cotacao?.ok ? cotTransp.cotacao.opcoes.find((o) => o.transportadora_id === transportadoraId) ?? null : null;
+  const servicoSelecionado = frete.servicos.find((s) => s.modo === modo);
+  const expressoSelecionado = servicoSelecionado?.expresso === true;
   const opcaoSel = frete.opcoes.find((o) => o.modal === modo);
   const freteCotado = modo === "retirada" ? 0 : modo === "transportadora" ? Number(transpSel?.valor ?? 0) : (opcaoSel?.cobrado ?? 0);
-  const ben = calcularBeneficio(bonif || socio ? BENEFICIO_VAZIO : beneficio, valorItens, freteCotado, modo !== "retirada");
+  const ben = calcularBeneficio(bonif || socio ? BENEFICIO_VAZIO : beneficio, valorItens, freteCotado, modo !== "retirada" && !expressoSelecionado);
   const freteCobrado = ben.freteCobrado;
   // Opção escolhida ficou indisponível (CEP/itens mudaram) → volta para retirada.
   useEffect(() => {
-    if (modo !== "retirada" && modo !== "transportadora" && opcaoSel && !opcaoSel.disponivel && !frete.cotando) setModo("retirada");
+    if (modo !== "retirada" && modo !== "transportadora" && (!opcaoSel || !opcaoSel.disponivel) && !frete.cotando && !frete.aguardandoDados) setModo("retirada");
   }, [modo, opcaoSel, frete.cotando]);
   const total = Math.max(valorItens - ben.desconto, 0) + freteCobrado;
   // Parcelas do link do cartão: padrão pelo total até o usuário mexer.
@@ -541,16 +542,16 @@ export default function VendaDiretaNovo() {
             complemento: novo?.complemento || null, bairro: novo?.bairro || null, cidade: novo?.cidade || null, uf: novo?.uf || null,
           };
       let cotacao_id: string | null = null;
-      if (modo === "sedex" || modo === "pac") {
+      if (servicoSelecionado) {
         try {
           cotacao_id = await frete.cotacaoIdValida();
         } catch (e) {
           // SEDEX ainda sai pelo plano B do servidor; PAC exige cotação.
-          if (modo === "pac") throw e;
+          if (modo !== "sedex") throw e;
         }
-        if (modo === "pac" && !cotacao_id) throw new Error("PAC indisponível sem cotação dos Correios.");
+        if (modo !== "sedex" && !cotacao_id) throw new Error(`${servicoSelecionado.rotulo} indisponível sem cotação dos Correios.`);
       }
-      const beneficioPayload = payloadBeneficio(bonif || socio ? BENEFICIO_VAZIO : beneficio, modo !== "retirada");
+      const beneficioPayload = payloadBeneficio(bonif || socio ? BENEFICIO_VAZIO : beneficio, modo !== "retirada" && !expressoSelecionado);
       const p_entrega =
         modo === "retirada"
           ? { modo: "retirada", beneficio: beneficioPayload, ...(edicao ? {} : { centro_codigo: cdCodigo }) }
@@ -1001,7 +1002,7 @@ export default function VendaDiretaNovo() {
           ) : (
             <>
               {frete.aguardandoDados && soDigitos(endereco.cep).length !== 8 && (
-                <p className="text-xs text-muted-foreground">Informe o CEP de entrega para cotar SEDEX, PAC e Frete Fetely.</p>
+                <p className="text-xs text-muted-foreground">Informe o CEP de entrega para cotar Correios e Frete Fetely.</p>
               )}
               <CartoesEntrega opcoes={frete.opcoes} valor={modo as ModalFreteVd} onChange={(m) => setModo(m)} cotando={frete.cotando} />
               <AvisosFrete correiosErro={frete.correiosErro} tabelaErro={frete.tabelaErro} paramErro={frete.paramErro} pesoIncompleto={frete.pesoIncompleto} />
@@ -1011,7 +1012,7 @@ export default function VendaDiretaNovo() {
       </Card>
 
       <div ref={beneficioRef}>
-        {!bonif && !socio && <BeneficioCard v={beneficio} onChange={setBeneficio} comEntrega={modo !== "retirada"} />}
+        {!bonif && !socio && <BeneficioCard v={beneficio} onChange={setBeneficio} comEntrega={modo !== "retirada" && !expressoSelecionado} />}
       </div>
 
       {/* 4. Pagamento */}
@@ -1160,11 +1161,11 @@ export default function VendaDiretaNovo() {
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Frete</span>
                   <span className="tabular-nums">
-                    <span className="text-muted-foreground">{ROTULO_MODAL[modo]} · </span>
+                    <span className="text-muted-foreground">{opcaoSel?.rotulo ?? (modo === "transportadora" ? "Transportadora" : modo)} · </span>
                     {modo === "retirada" ? "Grátis" : (
                       <>
                         {ben.freteTipo !== "nenhum" && <span className="mr-1 text-muted-foreground line-through">{formatBRL(freteCotado)}</span>}
-                        {freteCobrado === 0 ? "Grátis" : formatBRL(freteCobrado)}
+                        {freteCobrado === 0 && !expressoSelecionado ? "Grátis" : formatBRL(freteCobrado)}
                       </>
                     )}
                   </span>

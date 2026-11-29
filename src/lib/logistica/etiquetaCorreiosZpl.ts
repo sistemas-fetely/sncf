@@ -9,7 +9,7 @@ export interface EnderecoCorreios {
 }
 export interface DadosEtiquetaCorreios {
   codigoObjeto: string;
-  servico: string;            // "SEDEX" | "PAC"
+  servico: string;            // rótulo da dimensão Correios
   codigoServico: string;      // ex.: "03220"
   cartao: string;
   contrato: string | null;
@@ -78,7 +78,8 @@ export function montarEtiquetaCorreiosZpl(d: DadosEtiquetaCorreios): string {
   t(300, 185, 26, `Volume ${d.volume}/${d.volumes}`, 250);
   t(300, 215, 26, `Peso ${fmtPeso(d.pesoG)}`, 250);
   z.push("^FO560,30^GB222,130,130^FS");
-  z.push(`^FO560,62^FB222,1,0,C^A0N,70,70^FR^FD${serv}^FS`);
+  const tamanhoServico = Math.min(70, Math.floor(200 / Math.max(serv.length * 0.6, 1)));
+  z.push(`^FO560,62^FB222,1,0,C^A0N,${tamanhoServico},${tamanhoServico}^FR^FD${serv}^FS`);
   t(560, 172, 24, `Cód. serviço ${padNum(d.codigoServico, 5)}`, 222);
   t(560, 205, 26, `NF ${tx(d.notaFiscal) || "—"}`, 222);
 

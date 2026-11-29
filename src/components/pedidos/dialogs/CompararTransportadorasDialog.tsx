@@ -1,3 +1,4 @@
+import { entregaPrevista } from "@/lib/logistica/correiosEntrega";
 import { useEffect, useState } from "react";
 import { Loader2, Info } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -60,9 +61,10 @@ export function CompararTransportadorasDialog({
   correios,
   sugestao,
 }: Props) {
-  const opcoesCorreios: OpcaoLista[] = correios && !correios.isLoading && !correios.error ? (correios.data?.opcoes ?? []) : [];
+  const opcoesCorreios: OpcaoLista[] = correios && !correios.isLoading && !correios.error ? (correios.data?.opcoes ?? []).filter((o) => !o.erro && o.valor_estimado != null) : [];
   // Cotação viva da API substitui o espelho em cache (fonte api_cache) do comparativo.
-  const opcoesBanco = (data?.opcoes ?? []).filter((o) => !(opcoesCorreios.length > 0 && o.fonte === "api_cache"));
+  const cotacaoVivaRecebida = !!correios?.data && !correios.isLoading;
+  const opcoesBanco = (data?.opcoes ?? []).filter((o) => !(cotacaoVivaRecebida && o.fonte === "api_cache"));
   const opcoes: OpcaoLista[] = [...opcoesBanco, ...opcoesCorreios].sort((a, b) => {
     const va = a.valor_estimado;
     const vb = b.valor_estimado;
@@ -305,7 +307,7 @@ export function CompararTransportadorasDialog({
                             )}
                           </TableCell>
                           <TableCell className="text-right text-sm">
-                            {temErro ? "—" : o.prazo_dias != null ? `${o.prazo_dias}d` : "—"}
+                            {temErro ? "—" : oc ? entregaPrevista(oc.data_prevista) ?? (o.prazo_dias != null ? `${o.prazo_dias}d` : "—") : o.prazo_dias != null ? `${o.prazo_dias}d` : "—"}
                           </TableCell>
                           <TableCell className="text-right">
                             {pct != null ? (

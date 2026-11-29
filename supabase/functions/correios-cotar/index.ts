@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { dataPostagem, dataApi, erroHoraLimite, eventoRecusado, lerDataMaxima, somarDiasUteis, type ServicoCorreios } from "../_shared/correios-entrega.ts";
 
 // Contrato:
 //  - Modo simples (legado, inalterado): {cep_origem, cep_destino, peso_g, comprimento_cm?, largura_cm?, altura_cm?, servicos?}
@@ -8,7 +9,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
 const BASE = "https://api.correios.com.br";
-const NOMES: Record<string, string> = { "03220": "SEDEX", "03298": "PAC" };
+
 const PESO_MIN_G = 300;
 const TIMEOUT_MS = 10_000;
 const MAX_GRUPOS = 10;
@@ -97,14 +98,17 @@ Deno.serve(async (req) => {
   const t0 = Date.now();
 
   try {
-    const url = Deno.env.get("SUPABASE_URL")!;
+    const url = Deno.env.get("SUPABASE_URL");
+    const anon = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !anon || !serviceKey) return fail("Configuração da função ausente", 500);
     const auth = req.headers.get("Authorization");
     if (!auth) return fail("não autorizado", 401);
     // Chamada interna da porta do FOP (Balcão B2C).
     const interna = auth.slice(7).trim() === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") && req.headers.get("x-chamador") === "recebe-pedido-balcao";
     let criadoPor: string | null = null;
     if (!interna) {
-      const authClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      const authClient = createClient(url, anon, {
         global: { headers: { Authorization: auth } },
       });
       const { data: u, error: uErr } = await authClient.auth.getUser();
@@ -123,7 +127,7 @@ Deno.serve(async (req) => {
     // Modo registrar (Venda Direta): peso vem de fn_frete_preparar_cotacao (fonte única) e a
     // cotação é gravada em frete_cotacao — sem gravar, a cotação não vale para o pedido.
     const registrar = body.registrar === true;
-    const sb = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const sb = createClient(url, serviceKey);
     let itensReg: { sku: string; quantidade: number }[] = [];
     let itensHash: string | null = null;
     let pesoIncompleto = false;
@@ -161,10 +165,23 @@ Deno.serve(async (req) => {
       }
     } catch (e) { return fail((e as Error).message, 400); }
 
-    const servicos = body.servicos === undefined ? ["03220", "03298"] : body.servicos;
+    const { data: dimensao, error: dimErr } = await sb.from("correios_servico_codigo")
+      .select("servico,codigo_servico,rotulo,modo,expresso,hora_limite,ordem").eq("ativo", true).order("ordem");
+    if (dimErr) return fail(dimErr.message, 500);
+    if (!dimensao?.length) return fail("Nenhum serviço Correios ativo cadastrado", 422);
+    const servicos = body.servicos === undefined ? dimensao.map((s) => s.codigo_servico) : body.servicos;
     if (!Array.isArray(servicos) || servicos.length === 0 || servicos.some((s: unknown) => typeof s !== "string" || !/^\d{5}$/.test(s))) {
       return fail("servicos deve ser lista de códigos com 5 dígitos", 400);
     }
+
+    const selecionados = (dimensao as ServicoCorreios[]).filter((s) => servicos.includes(s.codigo_servico));
+    if (selecionados.length !== new Set(servicos).size) return fail("Serviço solicitado não cadastrado ou inativo", 400);
+    const { data: centros, error: cdErr } = await sb.from("centro_distribuicao").select("cep,hora_corte_postagem").not("cep", "is", null);
+    if (cdErr) return fail(cdErr.message, 500);
+    const origens = (centros ?? []).filter((c) => digits(c.cep) === cepO);
+    const origem = origens.find((c) => c.hora_corte_postagem) ?? origens[0];
+    const agora = new Date();
+    const postagem = dataPostagem(origem?.hora_corte_postagem ?? null, agora);
 
     const { data: tk, error: tkErr } = await sb
       .from("correios_token")
@@ -185,10 +202,23 @@ Deno.serve(async (req) => {
       return fail(`token Correios ilegível: ${(e as Error).message}`, 500);
     }
 
-    const cotacoes = await Promise.all((servicos as string[]).map(async (codigo) => {
-      const nome = NOMES[codigo] ?? codigo;
-      const qz = new URLSearchParams({ cepOrigem: cepO, cepDestino: cepD });
-      const prazoP = getJson(`${BASE}/prazo/v1/nacional/${codigo}?${qz}`, tk.token);
+    const cotacoes = await Promise.all(selecionados.map(async (servico) => {
+      const codigo = servico.codigo_servico;
+      const nome = servico.rotulo;
+      const info = { codigo, servico: nome, servico_dim: servico.servico, modo: servico.modo, expresso: servico.expresso, data_postagem: postagem };
+      const limite = erroHoraLimite(servico.hora_limite, agora);
+      if (limite) return { ...info, preco: null, prazo_dias: null, data_prevista: null, erro: limite };
+      const qz = new URLSearchParams({ cepOrigem: cepO, cepDestino: cepD, dtEvento: dataApi(postagem) });
+      const prazoP = (async () => {
+        try { return await getJson(`${BASE}/prazo/v1/nacional/${codigo}?${qz}`, tk.token); }
+        catch (e) {
+          // Só a recusa do parâmetro permite repetir sem dtEvento; cobertura não é mascarada.
+          if (!eventoRecusado(e)) throw e;
+          qz.delete("dtEvento");
+          const prazo = await getJson(`${BASE}/prazo/v1/nacional/${codigo}?${qz}`, tk.token);
+          return { ...prazo, dataMaxima: null };
+        }
+      })();
       const precosP = vols.map((v) => {
         const qp = new URLSearchParams({
           cepOrigem: cepO, cepDestino: cepD, psObjeto: String(v.peso), tpObjeto: "2",
@@ -212,10 +242,18 @@ Deno.serve(async (req) => {
         const d = Number((z.value as any).prazoEntrega);
         prazo = Number.isFinite(d) ? d : null;
       } else if (z.status === "rejected") {
+        const mensagem = z.reason instanceof Error ? z.reason.message : String(z.reason);
+        erro = [erro, `prazo: ${mensagem}`].filter(Boolean).join("; ");
+        preco = null;
         console.warn(`[correios-cotar] prazo ${codigo} falhou:`, z.reason instanceof Error ? z.reason.message : z.reason);
       }
 
-      const base: Record<string, unknown> = { codigo, servico: nome, preco, prazo_dias: prazo, erro };
+      if (z.status === "fulfilled" && (z.value?.txErro || z.value?.msgErro)) {
+        erro = [erro, z.value.txErro ?? z.value.msgErro].filter(Boolean).join("; ");
+        preco = null;
+      }
+      const prevista = z.status === "fulfilled" ? lerDataMaxima(z.value?.dataMaxima) ?? (prazo == null ? null : somarDiasUteis(postagem, prazo)) : null;
+      const base: Record<string, unknown> = { ...info, preco, prazo_dias: prazo, data_prevista: prevista, erro };
       if (modoVolumes) {
         base.por_volume = vols.map((v, i) => {
           const unit = ps[i].status === "fulfilled" ? (ps[i] as PromiseFulfilledResult<number>).value : null;

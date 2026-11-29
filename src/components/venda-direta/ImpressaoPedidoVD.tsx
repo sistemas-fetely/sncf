@@ -1,3 +1,4 @@
+import { useServicosCorreios, rotuloServico } from "@/hooks/pedidos/useServicosCorreios";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useParams } from "react-router-dom";
@@ -13,7 +14,7 @@ export function abrirImpressaoVD(pedidoId: string) {
   window.open(`/pedidos/venda-direta/${pedidoId}/imprimir`, "_blank", "noopener");
 }
 
-const MODAL: Record<string, string> = { sedex: "SEDEX", pac: "PAC", frete_fetely: "Frete Fetély", retirada: "Retirada no Site SP" };
+const MODAL: Record<string, string> = { frete_fetely: "Frete Fetély", retirada: "Retirada no Site SP" };
 const cpfMascarado = (cpf: string | null | undefined) => {
   const d = (cpf ?? "").replace(/\D/g, "");
   return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : "—";
@@ -29,6 +30,7 @@ interface Item { sku: string; quantidade: number; descricao?: string | null; val
 
 export default function ImpressaoPedidoVD() {
   const { id } = useParams<{ id: string }>();
+  const servicosQ = useServicosCorreios(false);
   const q = useQuery({
     queryKey: ["venda-direta-impressao", id],
     enabled: !!id,
@@ -60,13 +62,14 @@ export default function ImpressaoPedidoVD() {
   const img = useImagensProduto((q.data?.itens ?? []).map((i) => i.sku));
   const imprimiu = useRef(false);
   useEffect(() => {
-    if (!q.data || imprimiu.current || img.isLoading) return;
+    if (!q.data || imprimiu.current || img.isLoading || servicosQ.isLoading || servicosQ.error) return;
     imprimiu.current = true;
     const t = window.setTimeout(() => window.print(), 600); // dá tempo para as miniaturas
     return () => window.clearTimeout(t);
-  }, [q.data, img.isLoading]);
+  }, [q.data, img.isLoading, servicosQ.isLoading, servicosQ.error]);
 
   if (q.isLoading) return <div className="flex items-center gap-2 p-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Carregando pedido…</div>;
+  if (servicosQ.error) return <p className="p-8 text-sm text-destructive">{rawMessage(servicosQ.error)}</p>;
   if (q.isError || !q.data) return <p className="p-8 text-sm text-destructive">{rawMessage(q.error)}</p>;
 
   const { p, g, c, itens, nomes } = q.data;
@@ -116,7 +119,7 @@ export default function ImpressaoPedidoVD() {
           <h2 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Entrega</h2>
           {modal === "retirada" ? <p className="font-medium">Retirada no Site SP</p> : (
             <>
-              <p className="font-medium">{MODAL[modal] ?? modal}</p>
+              <p className="font-medium">{MODAL[modal] ?? rotuloServico(servicosQ.data ?? [], modal)}</p>
               <p>{[ee.logradouro, ee.numero].filter(Boolean).join(", ")}{ee.complemento ? ` — ${ee.complemento}` : ""}</p>
               <p>{[ee.bairro, ee.cidade, ee.uf].filter(Boolean).join(" · ")}{ee.cep ? ` · CEP ${ee.cep}` : ""}</p>
             </>

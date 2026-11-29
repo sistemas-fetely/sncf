@@ -76,15 +76,15 @@ async function criar(pedidoId: string, uid: string, servicoPedido?: string | nul
   const { data: dados, error: eD } = await admin.rpc("fn_mesa_sp_dados_impressao", { p_pedido_id: pedidoId });
   if (eD) throw new Falha(500, `fn_mesa_sp_dados_impressao: ${eD.message}`);
   const d = dados as any;
-  // MESA-SP-TROCA-SERVICO-CORREIOS (03/11/2026): operador pode escolher PAC/SEDEX; padrão = serviço do cliente.
+  // Serviço escolhido e código vêm da dimensão; padrão = serviço do cliente.
   const servicoCliente = (d?.servico_cliente ?? d?.servico_correios) as string | null;
-  const servico = (servicoPedido ? String(servicoPedido).toUpperCase() : servicoCliente) as string | null;
-  if (servicoPedido && !["PAC", "SEDEX"].includes(servico ?? "")) throw new Falha(400, `Serviço inválido: ${servicoPedido} (use PAC ou SEDEX).`);
-  if (!servico) throw new Falha(400, `${ped.id_externo}: serviço Correios (PAC/SEDEX) ausente no pedido.`);
+  const servico = servicoPedido ? String(servicoPedido) : servicoCliente;
+  if (!servico) throw new Falha(400, `${ped.id_externo}: serviço Correios ausente no pedido.`);
   const trocou = !!servicoCliente && servico !== servicoCliente;
   const motivo = String(motivoTroca ?? "").trim();
   if (trocou && motivo.length < 3) throw new Falha(400, `${ped.id_externo}: serviço ${servico} difere do escolhido pelo cliente (${servicoCliente}) — informe o motivo da troca (mín. 3 caracteres).`);
-  const { data: sv } = await admin.from("correios_servico_codigo").select("codigo_servico").eq("servico", servico).eq("ativo", true).maybeSingle();
+  const { data: sv, error: svErr } = await admin.from("correios_servico_codigo").select("codigo_servico").eq("servico", servico).eq("ativo", true).maybeSingle();
+  if (svErr) throw new Falha(500, svErr.message);
   if (!sv) throw new Falha(400, `Serviço ${servico} sem código em correios_servico_codigo.`);
 
   const { data: emb } = await admin.from("pedido_eventos").select("metadata").eq("pedido_id", pedidoId).eq("tipo_evento", "mesa_embalado")

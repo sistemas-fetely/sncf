@@ -43,4 +43,8 @@ describe("etiqueta Correios ZPL", () => {
   it("recusa pré-postagem sem código", () => {
     expect(() => dadosDaPrepostagem({ ...pp, codigo_objeto: null }, null)).toThrow();
   });
+  it.each(["03204", "03158", "03140"])("DataMatrix preserva o código expresso %s", (codigoServico) => {
+    const dados = dadosDaPrepostagem({ ...pp, payload_envio: { ...pp.payload_envio, codigoServico } }, null);
+    expect(conteudoDataMatrix(dados).slice(62, 67)).toBe(codigoServico);
+  });
 });

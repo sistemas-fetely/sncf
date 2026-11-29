@@ -1,3 +1,4 @@
+import { useServicosCorreios, rotuloServico } from "@/hooks/pedidos/useServicosCorreios";
 import { Badge } from "@/components/ui/badge";
 import { AbasSiteSp } from "@/components/venda-direta/AbasSiteSp";
 import { EstoqueSiteSpTab } from "@/components/venda-direta/EstoqueSiteSpTab";
@@ -73,7 +74,7 @@ interface Linha extends LinhaVD, ClassificacaoVD {
   recebido_em: string | null;
   cancelado_em: string | null;
   estagio: string | null;
-  modal: "retirada" | "balcao" | "transportadora" | "sedex" | "pac" | "frete_fetely" | "entrega" | null;
+  modal: "retirada" | "balcao" | "transportadora" | "sedex" | "pac" | "sedex10" | "sedex12" | "sedex_hoje" | "frete_fetely" | "entrega" | null;
   frete: { servico?: string | null; custo?: number | null; cobrado?: number | null; fonte?: string | null; gratis?: boolean | null } | null;
   pagamento: "pix" | "pix_safra" | "cartao" | "cartao_maquininha" | "bonificacao" | "conta_corrente_socio" | null;
   cliente_telefone: string | null;
@@ -98,9 +99,8 @@ interface Linha extends LinhaVD, ClassificacaoVD {
 
 
 const MODAL_LABEL: Record<string, string> = {
-  retirada: "Retirada", sedex: "SEDEX", pac: "PAC", entrega: "PAC", frete_fetely: "Frete Fetely",
+  retirada: "Retirada", frete_fetely: "Frete Fetely",
 };
-const modalLabel = (m: string | null) => (m ? (MODAL_LABEL[m] ?? m) : "—");
 const pagamentoLabel = (p: Linha["pagamento"]) => p === "pix" ? "PIX QR (antigo)" : p === "pix_safra" ? "Link PIX Safra" : p === "cartao" ? "Cartão" : p === "cartao_maquininha" ? "Maquininha" : p === "bonificacao" ? "Bonificação" : "—";
 const FONTE_LABEL: Record<string, string> = { api: "cotação Correios", plano_b: "tabela (plano B)", tabela: "tabela Fetely" };
 
@@ -138,6 +138,9 @@ function BotaoIcone({ a }: { a: Acao }) {
 }
 
 export default function VendaDiretaGestao() {
+  const servicosQ = useServicosCorreios(false);
+  useEffect(() => { if (servicosQ.error) toast.error(rawMessage(servicosQ.error)); }, [servicosQ.error]);
+  const modalLabel = (m: string | null) => m ? MODAL_LABEL[m] ?? rotuloServico(servicosQ.data ?? [], m === "entrega" ? "pac" : m) : "—";
   const [aba] = useAbaUrl("gestao");
   const qc = useQueryClient();
   const { podeEditar } = usePermissoesTela("tela.venda_direta_gestao");

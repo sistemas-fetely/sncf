@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- Correios service reads share useServicosCorreios; scheduling and express eligibility/pricing share tested correios-entrega helpers, while B2B carries the dimension's canonical service through the existing estimate/dispatch path so labels never replace FK values.
 - Conciliação divergence navigation resolves one dimension-backed system from the URL (including zero-count cards), mounts only its grid/list and control, and preserves legacy links; ML reuses read-only sync and cannot advertise an unsupported correction.
 - Divergence cells use the structured RPC and exact-field batches; confirmation retains a fixed footer and frozen selection, with completed-cell progress updated before/after each invoke. Only acknowledged fields refresh their mirrors so unrelated cells remain pending.
 - Unchanged catalog reads resolve the full reference chain through the shared tested resolver; review badges and tables share live-filtered content proposals so applied cells never hide births or revive confirmed reservations.

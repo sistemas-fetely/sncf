@@ -6,10 +6,17 @@ import { formatBRL } from "@/lib/format-currency";
 import { rawMessage } from "@/lib/format-error";
 import { cn } from "@/lib/utils";
 
-export type ModalVd = "retirada" | "sedex" | "pac" | "frete_fetely";
+import { Button } from "@/components/ui/button";
+import { useServicosCorreios } from "@/hooks/pedidos/useServicosCorreios";
+import { entregaPrevista } from "@/lib/logistica/correiosEntrega";
+import { opcoesCorreiosVd, type CotacaoServico } from "@/lib/logistica/opcoesCorreiosVd";
+export type ModalVd = "retirada" | "sedex" | "pac" | "sedex10" | "sedex12" | "sedex_hoje" | "frete_fetely";
 
 export interface OpcaoFreteVd {
   modal: ModalVd;
+  expresso?: boolean;
+  data_prevista?: string | null;
+  data_postagem?: string | null;
   rotulo: string;
   disponivel: boolean;
   /** Preço cotado/tabela antes da regra de grátis (para o riscado). */
@@ -28,7 +35,7 @@ interface CotacaoCorreios {
   cotacao_id: string;
   valida_ate: string;
   peso_incompleto?: boolean;
-  cotacoes: { codigo: string; servico: string; preco: number | null; prazo_dias: number | null; erro: string | null }[];
+  cotacoes: CotacaoServico[];
 }
 interface CotacaoTabela {
   ok: boolean;
@@ -37,9 +44,7 @@ interface CotacaoTabela {
   opcoes: { modalidade: "correios_sedex" | "frete_fetely"; rotulo: string; disponivel: boolean; preco: number | null; faixa: string | null; motivo: string | null }[];
 }
 
-const COD_SEDEX = "03220";
-const COD_PAC = "03298";
-const round2 = (n: number) => Math.round(n * 100) / 100;
+
 
 /**
  * Cotação de frete da Venda Direta: Correios ao vivo (edge correios-cotar, modo registrar)
@@ -47,6 +52,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * O servidor recalcula o frete no criar_pedido_venda_direta — aqui é só a leitura para a tela.
  */
 export function useFreteVendaDireta(cep: string, itens: ItemCot[]) {
+  const servicosQ = useServicosCorreios();
   const cepOk = cep.length === 8;
   const itensKey = itens.map((i) => `${i.sku}:${i.quantidade}`).sort().join("|");
   const [chave, setChave] = useState<string | null>(null);
@@ -143,50 +149,32 @@ export function useFreteVendaDireta(cep: string, itens: ItemCot[]) {
     const tSedex = tab.find((o) => o.modalidade === "correios_sedex");
     const tFetely = tab.find((o) => o.modalidade === "frete_fetely");
     const cot = correiosQ.data?.cotacoes ?? [];
-    const cS = cot.find((c) => c.codigo === COD_SEDEX);
-    const cP = cot.find((c) => c.codigo === COD_PAC);
-    const apiOk = !!correiosQ.data;
-
-    const precos = [cS?.preco, cP?.preco].filter((x): x is number => x != null);
-    const maisBarato = precos.length ? Math.min(...precos) : null;
-    const comAcrescimo = (v: number) => round2(v * (1 + Number(p?.acrescimo_pct ?? 0) / 100) + Number(p?.acrescimo_rs ?? 0));
-    const correios = (modal: "sedex" | "pac", c: typeof cS, rotulo: string): OpcaoFreteVd => {
-      if (apiOk && c?.preco != null) {
-        const gratis = !!p?.gratis_no_mais_barato && c.preco === maisBarato;
-        return { modal, rotulo, disponivel: true, preco_base: c.preco, cobrado: gratis ? 0 : comAcrescimo(c.preco), gratis, prazo_dias: c.prazo_dias, faixa: null, motivo: null };
-      }
-      if (modal === "sedex" && tSedex?.disponivel && tSedex.preco != null) {
-        return { modal, rotulo, disponivel: true, preco_base: Number(tSedex.preco), cobrado: Number(tSedex.preco), gratis: false, prazo_dias: null, faixa: tSedex.faixa, motivo: "Preço de tabela (plano B)" };
-      }
-      const motivo = modal === "pac"
-        ? (apiOk ? (c?.erro ?? "PAC sem preço na cotação") : "PAC indisponível sem cotação")
-        : (apiOk ? (c?.erro ?? tSedex?.motivo ?? "SEDEX sem preço") : (tSedex?.motivo ?? "SEDEX sem cotação nem tabela"));
-      return { modal, rotulo, disponivel: false, preco_base: null, cobrado: null, gratis: false, prazo_dias: null, faixa: null, motivo };
-    };
+    const correios = p ? opcoesCorreiosVd(servicosQ.data ?? [], cot, p, tSedex)
+      .map((o) => ({ ...o, modal: o.modal as ModalVd })) : [];
 
     return [
       { modal: "retirada", rotulo: "Retirada no Site SP", disponivel: true, preco_base: 0, cobrado: 0, gratis: true, prazo_dias: null, faixa: null, motivo: null },
-      correios("sedex", cS, "Correios SEDEX"),
-      correios("pac", cP, "Correios PAC"),
+      ...correios,
       tFetely?.disponivel && tFetely.preco != null
         ? { modal: "frete_fetely", rotulo: "Frete Fetely", disponivel: true, preco_base: Number(tFetely.preco), cobrado: Number(tFetely.preco), gratis: false, prazo_dias: null, faixa: tFetely.faixa, motivo: null }
         : { modal: "frete_fetely", rotulo: "Frete Fetely", disponivel: false, preco_base: null, cobrado: null, gratis: false, prazo_dias: null, faixa: null, motivo: tFetely?.motivo ?? (chave ? "Sem tabela para este CEP" : "Informe CEP e itens") },
     ];
-  }, [paramQ.data, tabelaQ.data, correiosQ.data, chave]);
+  }, [paramQ.data, tabelaQ.data, correiosQ.data, servicosQ.data, chave]);
 
   return {
     opcoes,
-    cotando: !!chave && (correiosQ.isFetching || tabelaQ.isFetching),
+    servicos: servicosQ.data ?? [],
+    cotando: !!chave && (correiosQ.isFetching || tabelaQ.isFetching || servicosQ.isLoading || paramQ.isLoading),
     aguardandoDados: !chave,
     correiosErro: correiosQ.error as Error | null,
     tabelaErro: tabelaQ.error as Error | null,
-    paramErro: (paramQ.error ?? origemQ.error) as Error | null,
+    paramErro: (paramQ.error ?? origemQ.error ?? servicosQ.error) as Error | null,
     pesoIncompleto: !!(correiosQ.data?.peso_incompleto || tabelaQ.data?.peso_incompleto),
     cotacaoIdValida,
   };
 }
 
-const ICONE: Record<ModalVd, typeof Truck> = { retirada: Store, sedex: Zap, pac: Package, frete_fetely: Truck };
+const icone = (o: OpcaoFreteVd) => o.modal === "retirada" ? Store : o.modal === "frete_fetely" ? Truck : o.expresso || o.modal === "sedex" ? Zap : Package;
 
 export function CartoesEntrega({
   opcoes, valor, onChange, cotando,
@@ -198,15 +186,14 @@ export function CartoesEntrega({
     const p = opcoes.find((o) => o.modal === "pac");
     if (!s || !p || !s.disponivel || !p.disponivel) return null;
     if (s.cobrado == null || p.cobrado == null || s.prazo_dias == null || p.prazo_dias == null) return null;
-    const domina = (a: OpcaoFreteVd, b: OpcaoFreteVd) =>
-      a.cobrado! <= b.cobrado! && a.prazo_dias! <= b.prazo_dias! &&
-      (a.cobrado! < b.cobrado! || a.prazo_dias! < b.prazo_dias!);
-    const motivoNota = (a: OpcaoFreteVd, b: OpcaoFreteVd) =>
-      a.cobrado! < b.cobrado! && a.prazo_dias! < b.prazo_dias!
-        ? "mais barato e mais rápido"
-        : a.cobrado! < b.cobrado!
-          ? "mais barato, no mesmo prazo"
-          : "mais rápido, pelo mesmo valor";
+    const domina = (a: OpcaoFreteVd, b: OpcaoFreteVd) => {
+      if (a.cobrado == null || b.cobrado == null || a.prazo_dias == null || b.prazo_dias == null) return false;
+      return a.cobrado <= b.cobrado && a.prazo_dias <= b.prazo_dias && (a.cobrado < b.cobrado || a.prazo_dias < b.prazo_dias);
+    };
+    const motivoNota = (a: OpcaoFreteVd, b: OpcaoFreteVd) => {
+      if (a.cobrado == null || b.cobrado == null || a.prazo_dias == null || b.prazo_dias == null) return "";
+      return a.cobrado < b.cobrado && a.prazo_dias < b.prazo_dias ? "mais barato e mais rápido" : a.cobrado < b.cobrado ? "mais barato, no mesmo prazo" : "mais rápido, pelo mesmo valor";
+    };
     if (domina(s, p)) return { oculta: "pac", dominante: "sedex", motivoNota: motivoNota(s, p) };
     if (domina(p, s)) return { oculta: "sedex", dominante: "pac", motivoNota: motivoNota(p, s) };
     return null;
@@ -216,18 +203,19 @@ export function CartoesEntrega({
     if (dominada && valor === dominada.oculta) onChange(dominada.dominante);
   }, [dominada, valor, onChange]);
 
-  const visiveis = dominada ? opcoes.filter((o) => o.modal !== dominada.oculta) : opcoes;
-  const rot = (m: ModalVd) => (m === "sedex" ? "SEDEX" : "PAC");
+  const disponiveis = opcoes.filter((o) => !o.expresso || o.disponivel);
+  const visiveis = dominada ? disponiveis.filter((o) => o.modal !== dominada.oculta) : disponiveis;
+  const rot = (m: ModalVd) => opcoes.find((o) => o.modal === m)?.rotulo ?? m;
 
   return (
     <>
     <div role="radiogroup" aria-label="Modalidade de entrega" className="grid gap-3 sm:grid-cols-2">
       {visiveis.map((o) => {
-        const Icone = ICONE[o.modal];
+        const Icone = icone(o);
         const sel = valor === o.modal;
         const carregando = cotando && o.modal !== "retirada";
         return (
-          <button
+          <Button variant="outline"
             key={o.modal}
             type="button"
             role="radio"
@@ -235,7 +223,7 @@ export function CartoesEntrega({
             disabled={!o.disponivel && !carregando}
             onClick={() => o.disponivel && onChange(o.modal)}
             className={cn(
-              "flex flex-col gap-1 rounded-lg border p-4 text-left transition-colors",
+              "h-auto items-stretch whitespace-normal flex flex-col gap-1 rounded-lg border p-4 text-left transition-colors",
               sel ? "border-primary ring-2 ring-primary/40 bg-primary/5" : "hover:bg-muted/50",
               !o.disponivel && "cursor-not-allowed opacity-60 hover:bg-transparent",
             )}
@@ -250,7 +238,7 @@ export function CartoesEntrega({
               <span className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> cotando…</span>
             ) : o.disponivel ? (
               <span className="flex items-baseline gap-2">
-                <span className="text-2xl font-semibold tabular-nums">{o.cobrado === 0 ? "Grátis" : formatBRL(o.cobrado ?? 0)}</span>
+                <span className="text-2xl font-semibold tabular-nums">{o.cobrado === 0 && !o.expresso ? "Grátis" : formatBRL(o.cobrado ?? 0)}</span>
                 {o.gratis && o.modal !== "retirada" && o.preco_base != null && (
                   <span className="text-sm tabular-nums text-muted-foreground line-through">{formatBRL(o.preco_base)}</span>
                 )}
@@ -260,11 +248,11 @@ export function CartoesEntrega({
             )}
             {!carregando && o.disponivel && (
               <span className="text-xs text-muted-foreground">
-                {[o.prazo_dias != null ? `Prazo ${o.prazo_dias} dia${o.prazo_dias === 1 ? "" : "s"} úteis` : null, o.faixa, o.motivo]
+                {[entregaPrevista(o.data_prevista) ?? (o.prazo_dias != null ? `Prazo ${o.prazo_dias} dia${o.prazo_dias === 1 ? "" : "s"} úteis` : null), o.faixa, o.motivo]
                   .filter(Boolean).join(" · ") || (o.modal === "retirada" ? "Sem custo" : "")}
               </span>
             )}
-          </button>
+          </Button>
         );
       })}
     </div>
