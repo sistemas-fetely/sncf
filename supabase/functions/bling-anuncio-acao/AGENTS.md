@@ -1,0 +1,1 @@
+- Bling listing writes go only through `bling-anuncio-acao` (dry_run default, PUT body rebuilt from the full GET by tested `montador.ts`), because the PUT replaces the resource.

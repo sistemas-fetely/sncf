@@ -23,6 +23,8 @@ import { ProdutoMiniatura, useImagensProduto } from '@/components/venda-direta/P
 import { MiniFoto } from '@/components/acervo/MiniFotoProduto';
 import { precoMlTexto } from '@/lib/acervo/mesaMl';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { LerPlanilhaMl } from '@/components/acervo/LerPlanilhaMl';
+import { atacadoTexto, envioTexto, soNoMl, type AnuncioPlanilha } from '@/lib/marketplace/mlPlanilha';
 import { RECORTES_ML, RECORTES_DESTINOS_ML, bateBusca, contarRecortes, noRecorte, type AnuncioMl, type RecorteMl } from '@/lib/marketplace/anunciosMl';
 
 interface SemAnuncio { sku: string; cod_cadastro: string | null; nome_comercial: string | null; preco_varejo: number | null }
@@ -47,13 +49,33 @@ function useAnunciosMl() {
     },
   });
 }
+interface FichaMl { mlb: string; sku: string | null; titulo: string | null; categoria_aba: string | null }
+/** Dados da planilha do ML (F0): colunas por MLB e o recorte "Só no Mercado Livre". */
+function usePlanilhaMl() {
+  return useQuery({
+    queryKey: ['ml-planilha'],
+    queryFn: async () => {
+      const [anuncios, fichas] = await Promise.all([
+        buscarTodos<AnuncioPlanilha>(() => (supabase as any).from('ml_anuncio_planilha').select('mlb,tipo_anuncio,atacado,categoria,envio_altura_cm,envio_largura_cm,envio_profundidade_cm,envio_peso_kg'), ['mlb']),
+        buscarTodos<FichaMl>(() => (supabase as any).from('ml_ficha_planilha').select('mlb,sku,titulo,categoria_aba'), ['mlb']),
+      ]);
+      return { porMlb: new Map(anuncios.map(a => [a.mlb, a])), fichas };
+    },
+  });
+}
 
 export function AnunciosMl() {
   const q = useAnunciosMl();
   const qc = useQueryClient();
   const sincronizar = usePermissaoAcaoOuSuperAdmin('acao.marketplace.sincronizar');
   const [estado, setEstado] = useEstadoTela({ recorte: 'anunciado', q: '', ordemAn: '' }, { replaceKeys: ['q'] });
+  const soMl = estado.recorte === 'so_ml';
   const recorte = (RECORTES_DESTINOS_ML.includes(estado.recorte as RecorteMl) ? estado.recorte : 'anunciado') as RecorteMl;
+  const planilha = usePlanilhaMl();
+  const listaSoMl = useMemo(() => {
+    const noBling = new Set((q.data?.anuncios ?? []).map(a => a.anuncio_loja_id).filter(Boolean) as string[]);
+    return soNoMl(planilha.data?.fichas ?? [], noBling).filter(f => bateBusca(estado.q, f.mlb, f.sku, f.titulo));
+  }, [planilha.data, q.data, estado.q]);
   const ler = useMutation({
     mutationFn: async () => {
       const { data, error } = await supabase.functions.invoke('bling-anuncios-sync', { body: {} });
@@ -109,15 +131,27 @@ export function AnunciosMl() {
       {sincronizar.permitido && <Button size="sm" variant="outline" disabled={ler.isPending} onClick={() => ler.mutate()}>
         <RefreshCw className={cn('h-4 w-4', ler.isPending && 'animate-spin')} />{ler.isPending ? 'Lendo…' : 'Ler agora'}
       </Button>}
+      {sincronizar.permitido && <LerPlanilhaMl />}
     </div>
     {q.error && <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{formatError(q.error)}</div>}
     <div className="flex flex-wrap gap-2">
       {RECORTES_ML.filter(r => RECORTES_DESTINOS_ML.includes(r.codigo)).map(r => <KpiPill key={r.codigo} label={r.rotulo} count={contagem[r.codigo]} color={COR_PILULA[r.codigo]}
-        active={recorte === r.codigo} onClick={() => setEstado({ recorte: r.codigo })} />)}
+        active={!soMl && recorte === r.codigo} onClick={() => setEstado({ recorte: r.codigo })} />)}
+      <KpiPill label="Só no Mercado Livre" count={listaSoMl.length} color="blue" active={soMl} onClick={() => setEstado({ recorte: 'so_ml' })} />
     </div>
     <Input className="w-[280px]" aria-label="Buscar anúncios" placeholder="Buscar por SKU, título ou MLB…" value={estado.q} onChange={e => setEstado({ q: e.target.value })} />
     <Card><CardContent className="p-0 overflow-x-auto">
       {q.isPending ? <div className="space-y-2 p-4">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-8 w-full" />)}</div>
+      : soMl ? <Table className="text-xs">
+          <TableHeader><TableRow><TableHead>MLB</TableHead><TableHead>SKU</TableHead><TableHead>Título</TableHead><TableHead>Categoria (aba da ficha)</TableHead></TableRow></TableHeader>
+          <TableBody>
+            {listaSoMl.length === 0 && <TableRow><TableCell colSpan={4} className="py-6 text-center text-muted-foreground">{planilha.data?.fichas.length ? 'Todo MLB da ficha técnica está no Bling.' : 'Nenhuma ficha técnica lida ainda.'}</TableCell></TableRow>}
+            {listaSoMl.map(f => <TableRow key={f.mlb}>
+              <TableCell className="font-mono">{f.mlb}</TableCell><TableCell className="font-mono">{f.sku ?? 'sem SKU'}</TableCell>
+              <TableCell>{f.titulo}</TableCell><TableCell className="text-muted-foreground">{f.categoria_aba}</TableCell>
+            </TableRow>)}
+          </TableBody>
+        </Table>
       : recorte === 'sem_anuncio' ? <Table className="text-xs">
           <TableHeader><TableRow><TableHead className="w-12">Foto</TableHead><TableHead>SKU</TableHead><TableHead>Nome</TableHead><TableHead className="text-right">Preço varejo</TableHead></TableRow></TableHeader>
           <TableBody>
@@ -135,12 +169,14 @@ export function AnunciosMl() {
             <TableHead className="w-12">Foto</TableHead><H c="titulo">Título do anúncio</H><TableHead>MLB · SKU</TableHead>
             <TableHead>Loja</TableHead><TableHead>Situação</TableHead><TableHead className="text-right">Estoque</TableHead>
             <H c="preco" align="right">Preço</H><TableHead className="text-right">Fotos</TableHead><H c="visto_em">Lido em</H>
+            <TableHead>Tipo</TableHead><TableHead>Atacado</TableHead><TableHead>Categoria no ML</TableHead><TableHead>Envio</TableHead>
             <TableHead className="w-10"><span className="sr-only">Ações</span></TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {linhas.length === 0 && <TableRow><TableCell colSpan={10} className="py-6 text-center text-muted-foreground">Nenhum anúncio neste recorte.</TableCell></TableRow>}
+            {linhas.length === 0 && <TableRow><TableCell colSpan={14} className="py-6 text-center text-muted-foreground">Nenhum anúncio neste recorte.</TableCell></TableRow>}
             {linhas.map(a => {
               const p = a.sku ? produtos.data?.get(a.sku) : undefined;
+              const pl = a.anuncio_loja_id ? planilha.data?.porMlb.get(a.anuncio_loja_id) : undefined;
               const promo = a.preco_promocional != null && a.preco != null && Math.abs(Number(a.preco_promocional) - Number(a.preco)) >= 0.01;
               return <TableRow key={a.id}>
                 <TableCell>{a.sku ? <MiniFoto url={p?.foto_url ?? null} origem={p?.foto_origem ?? null} nome={a.nome_comercial ?? a.sku} onAmpliar={(url, nome) => setFotoAberta({ url, nome })} /> : <span className="text-muted-foreground">—</span>}</TableCell>
@@ -155,6 +191,10 @@ export function AnunciosMl() {
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{promo ? <span className="font-medium">{precoMlTexto(a.preco, a.preco_promocional)}</span> : (a.preco != null ? formatBRL(a.preco) : '')}</TableCell>
                 <TableCell className="text-right tabular-nums">{a.qtd_imagens ?? ''}</TableCell>
                 <TableCell className="whitespace-nowrap text-muted-foreground">{fmtDataHora(a.visto_em)}</TableCell>
+                <TableCell className="whitespace-nowrap">{pl?.tipo_anuncio ?? ''}</TableCell>
+                <TableCell className="whitespace-nowrap">{pl ? atacadoTexto(pl.atacado) : ''}</TableCell>
+                <TableCell className="max-w-[200px] truncate" title={pl?.categoria ?? undefined}>{pl?.categoria ?? ''}</TableCell>
+                <TableCell className="whitespace-nowrap tabular-nums">{pl ? envioTexto(pl) : ''}</TableCell>
                 <TableCell />
               </TableRow>;
             })}

@@ -56178,6 +56178,172 @@ export type Database = {
           },
         ]
       }
+      ml_anuncio_planilha: {
+        Row: {
+          atacado: Json | null
+          atualizado_em: string
+          categoria: string | null
+          condicao: string | null
+          custo_envio: string | null
+          descricao: string | null
+          envio_altura_cm: number | null
+          envio_largura_cm: number | null
+          envio_peso_kg: number | null
+          envio_profundidade_cm: number | null
+          estado: string | null
+          estoque: number | null
+          family_id: string | null
+          forma_entrega: string | null
+          garantia: Json | null
+          leitura_id: string | null
+          mlb: string
+          preco: number | null
+          preco_promocional: number | null
+          product_number: string | null
+          sku: string | null
+          tipo_anuncio: string | null
+          titulo: string | null
+        }
+        Insert: {
+          atacado?: Json | null
+          atualizado_em?: string
+          categoria?: string | null
+          condicao?: string | null
+          custo_envio?: string | null
+          descricao?: string | null
+          envio_altura_cm?: number | null
+          envio_largura_cm?: number | null
+          envio_peso_kg?: number | null
+          envio_profundidade_cm?: number | null
+          estado?: string | null
+          estoque?: number | null
+          family_id?: string | null
+          forma_entrega?: string | null
+          garantia?: Json | null
+          leitura_id?: string | null
+          mlb: string
+          preco?: number | null
+          preco_promocional?: number | null
+          product_number?: string | null
+          sku?: string | null
+          tipo_anuncio?: string | null
+          titulo?: string | null
+        }
+        Update: {
+          atacado?: Json | null
+          atualizado_em?: string
+          categoria?: string | null
+          condicao?: string | null
+          custo_envio?: string | null
+          descricao?: string | null
+          envio_altura_cm?: number | null
+          envio_largura_cm?: number | null
+          envio_peso_kg?: number | null
+          envio_profundidade_cm?: number | null
+          estado?: string | null
+          estoque?: number | null
+          family_id?: string | null
+          forma_entrega?: string | null
+          garantia?: Json | null
+          leitura_id?: string | null
+          mlb?: string
+          preco?: number | null
+          preco_promocional?: number | null
+          product_number?: string | null
+          sku?: string | null
+          tipo_anuncio?: string | null
+          titulo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ml_anuncio_planilha_leitura_id_fkey"
+            columns: ["leitura_id"]
+            isOneToOne: false
+            referencedRelation: "ml_planilha_leitura"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ml_ficha_planilha: {
+        Row: {
+          atributos: Json
+          atualizado_em: string
+          categoria_aba: string | null
+          category_id: string | null
+          domain_id: string | null
+          family_id: string | null
+          leitura_id: string | null
+          mlb: string
+          product_number: string | null
+          sku: string | null
+          titulo: string | null
+        }
+        Insert: {
+          atributos?: Json
+          atualizado_em?: string
+          categoria_aba?: string | null
+          category_id?: string | null
+          domain_id?: string | null
+          family_id?: string | null
+          leitura_id?: string | null
+          mlb: string
+          product_number?: string | null
+          sku?: string | null
+          titulo?: string | null
+        }
+        Update: {
+          atributos?: Json
+          atualizado_em?: string
+          categoria_aba?: string | null
+          category_id?: string | null
+          domain_id?: string | null
+          family_id?: string | null
+          leitura_id?: string | null
+          mlb?: string
+          product_number?: string | null
+          sku?: string | null
+          titulo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ml_ficha_planilha_leitura_id_fkey"
+            columns: ["leitura_id"]
+            isOneToOne: false
+            referencedRelation: "ml_planilha_leitura"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ml_planilha_leitura: {
+        Row: {
+          arquivo_nome: string | null
+          id: string
+          lido_em: string
+          lido_por: string | null
+          resumo: Json
+          tipo: string
+          total_linhas: number
+        }
+        Insert: {
+          arquivo_nome?: string | null
+          id?: string
+          lido_em?: string
+          lido_por?: string | null
+          resumo?: Json
+          tipo: string
+          total_linhas?: number
+        }
+        Update: {
+          arquivo_nome?: string | null
+          id?: string
+          lido_em?: string
+          lido_por?: string | null
+          resumo?: Json
+          tipo?: string
+          total_linhas?: number
+        }
+        Relationships: []
+      }
       monitor_banco_snapshot: {
         Row: {
           aguardando_lock: number | null

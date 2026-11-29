@@ -1,0 +1,1 @@
+- ML "Modifique seus anúncios" spreadsheets are read only here (tested `parser.ts`, keys from row 1, never positions) into `ml_*_planilha`; nothing else is written.

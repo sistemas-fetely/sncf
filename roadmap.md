@@ -266,3 +266,4 @@
 - [x] CONCILIAÇÃO-CADASTRO: três vistas URL Novos/Ajustes/Saída, cabeçalho compartilhado e uma tabela por vista; v1 sem aba e códigos antigos em Novos. 17 testes aprovados; sessão real confirmou 208 novos, 45 ajustes, 1799 divergências, entrada→ajustes, URLs e zero erros. Só front, sem publicar nem confirmar/aplicar propostas.
 - Regra: produto nasce só pela planilha do catálogo (Conciliação › Novos); caminhos de tela antigos removidos em 28/11/2026.
 - [x] Central do Produto: Mercado Livre na Mesa (selo M, colunas, gaveta) e lista por anúncio no padrão Bling (29/11/2026); B2 (escrita) pendente.
+- ML F1: primeira escrita real em `bling-anuncio-acao` aguarda o Flávio escolher o anúncio; decidir antes sobre imagens S3 assinadas e campos estoques/categoria/mercadoLivre que o GET não traz.
