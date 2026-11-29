@@ -6,6 +6,7 @@ export const agrupamentoKey = ["shopify-agrupamentos"];
 export interface HistoricoAgrupamento {
   id: string; titulo: string; eixos: string[]; skus: number; status: string;
   vigente_de: string; vigente_ate: string | null; id_externo?: string | null;
+  encerrado_motivo?: string | null; encerrado_por_nome?: string | null;
 }
 
 export interface FiltrosAgrupamento { busca: string; colecao: string; grupo: string; tipo: string; situacao: string }
@@ -62,7 +63,7 @@ export function usePreviaAgrupamento(colecao: string, tipo: string, eixos: strin
 export function useHistoricoAgrupamento(colecao: string) {
   return useQuery({ queryKey: [...agrupamentoKey, "historico", colecao], queryFn: async () => {
     const { data, error } = await supabase.from("vw_produto_agrupamento_lista" as any)
-      .select("id,titulo,eixos,skus,status,vigente_de,vigente_ate").eq("sistema", "Shopify")
+      .select("id,titulo,eixos,skus,status,vigente_de,vigente_ate,encerrado_motivo,encerrado_por_nome").eq("sistema", "Shopify")
       .eq("colecao", colecao).order("vigente_de", { ascending: false }).limit(100);
     if (error) throw error;
     return (data ?? []) as unknown as HistoricoAgrupamento[];

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
+import { ShopifyDesfazerAgrupamento } from "./ShopifyDesfazerAgrupamento";
 import { agrupamentoKey, type HistoricoAgrupamento } from "./useAgrupamentoShopify";
 import { podePublicarAgrupamento, type ResultadoPublicacao } from "./agrupamentoShopify";
 
@@ -54,6 +55,7 @@ export function ShopifyPublicacaoAgrupamento({ pai, permitido, alterado }: { pai
     <div className="flex flex-wrap justify-between gap-2"><h4 className="font-medium break-words">{pai.titulo}</h4><Badge variant="outline" className={pai.status === "publicado" ? "text-success border-success/40" : "text-warning border-warning/40"}>{pai.status === "publicado" ? "Publicado" : pai.status === "rascunho" ? "Rascunho" : pai.status}</Badge></div>
     <p className="text-sm text-muted-foreground">{pai.skus} SKUs</p>
     {pai.status === "publicado" && <p className="text-xs text-muted-foreground break-all">{pai.id_externo ?? "—"}</p>}
+    {pai.status === "publicado" && <ShopifyDesfazerAgrupamento pai={pai} permitido={permitido} />}
     {pai.status === "rascunho" && <>
       <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={alterado || chamada.isPending || !permitido} onClick={() => void simular()}><Eye className="mr-2 h-4 w-4" />Simular publicação</Button><Button disabled={!habilitado} onClick={() => setConfirmar(true)}><Send className="mr-2 h-4 w-4" />Publicar no Shopify</Button></div>
       {chamada.isPending && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Consultando Shopify…</p>}

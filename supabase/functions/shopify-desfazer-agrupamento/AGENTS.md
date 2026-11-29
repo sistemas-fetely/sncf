@@ -1,0 +1,2 @@
+# shopify-desfazer-agrupamento
+- Undoing a published Shopify grouping goes only through `shopify-desfazer-agrupamento` (core in tested `desfazer.ts`): loose products are created/reused per SKU before the parent is archived (never deleted), then `fn_agrupamento_encerrar_desfeito` (service_role only) closes it with `encerrado_motivo='desfeito'`, so a partial failure never takes the parent off the store and a rerun resumes without duplicates.

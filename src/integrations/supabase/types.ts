@@ -88221,6 +88221,7 @@ export type Database = {
           colecao: string
           criado_em: string
           criado_por: string | null
+          encerrado_motivo: string | null
           encerrado_por: string | null
           id: string
           id_externo: string | null
@@ -88237,6 +88238,7 @@ export type Database = {
           colecao: string
           criado_em?: string
           criado_por?: string | null
+          encerrado_motivo?: string | null
           encerrado_por?: string | null
           id?: string
           id_externo?: string | null
@@ -88253,6 +88255,7 @@ export type Database = {
           colecao?: string
           criado_em?: string
           criado_por?: string | null
+          encerrado_motivo?: string | null
           encerrado_por?: string | null
           id?: string
           id_externo?: string | null
@@ -169685,13 +169688,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
-            columns: ["conta_origem_id"]
-            isOneToOne: false
-            referencedRelation: "contas_bancarias"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
             columns: ["conta_destino_id"]
             isOneToOne: false
             referencedRelation: "contas_bancarias"
@@ -169700,13 +169696,20 @@ export type Database = {
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
             columns: ["conta_origem_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
+            columns: ["conta_destino_id"]
             isOneToOne: false
             referencedRelation: "vw_conta_saldo_vigente"
             referencedColumns: ["conta_bancaria_id"]
           },
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
-            columns: ["conta_destino_id"]
+            columns: ["conta_origem_id"]
             isOneToOne: false
             referencedRelation: "vw_conta_saldo_vigente"
             referencedColumns: ["conta_bancaria_id"]
@@ -181518,6 +181521,9 @@ export type Database = {
           chave: Json | null
           colecao: string | null
           eixos: string[] | null
+          encerrado_motivo: string | null
+          encerrado_por: string | null
+          encerrado_por_nome: string | null
           id: string | null
           id_externo: string | null
           sistema: string | null
@@ -181531,6 +181537,9 @@ export type Database = {
           chave?: Json | null
           colecao?: string | null
           eixos?: never
+          encerrado_motivo?: string | null
+          encerrado_por?: string | null
+          encerrado_por_nome?: never
           id?: string | null
           id_externo?: string | null
           sistema?: string | null
@@ -181544,6 +181553,9 @@ export type Database = {
           chave?: Json | null
           colecao?: string | null
           eixos?: never
+          encerrado_motivo?: string | null
+          encerrado_por?: string | null
+          encerrado_por_nome?: never
           id?: string | null
           id_externo?: string | null
           sistema?: string | null
@@ -205097,6 +205109,10 @@ export type Database = {
           status: string
           tipo: string
         }[]
+      }
+      fn_agrupamento_encerrar_desfeito: {
+        Args: { p_id: string; p_user: string }
+        Returns: Json
       }
       fn_agrupamento_filtros: { Args: { p_sistema: string }; Returns: Json }
       fn_agrupamento_marcar_publicado: {
