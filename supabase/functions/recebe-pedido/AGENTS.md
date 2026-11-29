@@ -1,0 +1,1 @@
+- balcao_cancelar: fn_balcao_vd_cancelar, then best-effort safrapay-link-sync for the order; sync failure → aviso_link, never undoes the cancel (cron is the safety net).
