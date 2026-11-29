@@ -273,7 +273,8 @@ export async function reprocessarFilaB2c(
 }
 
 /**
- * DIMENSÃO-VIA-TABELA: os CDs válidos para o B2C são os que têm loja no Bling.
+ * DIMENSÃO-VIA-TABELA: os CDs válidos para o B2C são só os ativos que vendem
+ * (centro_distribuicao.vende) e têm loja no Bling.
  * Nunca lista fixa no código.
  */
 export interface CentroB2c {
@@ -292,6 +293,7 @@ export function useCentrosB2c() {
         .from("centro_distribuicao")
         .select("codigo, nome, loja_bling_id, cnpj_emitente")
         .eq("ativo", true)
+        .eq("vende", true)
         .not("loja_bling_id", "is", null)
         .order("codigo", { ascending: true });
       if (error) throw error;
