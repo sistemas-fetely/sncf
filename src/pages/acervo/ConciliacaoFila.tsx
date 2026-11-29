@@ -31,6 +31,7 @@ import { temValor } from "@/components/acervo/DeParaConciliacao";
 // 20/10/2026: aposentado — porta única é a planilha de cadastro
 import { PlanilhaPendencias } from "@/components/acervo/PlanilhaPendencias";
 import { VoltarFaseLote, type ProdutoLote } from "@/components/acervo/VoltarFaseLote";
+import { XpmSaudeCadastro } from "@/components/acervo/XpmSaudeCadastro";
 import { CorrigirXpmLote, type ProdutoXpm } from "@/components/acervo/CorrigirXpmLote";
 import { CorrigirBlingLote } from "@/components/acervo/CorrigirBlingLote";
 // 20/10/2026 (Flavio): Mesa = área de trabalho (só tabela); todo processo de consistência/correção vive na Conciliação de Cadastro
@@ -626,6 +627,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
       }}
       instrucao={c => linhas.find(l => l.regra === regraCelula(sistema, c.campo))?.o_que_fazer ?? null} />)}
     {canalSel === "Mercado Livre" && <DivergenciasMlGrade />}
+    {canalSel === "XPM" && <XpmSaudeCadastro />}
     {!['Bling', 'Shopify', 'Mercado Livre'].includes(canalSel) && (carregando ? <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}</div>
     : recorteLista.length === 0 ? (canalSel ? <div className="py-12 text-center"><p className="text-sm text-muted-foreground">Nenhuma divergência neste recorte.</p><Button variant="link" onClick={limpar}>Limpar filtros</Button></div> : null)
     : <div className="overflow-hidden rounded-md border bg-card">

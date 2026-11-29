@@ -3,7 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageShell } from "@/components/layout/PageShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ProdutoAbas } from "@/components/produto/ProdutoAbas";
-import { XpmCadastroPainel } from "@/components/acervo/XpmCadastroPainel";
+import { XpmCadastroFila } from "@/components/acervo/XpmCadastroFila";
 import { ShopifyCadastroPainel } from "@/components/acervo/ShopifyCadastroPainel";
 import { ShopifyAgrupamentos } from "@/components/acervo/ShopifyAgrupamentos";
 import { ProdutosSemAnuncioMl } from "@/components/acervo/ProdutosSemAnuncioMl";
@@ -36,7 +36,7 @@ export default function DestinosCadastro() {
         </TabsContent>
 
         <TabsContent value="xpm" className="mt-4">
-          <XpmCadastroPainel />
+          <XpmCadastroFila />
         </TabsContent>
 
         <TabsContent value="shopify" className="mt-4 space-y-4">

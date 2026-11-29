@@ -14,8 +14,7 @@ import {
 import { AlertTriangle, Loader2, Wrench } from "lucide-react";
 import { usePermissaoAcaoOuSuperAdmin } from "@/hooks/usePermissaoAcao";
 import { useAbaUrl } from "@/hooks/useAbaUrl";
-import { lerColecoesUrl, gravarColecoesUrl } from "@/components/acervo/BlingCardPainel";
-import { XpmCadastroFila } from "@/components/acervo/XpmCadastroFila";
+import { lerColecoesUrl } from "@/components/acervo/BlingCardPainel";
 
 interface LinhaDivergencia {
   cod_cadastro: string | null;
@@ -44,7 +43,12 @@ function num(v: number | null): string {
   return v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 }
 
-export function XpmCadastroPainel() {
+/**
+ * Conciliação › XPM — complemento da grade de divergências.
+ * Peso e NCM divergentes já aparecem na grade da varredura XPM (produto_campo_destino),
+ * então aqui só entra o que ela não oferece: a correção de categoria bloqueada.
+ */
+export function XpmSaudeCadastro() {
   const qc = useQueryClient();
 
   // Guarda de escrita: cadastrar/corrigir no XPM exige a ação nomeada.
@@ -61,13 +65,14 @@ export function XpmCadastroPainel() {
 
   // LEITURA-SEM-LIMITE: só as divergências de dado (e coleção) vêm do banco, em lotes.
   const { data: saudeDados, isLoading, isError, error } = useQuery({
-    queryKey: ["xpm-cadastro-divergencia", colecaoFiltro],
+    queryKey: ["xpm-cadastro-divergencia", "categoria", colecaoFiltro],
     queryFn: async (): Promise<LinhaDivergencia[]> =>
       buscarTodos<LinhaDivergencia>(() => {
         let q = (supabase as any)
           .from("vw_xpm_cadastro_divergencia")
           .select("cod_cadastro, sku, fase, nome_comercial, grupo, xpm_produto_id, codigo_xpm, classe, ncm_sncf, ncm_xpm, ean_sncf, ean_xpm, peso_kg_sncf, peso_kg_xpm, categoria_xpm, chegada_prevista, pedido_importacao, colecao")
-          .in("classe", ["PESO_DIVERGE", "NCM_DIVERGE"]);
+          .in("classe", ["PESO_DIVERGE", "NCM_DIVERGE"])
+          .eq("categoria_xpm", "BLOCADO PARA RESSONANCIA");
         if (colecaoFiltro.length) q = q.in("colecao", colecaoFiltro);
         return q;
       }, ["cod_cadastro", "sku"]),
@@ -116,20 +121,18 @@ export function XpmCadastroPainel() {
 
   return (
     <div className="space-y-4">
-      <XpmCadastroFila />
-
-      {/* BLOCO 2 — higiene */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Saúde do cadastro no WMS</CardTitle>
+          <CardTitle className="text-base">Saúde do cadastro no WMS · categoria a corrigir</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Divergências de dado em produtos já cadastrados. O peso 10,11 kg e o lastro 10000 são resíduo da carga
+            Produtos com divergência de peso/NCM que estão na categoria bloqueada do XPM — corrija a categoria aqui;
+            peso e NCM seguem na grade abaixo. O peso 10,11 kg e o lastro 10000 são resíduo da carga
             inicial do XPM (cods 01000–01587), não erro por produto.
           </p>
         </CardHeader>
         <CardContent>
           {saude.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">Nenhuma divergência de dado.</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">Nenhum produto com categoria a corrigir.</p>
           ) : (
             <div className="rounded-md border">
               <Table>
