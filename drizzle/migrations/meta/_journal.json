@@ -890,6 +890,13 @@
       "when": 1795961681181,
       "tag": "0126_ml_preco_por_loja_e_gerador_planilha",
       "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1795978349826,
+      "tag": "0127_ml_traducao_sncf",
+      "breakpoints": true
     }
   ]
 }

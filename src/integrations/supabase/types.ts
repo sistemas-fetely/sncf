@@ -15484,6 +15484,13 @@ export type Database = {
             foreignKeyName: "bling_produto_sync_fila_sku_fkey"
             columns: ["sku"]
             isOneToOne: true
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "bling_produto_sync_fila_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: true
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -15499,6 +15506,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: true
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "bling_produto_sync_fila_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: true
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -19258,6 +19272,7 @@ export type Database = {
           contagem_pelo_armazem: boolean
           criado_em: string
           exige_contagem: boolean
+          hora_corte_postagem: string | null
           id: string
           logradouro: string | null
           loja_bling_id: number | null
@@ -19290,6 +19305,7 @@ export type Database = {
           contagem_pelo_armazem?: boolean
           criado_em?: string
           exige_contagem?: boolean
+          hora_corte_postagem?: string | null
           id?: string
           logradouro?: string | null
           loja_bling_id?: number | null
@@ -19322,6 +19338,7 @@ export type Database = {
           contagem_pelo_armazem?: boolean
           criado_em?: string
           exige_contagem?: boolean
+          hora_corte_postagem?: string | null
           id?: string
           logradouro?: string | null
           loja_bling_id?: number | null
@@ -33820,22 +33837,44 @@ export type Database = {
             referencedRelation: "correios_cartao_postagem"
             referencedColumns: ["cartao"]
           },
+          {
+            foreignKeyName: "correios_prepostagem_servico_fk"
+            columns: ["servico"]
+            isOneToOne: false
+            referencedRelation: "correios_servico_codigo"
+            referencedColumns: ["servico"]
+          },
         ]
       }
       correios_servico_codigo: {
         Row: {
           ativo: boolean
           codigo_servico: string
+          expresso: boolean
+          hora_limite: string | null
+          modo: string | null
+          ordem: number | null
+          rotulo: string | null
           servico: string
         }
         Insert: {
           ativo?: boolean
           codigo_servico: string
+          expresso?: boolean
+          hora_limite?: string | null
+          modo?: string | null
+          ordem?: number | null
+          rotulo?: string | null
           servico: string
         }
         Update: {
           ativo?: boolean
           codigo_servico?: string
+          expresso?: boolean
+          hora_limite?: string | null
+          modo?: string | null
+          ordem?: number | null
+          rotulo?: string | null
           servico?: string
         }
         Relationships: []
@@ -43496,6 +43535,585 @@ export type Database = {
           },
         ]
       }
+      feriado_local: {
+        Row: {
+          centro_codigo: string
+          criado_em: string
+          data: string
+          descricao: string
+        }
+        Insert: {
+          centro_codigo: string
+          criado_em?: string
+          data: string
+          descricao: string
+        }
+        Update: {
+          centro_codigo?: string
+          criado_em?: string
+          data?: string
+          descricao?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "centro_distribuicao"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "v_pedidos_fila"
+            referencedColumns: ["cd_expedicao_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "v_simples_remessas"
+            referencedColumns: ["destino_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "v_simples_remessas"
+            referencedColumns: ["origem_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "v_transferencias_internas"
+            referencedColumns: ["destino_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "v_transferencias_internas"
+            referencedColumns: ["origem_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_baixa_uso"
+            referencedColumns: ["origem"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_central_estoque"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_central_estoque_colunas"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_estoque_parceiro"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_funil"
+            referencedColumns: ["destino_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_bling_sync"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_canais_centro"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_centro"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_cockpit"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_entradas"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_posicao"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_shopify_sync"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_triade_centro"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_cd_saldo_a_corrigir"
+            referencedColumns: ["centro_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_nf_fora_do_cd"
+            referencedColumns: ["cd_da_nf"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_nf_fora_do_cd"
+            referencedColumns: ["cd_do_pedido"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_gestao_b2c_pedido"
+            referencedColumns: ["cd_escolhido_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_importacao_pedido_detalhe"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_mesa_sp_a_chegar"
+            referencedColumns: ["cd_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_mesa_sp_quadro"
+            referencedColumns: ["cd_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_fetely_orfa"
+            referencedColumns: ["origem_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_pedidos_fila_lista"
+            referencedColumns: ["cd_expedicao_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_quarentena_fila"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_reg_remessa_saldo"
+            referencedColumns: ["centro_sugerido_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_regularizacao_lote"
+            referencedColumns: ["centro_destino"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_reposicao_sugerida"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_reposicao_sugerida"
+            referencedColumns: ["origem"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_termo_entrada"
+            referencedColumns: ["centro_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_termo_entrada_resumo"
+            referencedColumns: ["centro_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia_interna"
+            referencedColumns: ["destino"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia_interna"
+            referencedColumns: ["origem"]
+          },
+          {
+            foreignKeyName: "feriado_local_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia_nf_sem_baixa"
+            referencedColumns: ["destino_pedido"]
+          },
+        ]
+      }
+      feriado_local_regra: {
+        Row: {
+          ativo: boolean
+          centro_codigo: string
+          descricao: string
+          dia: number
+          mes: number
+        }
+        Insert: {
+          ativo?: boolean
+          centro_codigo: string
+          descricao: string
+          dia: number
+          mes: number
+        }
+        Update: {
+          ativo?: boolean
+          centro_codigo?: string
+          descricao?: string
+          dia?: number
+          mes?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "centro_distribuicao"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "v_pedidos_fila"
+            referencedColumns: ["cd_expedicao_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "v_simples_remessas"
+            referencedColumns: ["destino_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "v_simples_remessas"
+            referencedColumns: ["origem_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "v_transferencias_internas"
+            referencedColumns: ["destino_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "v_transferencias_internas"
+            referencedColumns: ["origem_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_baixa_uso"
+            referencedColumns: ["origem"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_central_estoque"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_central_estoque_colunas"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_estoque_parceiro"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_funil"
+            referencedColumns: ["destino_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_bling_sync"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_canais_centro"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_centro"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_cockpit"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_entradas"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_posicao"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_shopify_sync"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_triade_centro"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_cd_saldo_a_corrigir"
+            referencedColumns: ["centro_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_nf_fora_do_cd"
+            referencedColumns: ["cd_da_nf"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_nf_fora_do_cd"
+            referencedColumns: ["cd_do_pedido"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_gestao_b2c_pedido"
+            referencedColumns: ["cd_escolhido_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_importacao_pedido_detalhe"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_mesa_sp_a_chegar"
+            referencedColumns: ["cd_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_mesa_sp_quadro"
+            referencedColumns: ["cd_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_fetely_orfa"
+            referencedColumns: ["origem_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_pedidos_fila_lista"
+            referencedColumns: ["cd_expedicao_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_quarentena_fila"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_reg_remessa_saldo"
+            referencedColumns: ["centro_sugerido_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_regularizacao_lote"
+            referencedColumns: ["centro_destino"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_reposicao_sugerida"
+            referencedColumns: ["centro"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_reposicao_sugerida"
+            referencedColumns: ["origem"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_termo_entrada"
+            referencedColumns: ["centro_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_termo_entrada_resumo"
+            referencedColumns: ["centro_codigo"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia_interna"
+            referencedColumns: ["destino"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia_interna"
+            referencedColumns: ["origem"]
+          },
+          {
+            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
+            columns: ["centro_codigo"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia_nf_sem_baixa"
+            referencedColumns: ["destino_pedido"]
+          },
+        ]
+      }
       feriado_nacional: {
         Row: {
           data: string
@@ -44193,6 +44811,42 @@ export type Database = {
         }
         Relationships: []
       }
+      fop_preco_canal_parametro: {
+        Row: {
+          ativo: boolean
+          atualizado_em: string | null
+          atualizado_por_nome: string | null
+          base: string
+          espelhado_em: string
+          ordem: number
+          percentual: number
+          rotulo: string
+          slug: string
+        }
+        Insert: {
+          ativo?: boolean
+          atualizado_em?: string | null
+          atualizado_por_nome?: string | null
+          base?: string
+          espelhado_em?: string
+          ordem?: number
+          percentual: number
+          rotulo: string
+          slug: string
+        }
+        Update: {
+          ativo?: boolean
+          atualizado_em?: string | null
+          atualizado_por_nome?: string | null
+          base?: string
+          espelhado_em?: string
+          ordem?: number
+          percentual?: number
+          rotulo?: string
+          slug?: string
+        }
+        Relationships: []
+      }
       fop_preco_historico: {
         Row: {
           acao: string | null
@@ -44876,6 +45530,13 @@ export type Database = {
             foreignKeyName: "fornecedor_produto_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "fornecedor_produto_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -44891,6 +45552,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "fornecedor_produto_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -50572,6 +51240,13 @@ export type Database = {
             foreignKeyName: "importacao_invoice_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_invoice_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -50587,6 +51262,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_invoice_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -51143,6 +51825,13 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -51158,6 +51847,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -52396,6 +53092,13 @@ export type Database = {
             foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -52411,6 +53114,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -53346,6 +54056,13 @@ export type Database = {
             foreignKeyName: "importacao_romaneio_stage_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_romaneio_stage_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -53361,6 +54078,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_romaneio_stage_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -56284,6 +57008,81 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      ml_atributo_map: {
+        Row: {
+          ativo: boolean
+          categoria_path: string
+          coluna: string
+          fonte: string
+          id: string
+          ordem: number | null
+          valor: string | null
+        }
+        Insert: {
+          ativo?: boolean
+          categoria_path: string
+          coluna: string
+          fonte: string
+          id?: string
+          ordem?: number | null
+          valor?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          categoria_path?: string
+          coluna?: string
+          fonte?: string
+          id?: string
+          ordem?: number | null
+          valor?: string | null
+        }
+        Relationships: []
+      }
+      ml_categoria_map: {
+        Row: {
+          ativo: boolean
+          categoria_id: string | null
+          categoria_path: string
+          grupo: string
+          id: string
+          observacao: string | null
+          tipo: string | null
+        }
+        Insert: {
+          ativo?: boolean
+          categoria_id?: string | null
+          categoria_path: string
+          grupo: string
+          id?: string
+          observacao?: string | null
+          tipo?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          categoria_id?: string | null
+          categoria_path?: string
+          grupo?: string
+          id?: string
+          observacao?: string | null
+          tipo?: string | null
+        }
+        Relationships: []
+      }
+      ml_cor_ajuste: {
+        Row: {
+          cor_ml: string
+          cor_sncf: string
+        }
+        Insert: {
+          cor_ml: string
+          cor_sncf: string
+        }
+        Update: {
+          cor_ml?: string
+          cor_sncf?: string
+        }
+        Relationships: []
       }
       ml_ficha_planilha: {
         Row: {
@@ -87674,6 +88473,13 @@ export type Database = {
             foreignKeyName: "produto_agrupamento_sku_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_agrupamento_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -87689,6 +88495,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_agrupamento_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -88880,6 +89693,13 @@ export type Database = {
             foreignKeyName: "produto_kit_componente_componente_sku_fkey"
             columns: ["componente_sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
+            columns: ["componente_sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -88895,6 +89715,13 @@ export type Database = {
             columns: ["componente_sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
+            columns: ["componente_sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -89378,6 +90205,13 @@ export type Database = {
             foreignKeyName: "produto_loja_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_loja_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -89393,6 +90227,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_loja_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -93707,6 +94548,13 @@ export type Database = {
             foreignKeyName: "regularizacao_item_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "regularizacao_item_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -93722,6 +94570,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "regularizacao_item_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -95029,6 +95884,13 @@ export type Database = {
             foreignKeyName: "regularizacao_retorno_item_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "regularizacao_retorno_item_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -95044,6 +95906,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "regularizacao_retorno_item_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -100531,6 +101400,13 @@ export type Database = {
             foreignKeyName: "sku_depara_sku_canonico_fkey"
             columns: ["sku_canonico"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "sku_depara_sku_canonico_fkey"
+            columns: ["sku_canonico"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -100546,6 +101422,13 @@ export type Database = {
             columns: ["sku_canonico"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "sku_depara_sku_canonico_fkey"
+            columns: ["sku_canonico"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -125861,6 +126744,13 @@ export type Database = {
             foreignKeyName: "xpm_termo_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "xpm_termo_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -125876,6 +126766,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "xpm_termo_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -138465,6 +139362,13 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -138480,6 +139384,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -156536,6 +157447,13 @@ export type Database = {
             foreignKeyName: "fornecedor_produto_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "fornecedor_produto_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -156551,6 +157469,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "fornecedor_produto_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -160039,6 +160964,13 @@ export type Database = {
             foreignKeyName: "importacao_invoice_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_invoice_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -160054,6 +160986,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_invoice_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -160522,6 +161461,13 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -160537,6 +161483,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -160885,6 +161838,13 @@ export type Database = {
             foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -160900,6 +161860,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -164104,6 +165071,33 @@ export type Database = {
           visto_em: string | null
         }
         Relationships: []
+      }
+      vw_ml_ficha_produto: {
+        Row: {
+          categoria_path: string | null
+          cod_cadastro: string | null
+          grupo: string | null
+          sem_categoria: boolean | null
+          sku: string | null
+          tipo: string | null
+          valores: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_produto_grupo"
+            columns: ["grupo"]
+            isOneToOne: false
+            referencedRelation: "produto_grupo_dim"
+            referencedColumns: ["rotulo"]
+          },
+          {
+            foreignKeyName: "fk_produto_tipo"
+            columns: ["tipo"]
+            isOneToOne: false
+            referencedRelation: "produto_tipo_dim"
+            referencedColumns: ["rotulo"]
+          },
+        ]
       }
       vw_ml_sem_anuncio: {
         Row: {
@@ -171712,14 +172706,14 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "pedidos_estagio_fkey"
-            columns: ["filho_estagio"]
+            columns: ["estagio"]
             isOneToOne: false
             referencedRelation: "pedido_estagio"
             referencedColumns: ["codigo"]
           },
           {
             foreignKeyName: "pedidos_estagio_fkey"
-            columns: ["estagio"]
+            columns: ["filho_estagio"]
             isOneToOne: false
             referencedRelation: "pedido_estagio"
             referencedColumns: ["codigo"]
@@ -179240,6 +180234,51 @@ export type Database = {
         }
         Relationships: []
       }
+      vw_preco_canal: {
+        Row: {
+          alertas: string[] | null
+          atualizado_em: string | null
+          canais: Json | null
+          cod_cadastro: string | null
+          colecao: string | null
+          cor_nome: string | null
+          fase_sncf: string | null
+          grupo: string | null
+          ml_anuncios_ativos: number | null
+          ml_anuncios_fora_faixa: number | null
+          nome_comercial: string | null
+          preco_atacado: number | null
+          preco_custo: number | null
+          preco_site: number | null
+          preco_varejo: number | null
+          qtd_alertas: number | null
+          sku: string | null
+          tem_critico: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_produto_colecao"
+            columns: ["colecao"]
+            isOneToOne: false
+            referencedRelation: "produto_colecao_cad_dim"
+            referencedColumns: ["rotulo"]
+          },
+          {
+            foreignKeyName: "fk_produto_grupo"
+            columns: ["grupo"]
+            isOneToOne: false
+            referencedRelation: "produto_grupo_dim"
+            referencedColumns: ["rotulo"]
+          },
+          {
+            foreignKeyName: "sncf_produtos_fase_sncf_fkey"
+            columns: ["fase_sncf"]
+            isOneToOne: false
+            referencedRelation: "produto_fase_sncf_dim"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
       vw_preco_espelho: {
         Row: {
           alertas: string[] | null
@@ -181539,6 +182578,13 @@ export type Database = {
             foreignKeyName: "produto_kit_componente_componente_sku_fkey"
             columns: ["componente_sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
+            columns: ["componente_sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -181554,6 +182600,13 @@ export type Database = {
             columns: ["componente_sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
+            columns: ["componente_sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -201096,6 +202149,13 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["codigo_material"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["codigo_material"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -201111,6 +202171,13 @@ export type Database = {
             columns: ["codigo_material"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["codigo_material"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -202196,6 +203263,13 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_ml_ficha_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["id"]
           },
@@ -202211,6 +203285,13 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_nf_cadastro_confronto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_preco_canal"
             referencedColumns: ["sku"]
           },
           {
@@ -204458,6 +205539,18 @@ export type Database = {
         Args: { p_fop_profile_id: string; p_pedido_id: string }
         Returns: string
       }
+      fn_balcao_validar_vendedor: {
+        Args: { p_fop_profile_id: string; p_pedido_id: string }
+        Returns: string
+      }
+      fn_balcao_vd_cancelar: {
+        Args: {
+          p_fop_profile_id: string
+          p_motivo: string
+          p_pedido_id: string
+        }
+        Returns: Json
+      }
       fn_balcao_vd_criar: {
         Args: {
           p_bonificacao?: Json
@@ -205792,6 +206885,17 @@ export type Database = {
         Args: { p_nf_id: string; p_pedido_id: string }
         Returns: Json
       }
+      fn_feriados_garantir: {
+        Args: { p_anos_a_frente?: number }
+        Returns: Json
+      }
+      fn_feriados_nacionais_calc: {
+        Args: { p_ano: number }
+        Returns: {
+          data: string
+          descricao: string
+        }[]
+      }
       fn_ficha_opcoes: {
         Args: never
         Returns: {
@@ -206886,6 +207990,7 @@ export type Database = {
         }
         Returns: Json
       }
+      fn_pascoa: { Args: { p_ano: number }; Returns: string }
       fn_pedido_b2b_cobrar_transportadora: {
         Args: { p_obs: string; p_pedido_id: string }
         Returns: Json
