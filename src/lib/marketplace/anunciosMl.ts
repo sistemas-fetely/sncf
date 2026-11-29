@@ -13,7 +13,7 @@ export interface AnuncioMl {
   id: number; titulo: string | null; anuncio_loja_id: string | null; situacao: number | null;
   situacao_rotulo: string | null; situacao_cor: string | null; preco: number | null; preco_varejo: number | null;
   diferenca_preco: number | null; sku: string | null; cod_cadastro: string | null; nome_comercial: string | null;
-  url_ml: string | null; recorte: string; preco_diferente: boolean; qtd_imagens: number | null; visto_em: string;
+  url_ml: string | null; recorte: string; preco_diferente: boolean; preco_promocional?: number | null; qtd_imagens: number | null; visto_em: string;
 }
 /** Mesma regra da view (para teste e conferência): sem SKU vence tudo; depois situação. */
 export function recorteDoAnuncio(a: { sku: string | null; situacao: number | null }): string {

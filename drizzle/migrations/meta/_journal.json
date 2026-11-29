@@ -869,6 +869,13 @@
       "when": 1795952192230,
       "tag": "0123_mesa_produto_mercado_livre",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1795952529539,
+      "tag": "0124_mesa_produto_mercado_livre_fix",
+      "breakpoints": true
     }
   ]
 }

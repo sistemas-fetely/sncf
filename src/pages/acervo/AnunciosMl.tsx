@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -20,6 +20,9 @@ import { fmtDataHora } from '@/lib/data';
 import { formatError } from '@/lib/format-error';
 import { cn } from '@/lib/utils';
 import { ProdutoMiniatura, useImagensProduto } from '@/components/venda-direta/ProdutoMiniatura';
+import { MiniFoto } from '@/components/acervo/MiniFotoProduto';
+import { precoMlTexto } from '@/lib/acervo/mesaMl';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RECORTES_ML, RECORTES_DESTINOS_ML, bateBusca, contarRecortes, noRecorte, type AnuncioMl, type RecorteMl } from '@/lib/marketplace/anunciosMl';
 
 interface SemAnuncio { sku: string; cod_cadastro: string | null; nome_comercial: string | null; preco_varejo: number | null }
@@ -27,7 +30,8 @@ const COR_PILULA: Record<RecorteMl, 'emerald' | 'amber' | 'blue' | 'gray' | 'vio
   anunciado: 'emerald', pausado: 'amber', sem_anuncio: 'violet', preco_diferente: 'amber', vinculo_quebrado: 'admin', revisao: 'blue', encerrado: 'gray',
 };
 const ESTADOS: EstadoSelo[] = ['success', 'warning', 'destructive', 'info', 'muted'];
-type Col = 'sku' | 'nome_comercial' | 'titulo' | 'anuncio_loja_id' | 'situacao_rotulo' | 'preco' | 'preco_varejo' | 'diferenca_preco' | 'qtd_imagens' | 'visto_em';
+type Col = 'titulo' | 'preco' | 'visto_em';
+interface ProdutoMl { sku: string; foto_url: string | null; foto_origem: string | null; saldo_disponivel: number | null }
 
 function useAnunciosMl() {
   return useQuery({
@@ -74,14 +78,23 @@ export function AnunciosMl() {
   const linhas = useMemo(() => {
     const lista = (q.data?.anuncios ?? []).filter(a => noRecorte(a, recorte) && bateBusca(estado.q, a.sku, a.titulo, a.anuncio_loja_id, a.cod_cadastro));
     return ordenarPor(lista, sort, {
-      sku: a => a.sku, nome_comercial: a => a.nome_comercial, titulo: a => a.titulo, anuncio_loja_id: a => a.anuncio_loja_id,
-      situacao_rotulo: a => a.situacao_rotulo, preco: a => a.preco, preco_varejo: a => a.preco_varejo,
-      diferenca_preco: a => a.diferenca_preco, qtd_imagens: a => a.qtd_imagens, visto_em: a => a.visto_em,
+      titulo: a => a.titulo, preco: a => a.preco_promocional ?? a.preco, visto_em: a => a.visto_em,
     });
   }, [q.data, recorte, estado.q, sort?.column, sort?.direction]);
   const semAnuncio = useMemo(() => (q.data?.semAnuncio ?? []).filter(s => bateBusca(estado.q, s.sku, s.nome_comercial, s.cod_cadastro)), [q.data, estado.q]);
   const visiveisSku = recorte === 'sem_anuncio' ? semAnuncio.slice(0, 300).map(s => s.sku) : linhas.slice(0, 300).map(a => a.sku).filter(Boolean) as string[];
-  const imagens = useImagensProduto(visiveisSku);
+  const imagens = useImagensProduto(recorte === 'sem_anuncio' ? visiveisSku : []);
+  // Foto e saldo disponível (Site SP) vêm da mesma leitura da Mesa (vw_produto_mesa_v2), por SKU visível.
+  const produtos = useQuery({
+    queryKey: ['ml-anuncios-produtos', visiveisSku],
+    enabled: recorte !== 'sem_anuncio' && visiveisSku.length > 0,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from('vw_produto_mesa_v2').select('sku,foto_url,foto_origem,saldo_disponivel').in('sku', [...new Set(visiveisSku)]);
+      if (error) throw error;
+      return new Map<string, ProdutoMl>(((data ?? []) as ProdutoMl[]).map(p => [p.sku, p]));
+    },
+  });
+  const [fotoAberta, setFotoAberta] = useState<{ url: string; nome: string } | null>(null);
   const ultima = q.data?.ultima;
   const ordenar = (n: SortState<Col> | null) => setEstado({ ordemAn: escreverOrdemKD(n ? { key: n.column, dir: n.direction } : null) });
   const H = ({ c, children, align }: { c: Col; children: React.ReactNode; align?: 'left' | 'right' }) =>
@@ -117,28 +130,37 @@ export function AnunciosMl() {
           </TableBody>
         </Table>
       : <Table className="text-xs">
+          {/* Padrão da tela de anúncios do Bling (29/11/2026). Coluna de ações reservada para a B2 (escrita). */}
           <TableHeader><TableRow>
-            <TableHead className="w-12">Foto</TableHead><H c="sku">SKU</H><H c="nome_comercial">Nome SNCF</H><H c="titulo">Título do anúncio</H>
-            <H c="anuncio_loja_id">MLB</H><H c="situacao_rotulo">Situação</H><H c="preco" align="right">Preço anúncio</H>
-            <H c="preco_varejo" align="right">Preço varejo</H><H c="diferenca_preco" align="right">Diferença</H><H c="qtd_imagens" align="right">Fotos</H><H c="visto_em">Visto em</H>
+            <TableHead className="w-12">Foto</TableHead><H c="titulo">Título do anúncio</H><TableHead>MLB · SKU</TableHead>
+            <TableHead>Loja</TableHead><TableHead>Situação</TableHead><TableHead className="text-right">Estoque</TableHead>
+            <H c="preco" align="right">Preço</H><TableHead className="text-right">Fotos</TableHead><H c="visto_em">Lido em</H>
+            <TableHead className="w-10"><span className="sr-only">Ações</span></TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {linhas.length === 0 && <TableRow><TableCell colSpan={11} className="py-6 text-center text-muted-foreground">Nenhum anúncio neste recorte.</TableCell></TableRow>}
-            {linhas.map(a => <TableRow key={a.id}>
-              <TableCell><ProdutoMiniatura img={a.sku ? imagens.data?.get(a.sku) : undefined} tamanho={36} /></TableCell>
-              <TableCell className="font-mono">{a.sku ?? ''}</TableCell>
-              <TableCell>{a.nome_comercial ?? ''}</TableCell>
-              <TableCell className="max-w-[280px]">{a.titulo}</TableCell>
-              <TableCell>{a.url_ml ? <a href={a.url_ml} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">{a.anuncio_loja_id}<ExternalLink className="h-3 w-3" /></a> : a.anuncio_loja_id}</TableCell>
-              <TableCell><Selo estado={ESTADOS.includes(a.situacao_cor as EstadoSelo) ? a.situacao_cor as EstadoSelo : 'muted'}>{a.situacao_rotulo ?? `Situação ${a.situacao ?? '?'}`}</Selo></TableCell>
-              <TableCell className="text-right">{a.preco != null ? formatBRL(a.preco) : ''}</TableCell>
-              <TableCell className="text-right">{a.preco_varejo != null ? formatBRL(a.preco_varejo) : ''}</TableCell>
-              <TableCell className={cn('text-right', a.preco_diferente && 'font-medium text-destructive')}>{a.diferenca_preco != null ? formatBRL(a.diferenca_preco) : ''}</TableCell>
-              <TableCell className="text-right">{a.qtd_imagens ?? ''}</TableCell>
-              <TableCell className="whitespace-nowrap text-muted-foreground">{fmtDataHora(a.visto_em)}</TableCell>
-            </TableRow>)}
+            {linhas.length === 0 && <TableRow><TableCell colSpan={10} className="py-6 text-center text-muted-foreground">Nenhum anúncio neste recorte.</TableCell></TableRow>}
+            {linhas.map(a => {
+              const p = a.sku ? produtos.data?.get(a.sku) : undefined;
+              const promo = a.preco_promocional != null && a.preco != null && Math.abs(Number(a.preco_promocional) - Number(a.preco)) >= 0.01;
+              return <TableRow key={a.id}>
+                <TableCell>{a.sku ? <MiniFoto url={p?.foto_url ?? null} origem={p?.foto_origem ?? null} nome={a.nome_comercial ?? a.sku} onAmpliar={(url, nome) => setFotoAberta({ url, nome })} /> : <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell className="max-w-[320px]">{a.titulo}</TableCell>
+                <TableCell>
+                  <div>{a.url_ml ? <a href={a.url_ml} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-primary hover:underline">{a.anuncio_loja_id}<ExternalLink className="h-3 w-3" /></a> : <span className="font-mono">{a.anuncio_loja_id}</span>}</div>
+                  <div className="font-mono text-[11px] text-muted-foreground">{a.sku ?? 'sem SKU'}{a.cod_cadastro ? ` · ${a.cod_cadastro}` : ''}</div>
+                </TableCell>
+                <TableCell className="text-muted-foreground">Mercado Livre</TableCell>
+                <TableCell><Selo estado={ESTADOS.includes(a.situacao_cor as EstadoSelo) ? a.situacao_cor as EstadoSelo : 'muted'}>{a.situacao_rotulo ?? `Situação ${a.situacao ?? '?'}`}</Selo></TableCell>
+                <TableCell className="text-right tabular-nums">{a.sku && p?.saldo_disponivel != null ? Number(p.saldo_disponivel).toLocaleString('pt-BR') : <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell className="whitespace-nowrap text-right tabular-nums">{promo ? <span className="font-medium">{precoMlTexto(a.preco, a.preco_promocional)}</span> : (a.preco != null ? formatBRL(a.preco) : '')}</TableCell>
+                <TableCell className="text-right tabular-nums">{a.qtd_imagens ?? ''}</TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground">{fmtDataHora(a.visto_em)}</TableCell>
+                <TableCell />
+              </TableRow>;
+            })}
           </TableBody>
         </Table>}
     </CardContent></Card>
+    <Dialog open={!!fotoAberta} onOpenChange={o => !o && setFotoAberta(null)}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>{fotoAberta?.nome}</DialogTitle></DialogHeader>{fotoAberta && <img src={fotoAberta.url} alt={fotoAberta.nome} className="max-h-[70vh] w-full rounded-md object-contain" />}</DialogContent></Dialog>
   </div>;
 }
