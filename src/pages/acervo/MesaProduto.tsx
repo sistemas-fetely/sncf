@@ -1,6 +1,8 @@
 import { formatBRL } from "@/lib/format-currency";
-import { Fragment, useEffect, useMemo, useState, type SetStateAction } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Fragment, useEffect, useMemo, useState, type ReactNode, type SetStateAction } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AnunciosMl } from "./AnunciosMl";
 import { useEstadoTela, useFocoAoVoltar, useRestaurarScroll, montarFrom, resolverAcao, lerLista, escreverLista } from "@/lib/navegacao";
 import { ChipsLojas, useLojasProdutos } from "@/components/acervo/LojasProduto";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -130,7 +132,7 @@ function FiltroFacetado({ label, opcoes, selecionados, onChange, ordemDim }: { l
   return <Popover><PopoverTrigger asChild><Button variant="outline" size="sm" className="gap-2 font-normal"><span className="text-muted-foreground">{label}</span>{selecionados.length>0&&<Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{selecionados.length}</Badge>}<ChevronDown className="h-3.5 w-3.5 opacity-50" /></Button></PopoverTrigger><PopoverContent align="start" className="w-64 p-1"><div className="max-h-72 overflow-auto">{ordenarFacetasMesa(opcoes, selecionados, ordemDim).map(o=><Button key={o.valor} variant="ghost" size="sm" className={cn("w-full justify-start gap-2 font-normal",o.contagem===0&&"text-muted-foreground")} onClick={()=>onChange(selecionados.includes(o.valor)?selecionados.filter(v=>v!==o.valor):[...selecionados,o.valor])}><span className={cn("flex h-4 w-4 items-center justify-center rounded border",selecionados.includes(o.valor)&&"border-primary bg-primary text-primary-foreground")}>{selecionados.includes(o.valor)&&<Check className="h-3 w-3"/>}</span><span className="flex-1 truncate text-left">{o.rotulo}</span><span className="tabular-nums text-muted-foreground">{o.contagem}</span></Button>)}</div>{selecionados.length>0&&<Button variant="ghost" size="sm" className="mt-1 w-full" onClick={()=>onChange([])}>Limpar seleção</Button>}</PopoverContent></Popover>;
 }
 
-export default function MesaProduto() {
+function MesaProdutoTabela({ seletor }: { seletor?: ReactNode }) {
   const location=useLocation();
   // TELA-LEMBRA-ONDE-EU-ESTAVA: recorte, ordem e página vivem na URL.
   const [nav,setNav]=useEstadoTela({busca:"",sit:"",fase:"",col:"",grp:"",sis:"",ind:"",ml:"",ordem:"cod_cadastro:asc",pagina:1},{replaceKeys:["busca"]});
@@ -244,6 +246,7 @@ export default function MesaProduto() {
   const fixa=(key:string,cab=false)=>key==="foto_url"?cn("sticky left-0 w-14 bg-muted",cab?"z-50":"z-20"):key==="cod_cadastro"?cn("sticky left-14 w-28 border-r bg-muted",cab?"z-50":"z-20"):"";
   return <TooltipProvider delayDuration={200}><PageShell><ExportarPlanilhaCadastroDialog open={exportCad} onOpenChange={setExportCad} inicialSoMedicao={exportSoMedicao} cods={exportCods}/><FormatoInvalidoDialog open={formatoAberto} onOpenChange={setFormatoAberto} alertas={formato.data??[]} erro={formato.error?(formato.error as Error).message:null} onExportar={(c)=>{setFormatoAberto(false);setExportSoMedicao(false);setExportCods(c);setExportCad(true);}}/><PageHeader titulo="Central do Produto" icone={PackageX} estado={carregando?"Carregando produtos…":estado} acoes={<><ExportarCamposPorSistemaButton /><Button size="sm" onClick={async()=>{await Promise.all([recarregarMesa(),regrasDim.refetch(),camposDim.refetch()]);}} disabled={mesa.isFetching||regrasDim.isFetching||camposDim.isFetching}><RefreshCw className={cn("mr-2 h-4 w-4",(mesa.isFetching||regrasDim.isFetching||camposDim.isFetching)&&"animate-spin")}/>Atualizar</Button></>}/>
   <ProdutoAbas />
+  {seletor}
   {erro&&<Alert variant="destructive"><AlertTriangle className="h-4 w-4"/><AlertDescription>Não foi possível carregar os produtos. Atualize a página para tentar novamente. Detalhe: {(erro as Error).message}</AlertDescription></Alert>}
   {/* 20/10/2026 (Flavio): Mesa = área de trabalho (só tabela); todo processo de consistência/correção vive na Conciliação de Cadastro */}
   {/* 20/10/2026: cards de fase saíram da Mesa; Mesa é área de trabalho */}
@@ -260,4 +263,22 @@ export default function MesaProduto() {
   <Dialog open={!!fotoAberta} onOpenChange={o=>!o&&setFotoAberta(null)}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>{fotoAberta?.nome}</DialogTitle></DialogHeader>{fotoAberta&&<img src={fotoAberta.url} alt={fotoAberta.nome} className="max-h-[70vh] w-full rounded-md object-contain"/>}</DialogContent></Dialog>
   {(()=>{const lm=nav.ml?paginaLinhas.find(x=>x.sku===nav.ml):null;return <AnunciosMlGaveta produto={nav.ml?{sku:nav.ml,cod_cadastro:lm?.cod_cadastro??null,nome:lm?.nome_comercial??nav.ml,foto_url:lm?.foto_url??null,foto_origem:lm?.foto_origem??null}:null} onFechar={()=>setNav({ml:""})}/>;})()}
   </PageShell></TooltipProvider>;
+}
+
+// ETAPA 2 ML-PLANILHA (29/11/2026): a Mesa ganha a lista completa de anúncios do Mercado Livre (só consulta),
+// em ?visao=anuncios-ml; a tabela de produtos só monta quando a visão é a dela.
+function SeletorVisaoMesa({ visao, onVisao }: { visao: string; onVisao: (v: string) => void }) {
+  return <Tabs value={visao} onValueChange={onVisao}><TabsList>
+    <TabsTrigger value="produtos">Produtos</TabsTrigger>
+    <TabsTrigger value="anuncios-ml">Anúncios Mercado Livre</TabsTrigger>
+  </TabsList></Tabs>;
+}
+export default function MesaProduto() {
+  const [sp, setSp] = useSearchParams();
+  const visao = sp.get("visao") === "anuncios-ml" ? "anuncios-ml" : "produtos";
+  const onVisao = (v: string) => { const n = new URLSearchParams(); if (v !== "produtos") n.set("visao", v); setSp(n); };
+  const seletor = <SeletorVisaoMesa visao={visao} onVisao={onVisao} />;
+  if (visao === "produtos") return <MesaProdutoTabela seletor={seletor} />;
+  return <PageShell><PageHeader titulo="Central do Produto" icone={PackageX} estado="Todos os anúncios do Mercado Livre no espelho do Bling — só consulta." />
+    <ProdutoAbas />{seletor}<AnunciosMl /></PageShell>;
 }

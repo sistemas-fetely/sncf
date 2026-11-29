@@ -656,7 +656,7 @@ export default function ImportarPiPedidoTab() {
       <ParaQueServe>
         Sobe a proforma (PI) do fornecedor e cria as linhas de um pedido já existente — lê o
         arquivo, você confirma as colunas e confere antes de gravar. Não cria produto:{" "}
-        <Link to="/vendas/produto/conciliacao?aba=novos" className="underline">
+        <Link to="/vendas/produto/catalogo?aba=novos" className="underline">
           Produto novo nasce pela planilha do catálogo (Central do Produto › Conciliação › Novos)
         </Link>
         .
@@ -1051,7 +1051,7 @@ export default function ImportarPiPedidoTab() {
                   )}
                   {b.bloqueio === "produto_nao_cadastrado" && (
                     <div>
-                      <Link className="underline" to="/vendas/produto/conciliacao?aba=novos">
+                      <Link className="underline" to="/vendas/produto/catalogo?aba=novos">
                         Produto novo nasce pela planilha do catálogo (Central do Produto › Conciliação › Novos)
                       </Link>
                       .

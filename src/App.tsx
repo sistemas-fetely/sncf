@@ -228,6 +228,7 @@ const RetornoDevolucao = lazy(() => import("@/pages/estoque/RetornoDevolucao"));
 const RegularizacaoLoteDetalhe = lazy(() => import("@/pages/Estoque/RegularizacaoLoteDetalhe"));
 
 const ConciliacaoFila = lazy(() => import("@/pages/acervo/ConciliacaoFila"));
+const ConciliacaoRota = lazy(() => import("@/pages/acervo/ConciliacaoFila").then(m => ({ default: m.ConciliacaoRota })));
 const Inventario = lazy(() => import("@/pages/vendas/produto/Inventario"));
 const TransferenciaInterna = lazy(() => import("@/pages/vendas/produto/TransferenciaInterna"));
 const ConciliacaoEstoque = lazy(() => import("@/pages/acervo/ConciliacaoEstoque"));
@@ -481,7 +482,13 @@ const App = () => (
                 } />
                 <Route path="/vendas/produto/conciliacao" element={
                   <ProtectedRoute>
-                    <ConciliacaoFila />
+                    <ConciliacaoRota />
+                  </ProtectedRoute>
+                } />
+                {/* ETAPA 2 ML-PLANILHA: Catálogo (Novos/Ajustes) saiu da Conciliação — mesma permissão da tela de origem. */}
+                <Route path="/vendas/produto/catalogo" element={
+                  <ProtectedRoute>
+                    <ConciliacaoFila modo="catalogo" />
                   </ProtectedRoute>
                 } />
                 <Route path="/vendas/produto/fotos" element={
@@ -1052,7 +1059,7 @@ const App = () => (
             <Route path="/compras/de-para-fornecedor" element={<Navigate to="/vendas/produto/chegada-mercadoria?aba=de-para" replace />} />
             <Route path="/compras/cadastro-pedido" element={<Navigate to="/vendas/produto/chegada-mercadoria?aba=pedidos" replace />} />
             {/* IMPORTAR-PI-MORA-NA-CHEGADA (04/10/2026): cadastro de produto por PI é aba da Chegada de Mercadoria */}
-            <Route path="/vendas/produto/importar-pi" element={<Navigate to="/vendas/produto/conciliacao?aba=novos" replace />} />
+            <Route path="/vendas/produto/importar-pi" element={<Navigate to="/vendas/produto/catalogo?aba=novos" replace />} />
             <Route path="/compras/mercadoria" element={<ChegadaMercadoriaRedirect />} />
             <Route path="/compras/mercadoria/:id" element={<ChegadaMercadoriaIdRedirect />} />
             <Route path="/ti/documentacao" element={<Navigate to="/documentacao" replace />} />

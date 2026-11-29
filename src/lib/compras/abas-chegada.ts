@@ -1,6 +1,6 @@
 // Produto nasce só pela planilha do catálogo: a antiga sub-aba "cadastro-pi" virou
 // redirecionamento para Central do Produto › Conciliação › Novos.
-export const DESTINO_NASCIMENTO = "/vendas/produto/conciliacao?aba=novos";
+export const DESTINO_NASCIMENTO = "/vendas/produto/catalogo?aba=novos";
 
 const LEGADAS: Record<string, { aba: string; sub: string }> = {
   "importar-pi": { aba: "importacao-pi", sub: "importar-pi" },

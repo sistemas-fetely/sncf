@@ -3,8 +3,9 @@ import { cn } from "@/lib/utils";
 
 export const ABAS = [
   { rotulo: "Mesa", to: "/vendas/produto/mesa", busca: "busca" },
-  { rotulo: "Conciliação", to: "/vendas/produto/conciliacao", busca: "q" },
+  { rotulo: "Catálogo", to: "/vendas/produto/catalogo", busca: "q" },
   { rotulo: "Destinos", to: "/vendas/produto/estoque/destinos", busca: "q" },
+  { rotulo: "Conciliação", to: "/vendas/produto/conciliacao", busca: "q" },
   { rotulo: "Fotos", to: "/vendas/produto/fotos", busca: "busca" },
   { rotulo: "Kits", to: "/vendas/produto/kits", busca: "busca" },
   { rotulo: "Preço", to: "/vendas/produto/precos", busca: "busca" },

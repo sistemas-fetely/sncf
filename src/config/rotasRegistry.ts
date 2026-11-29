@@ -32,6 +32,8 @@ export const ROTAS: RegraRota[] = [
   // Produto / Acervo
   { prefixo: "/vendas/produto/estoque/destinos", status: "pronta", tela_slug: "tela.produto" },
   { prefixo: "/vendas/produto/mesa", status: "pronta", tela_slug: "tela.produto" },
+  // ETAPA 2 ML-PLANILHA (29/11/2026): Catálogo saiu da Conciliação; mesma permissão da tela de origem até nascer via fn_nascer_tela.
+  { prefixo: "/vendas/produto/catalogo", status: "pronta", tela_slug: "tela.conciliacao_cadastro" },
   // Comercial
   { prefixo: "/comercial/representantes", status: "pronta", tela_slug: "tela.representantes" },
   { prefixo: "/comercial/comissoes", status: "pronta", tela_slug: "tela.comissoes" },

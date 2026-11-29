@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { DivergenciasMlGrade } from "@/components/acervo/DivergenciasMlGrade";
 import { useEstadoTela, useFocoAoVoltar, useRestaurarScroll, montarFrom, resolverAcao } from "@/lib/navegacao";
 import type { SetStateAction } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -174,7 +175,20 @@ function BlocoProblema({ l }: { l: FilaLinha }) {
   </div>;
 }
 
-export default function ConciliacaoFila() {
+/** Rotas antigas de Novos/Ajustes (e o hash do dia) vão para a casa nova: Catálogo. */
+export function ConciliacaoRota() {
+  const location = useLocation();
+  const sp = new URLSearchParams(location.search);
+  const aba = sp.get('aba');
+  if (aba === 'novos' || aba === 'ajustes' || aba === 'entrada' || location.hash === '#atualizacao-do-dia') {
+    if (aba === 'entrada') sp.set('aba', 'ajustes');
+    return <Navigate to={`/vendas/produto/catalogo?${sp}${location.hash}`} replace />;
+  }
+  return <ConciliacaoFila modo="divergencias" />;
+}
+
+// ETAPA 2 ML-PLANILHA (29/11/2026): a mesma tela serve duas casas — Catálogo (Novos/Ajustes) e Conciliação (só divergências).
+export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'catalogo' | 'divergencias' }) {
   const qc = useQueryClient();
   const [menuPlanilha, setMenuPlanilha] = useState(false);
   const [exportCad, setExportCad] = useState(false);
@@ -288,21 +302,22 @@ export default function ConciliacaoFila() {
   const atualizando = fila.isFetching;
 
   const linhas = useMemo(() => fila.data ?? [], [fila.data]);
-  const aba = resolverAbaConciliacao(sp.get('aba'), location.hash, catalogo.pendencias, linhas.length);
+  const abaResolvida = resolverAbaConciliacao(sp.get('aba'), location.hash, catalogo.pendencias, linhas.length);
+  const aba = modo === 'divergencias' ? 'saida' : abaResolvida === 'saida' ? 'ajustes' : abaResolvida;
   const contadores = contadoresConciliacao(estadoLeituraCatalogo(catalogo.ultima.data, catalogo.referencia.data).totais, catalogo.pendencias, linhas.length, pendCad.data?.length ?? 0);
   const setAba = (valor: string) => {
-    if (valor !== 'novos' && valor !== 'ajustes' && valor !== 'saida') return;
+    if (modo !== 'catalogo' || (valor !== 'novos' && valor !== 'ajustes')) return;
     const novo = new URLSearchParams(sp);
     novo.set('aba', valor);
     setSp(novo);
   };
   useEffect(() => {
-    if (sp.get('aba') === 'novos' || sp.get('aba') === 'ajustes' || sp.get('aba') === 'saida') return;
+    if (modo !== 'catalogo' || sp.get('aba') === 'novos' || sp.get('aba') === 'ajustes') return;
     if (location.hash !== '#atualizacao-do-dia' && (!catalogo.pronto || !fila.isSuccess)) return;
     const novo = new URLSearchParams(sp);
     novo.set('aba', aba);
     setSp(novo, { replace: true });
-  }, [aba, sp, location.hash, catalogo.pronto, fila.isSuccess, setSp]);
+  }, [modo, aba, sp, location.hash, catalogo.pronto, fila.isSuccess, setSp]);
 
   const aplica = (l: FilaLinha, ignorar?: Grupo) => {
     const q = busca.trim().toLocaleLowerCase("pt-BR");
@@ -530,13 +545,12 @@ export default function ConciliacaoFila() {
     <TabsTrigger value="novos" className="gap-2">Novos ·<Badge variant="secondary">{catalogo.pronto ? contadores.novos : '…'}</Badge></TabsTrigger>
     <Tooltip><TooltipTrigger asChild><TabsTrigger value="ajustes" className="gap-2">Ajustes ·<Badge variant="secondary">{catalogo.pronto && pendCad.isSuccess ? contadores.ajustes : '…'}</Badge></TabsTrigger></TooltipTrigger>
       <TooltipContent>{contadores.ajustesMudancas} mudança(s) da planilha · {contadores.ajustesPendencias} pendência(s) de cadastro</TooltipContent></Tooltip>
-    <TabsTrigger value="saida" className="gap-2">Divergências ·<Badge variant="secondary">{fila.isSuccess ? contadores.saida : '…'}</Badge></TabsTrigger>
   </TabsList>;
 
   return <TooltipProvider delayDuration={200}><PageShell>
     <ExportarPlanilhaCadastroDialog open={exportCad} onOpenChange={setExportCad} />
     <PageHeader
-      titulo="Conciliação de Cadastro"
+      titulo={modo === "catalogo" ? "Catálogo" : "Conciliação"}
       icone={GitCompare}
       estado={aba === "saida" ? estado : undefined}
       acoes={aba !== "saida" ? <>
@@ -555,7 +569,7 @@ export default function ConciliacaoFila() {
     <ProdutoAbas />
 
     <Tabs value={aba} onValueChange={setAba} className="space-y-4">
-      {aba === 'saida' ? seletorConciliacao : <AtualizacaoCatalogoDia seletor={seletorConciliacao} pendenciasCadastro={<PendenciasCadastroConciliacao linhas={pendCad.data ?? []} carregando={pendCad.isLoading} erro={pendCad.error as Error | null} />} />}
+      {aba === 'saida' ? null : <AtualizacaoCatalogoDia seletor={seletorConciliacao} pendenciasCadastro={<PendenciasCadastroConciliacao linhas={pendCad.data ?? []} carregando={pendCad.isLoading} erro={pendCad.error as Error | null} />} />}
       {catalogo.erro && <Alert variant="destructive"><AlertDescription>Não foi possível consultar as pendências da planilha: {catalogo.erro.message}</AlertDescription></Alert>}
       <TabsContent value="saida" className="space-y-4">
         <p className="text-sm text-muted-foreground">O que já está cadastrado no Bling, na XPM, no Shopify e no Mercado Livre e ficou diferente do SNCF.</p>
@@ -611,8 +625,9 @@ export default function ConciliacaoFila() {
         return aplica({ ...(info ?? {} as FilaLinha), ...c, regra, onde_resolver: sistema === 'bling' ? 'Bling' : 'Shopify' });
       }}
       instrucao={c => linhas.find(l => l.regra === regraCelula(sistema, c.campo))?.o_que_fazer ?? null} />)}
-    {!['Bling', 'Shopify'].includes(canalSel) && (carregando ? <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}</div>
-    : recorteLista.length === 0 ? (canalSel && !['Bling', 'Shopify'].includes(canalSel) ? <div className="py-12 text-center"><p className="text-sm text-muted-foreground">Nenhuma divergência neste recorte.</p><Button variant="link" onClick={limpar}>Limpar filtros</Button></div> : null)
+    {canalSel === "Mercado Livre" && <DivergenciasMlGrade />}
+    {!['Bling', 'Shopify', 'Mercado Livre'].includes(canalSel) && (carregando ? <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}</div>
+    : recorteLista.length === 0 ? (canalSel ? <div className="py-12 text-center"><p className="text-sm text-muted-foreground">Nenhuma divergência neste recorte.</p><Button variant="link" onClick={limpar}>Limpar filtros</Button></div> : null)
     : <div className="overflow-hidden rounded-md border bg-card">
       {selecionados.size > 0 && <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs">
         <span className="font-medium">{selecionados.size} produto(s) selecionado(s)</span>

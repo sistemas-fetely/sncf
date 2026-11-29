@@ -28,3 +28,14 @@ export function resumoGeracao(alts: { status?: string }[] | null | undefined) {
 export function contarPorCampo(cels: CelulaMarcada[]) {
   return { PRICE: cels.filter(c => c.campo === 'PRICE').length, STATUS: cels.filter(c => c.campo === 'STATUS').length };
 }
+
+/** Motivo de o botão "Gerar planilha" ficar apagado (null = pode gerar). O ML aceita cada planilha baixada uma única vez. */
+export function motivoBloqueioGerar(o: { temLeitura: boolean; jaUsada: boolean; antiga: boolean; semArquivo: boolean; marcadas: number; foraDaPlanilha?: number }): string | null {
+  if (!o.temLeitura) return 'Leia a planilha de Anúncios do Mercado Livre primeiro.';
+  if (o.jaUsada) return 'Esta planilha já foi usada — baixe uma nova no ML e leia de novo.';
+  if (o.antiga) return 'Planilha antiga — baixe de novo no Mercado Livre antes de gerar.';
+  if (o.semArquivo) return 'Esta leitura não guardou o arquivo original — leia a planilha de novo.';
+  if ((o.foraDaPlanilha ?? 0) > 0) return 'Há anúncio marcado que não está na planilha lida.';
+  if (o.marcadas === 0) return 'Nenhum anúncio marcado.';
+  return null;
+}

@@ -16,7 +16,8 @@ import { fmtDataHora } from '@/lib/data';
 import { formatError } from '@/lib/format-error';
 import { cn } from '@/lib/utils';
 import { LerPlanilhaMl } from '@/components/acervo/LerPlanilhaMl';
-import { contarPorCampo, planilhaAntiga, resumoGeracao, type CelulaMarcada } from '@/lib/marketplace/mlPlanilhaGeracao';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { contarPorCampo, motivoBloqueioGerar, planilhaAntiga, resumoGeracao, type CelulaMarcada } from '@/lib/marketplace/mlPlanilhaGeracao';
 
 async function corpoErro(error: unknown) {
   const ctx = (error as any)?.context;
@@ -24,18 +25,26 @@ async function corpoErro(error: unknown) {
   return corpo?.erro ? (typeof corpo.erro === 'string' ? corpo.erro : JSON.stringify(corpo.erro)) : formatError(error);
 }
 
-export interface EstadoPlanilha { leitura: { id: string; lido_em: string; arquivo_path: string | null } | null; geracao: { gerado_em: string; alteracoes: { status?: string }[]; conferida_em: string | null } | null }
+export interface EstadoPlanilha { leitura: { id: string; lido_em: string; arquivo_path: string | null } | null; geracao: { leitura_id: string | null; gerado_em: string; alteracoes: { status?: string }[]; conferida_em: string | null } | null; jaUsada: boolean }
 export function useEstadoPlanilhaMl() {
   return useQuery({
     queryKey: ['ml-planilha', 'estado'],
     queryFn: async (): Promise<EstadoPlanilha> => {
       const [l, g] = await Promise.all([
         supabase.from('ml_planilha_leitura').select('id,lido_em,arquivo_path').eq('tipo', 'anuncios').order('lido_em', { ascending: false }).limit(1).maybeSingle(),
-        (supabase as any).from('ml_planilha_geracao').select('gerado_em,alteracoes,conferida_em').order('gerado_em', { ascending: false }).limit(1).maybeSingle(),
+        (supabase as any).from('ml_planilha_geracao').select('leitura_id,gerado_em,alteracoes,conferida_em').order('gerado_em', { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (l.error) throw l.error;
       if (g.error) throw g.error;
-      return { leitura: l.data as EstadoPlanilha['leitura'], geracao: g.data };
+      const leitura = l.data as EstadoPlanilha['leitura'];
+      // O ML aceita cada planilha baixada uma única vez: leitura com geração registrada não gera de novo.
+      let jaUsada = false;
+      if (leitura) {
+        const u = await (supabase as any).from('ml_planilha_geracao').select('id').eq('leitura_id', leitura.id).limit(1);
+        if (u.error) throw u.error;
+        jaUsada = (u.data ?? []).length > 0;
+      }
+      return { leitura, geracao: g.data, jaUsada };
     },
   });
 }
@@ -45,7 +54,7 @@ const Passo = ({ n, children, ativo }: { n: number; children: React.ReactNode; a
     <span className={cn('inline-flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-medium', ativo && 'border-primary text-primary')}>{n}</span>{children}
   </span>;
 
-export function FluxoPlanilhaMl({ marcadas, podeGerar, onGerado, onLimpar }: { marcadas: CelulaMarcada[]; podeGerar: boolean; onGerado: () => void; onLimpar: () => void }) {
+export function FluxoPlanilhaMl({ marcadas, podeGerar, onGerado, onLimpar, foraDaPlanilha = 0 }: { marcadas: CelulaMarcada[]; podeGerar: boolean; onGerado: () => void; onLimpar: () => void; foraDaPlanilha?: number }) {
   const qc = useQueryClient();
   const estado = useEstadoPlanilhaMl();
   const [aberto, setAberto] = useState(false);
@@ -72,7 +81,9 @@ export function FluxoPlanilhaMl({ marcadas, podeGerar, onGerado, onLimpar }: { m
     onSuccess: async d => { setFeito({ celulas: d.celulas }); onGerado(); await qc.invalidateQueries({ queryKey: ['ml-planilha'] }); },
     onError: e => toast.error(formatError(e)),
   });
-  const bloqueio = !leitura ? 'Leia a planilha de Anúncios do Mercado Livre primeiro.' : antiga ? 'Planilha antiga — baixe de novo no Mercado Livre antes de gerar.' : semArquivo ? 'Esta leitura não guardou o arquivo original — leia a planilha de novo.' : null;
+  const jaUsada = !!estado.data?.jaUsada;
+  const bloqueio = motivoBloqueioGerar({ temLeitura: !!leitura, jaUsada, antiga, semArquivo, marcadas: 1 });
+  const motivoBotao = motivoBloqueioGerar({ temLeitura: !!leitura, jaUsada, antiga, semArquivo, marcadas: marcadas.length, foraDaPlanilha });
 
   return <div className="space-y-2 rounded-md border p-3">
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
@@ -81,9 +92,10 @@ export function FluxoPlanilhaMl({ marcadas, podeGerar, onGerado, onLimpar }: { m
       <Passo n={3} ativo={!bloqueio && marcadas.length > 0}>Gerar e subir no ML</Passo>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {podeGerar && <LerPlanilhaMl />}
-        {podeGerar && <Button size="sm" disabled={!!bloqueio || !marcadas.length} onClick={() => { setFeito(null); setAberto(true); }}>
-          <Download className="h-4 w-4" />Gerar planilha para o Mercado Livre ({marcadas.length} {marcadas.length === 1 ? 'célula' : 'células'})
-        </Button>}
+        {podeGerar && <TooltipProvider delayDuration={150}><Tooltip><TooltipTrigger asChild><span tabIndex={motivoBotao ? 0 : -1} aria-label={motivoBotao ?? undefined}>
+          <Button size="sm" disabled={!!motivoBotao} onClick={() => { setFeito(null); setAberto(true); }}>
+            <Download className="h-4 w-4" />Gerar planilha para o Mercado Livre ({marcadas.length} {marcadas.length === 1 ? 'célula' : 'células'})
+          </Button></span></TooltipTrigger>{motivoBotao && <TooltipContent>{motivoBotao}</TooltipContent>}</Tooltip></TooltipProvider>}
         {marcadas.length > 0 && <Button size="sm" variant="ghost" onClick={onLimpar}>Descartar seleção</Button>}
       </div>
     </div>
@@ -91,6 +103,7 @@ export function FluxoPlanilhaMl({ marcadas, podeGerar, onGerado, onLimpar }: { m
       Última leitura de Anúncios: {leitura ? fmtDataHora(leitura.lido_em) : 'nunca'}
       {' · '}Última geração: {g ? `${fmtDataHora(g.gerado_em)} — ${res.pedidas} pedidas · ${res.confirmadas} confirmadas · ${res.nao_confirmadas} não confirmadas${g.conferida_em ? '' : ' (aguardando a próxima leitura)'}` : 'nenhuma'}
     </div>
+    {leitura && jaUsada && <Alert><AlertDescription>Esta planilha já foi usada — baixe uma nova no ML e leia de novo.</AlertDescription></Alert>}
     {leitura && antiga && <Alert variant="destructive"><AlertDescription>Planilha antiga — baixe de novo no Mercado Livre antes de gerar.</AlertDescription></Alert>}
     {semArquivo && !antiga && <Alert><AlertDescription>Esta leitura é anterior à guarda do arquivo original — leia a planilha de novo para poder gerar.</AlertDescription></Alert>}
     <Dialog open={aberto} onOpenChange={o => !gerar.isPending && setAberto(o)}>
@@ -118,7 +131,7 @@ export function FluxoPlanilhaMl({ marcadas, podeGerar, onGerado, onLimpar }: { m
         <DialogFooter>
           {feito ? <Button onClick={() => setAberto(false)}>Fechar</Button> : <>
             <Button variant="outline" disabled={gerar.isPending} onClick={() => setAberto(false)}>Cancelar</Button>
-            <Button disabled={gerar.isPending || !!bloqueio} onClick={() => gerar.mutate()}>{gerar.isPending ? 'Gerando…' : `Gerar planilha (${marcadas.length} ${marcadas.length === 1 ? 'célula' : 'células'})`}</Button>
+            <Button disabled={gerar.isPending || !!motivoBotao} onClick={() => gerar.mutate()}>{gerar.isPending ? 'Gerando…' : `Gerar planilha (${marcadas.length} ${marcadas.length === 1 ? 'célula' : 'células'})`}</Button>
           </>}
         </DialogFooter>
       </DialogContent>

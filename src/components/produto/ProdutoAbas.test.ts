@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ABAS, destinoProduto } from "./ProdutoAbas";
 
 describe("navegação da Central do Produto", () => {
-  it("mantém a ordem e as rotas das seis telas", () => {
+  it("mantém a ordem Mesa | Catálogo | Destinos | Conciliação e as demais telas", () => {
     expect(ABAS.map(aba => aba.to)).toEqual([
-      "/vendas/produto/mesa", "/vendas/produto/conciliacao", "/vendas/produto/estoque/destinos",
+      "/vendas/produto/mesa", "/vendas/produto/catalogo", "/vendas/produto/estoque/destinos", "/vendas/produto/conciliacao",
       "/vendas/produto/fotos", "/vendas/produto/kits", "/vendas/produto/precos",
     ]);
   });
@@ -19,7 +19,7 @@ describe("navegação da Central do Produto", () => {
 
   it("Destinos recebe e repassa o termo sem perder a busca", () => {
     const entrada = destinoProduto(ABAS[2].to, ABAS[0].to, "?busca=01888&pagina=3");
-    expect(destinoProduto(ABAS[3].to, ABAS[2].to, new URL(entrada, "https://example.test").search)).toBe(`${ABAS[3].to}?busca=01888`);
+    expect(destinoProduto(ABAS[3].to, ABAS[2].to, new URL(entrada, "https://example.test").search)).toBe(`${ABAS[3].to}?q=01888`);
   });
 
   it("não leva filtros nem acrescenta busca vazia", () => {
