@@ -14,6 +14,7 @@ import { formatBRL } from '@/lib/format-currency';
 import { formatError } from '@/lib/format-error';
 import { ProdutoMiniatura, useImagensProduto } from '@/components/venda-direta/ProdutoMiniatura';
 import { bateBusca } from '@/lib/marketplace/anunciosMl';
+import { AnunciarEmMassaMl } from '@/components/acervo/AnunciarEmMassaMl';
 
 interface SemAnuncio { sku: string; cod_cadastro: string | null; nome_comercial: string | null; preco_varejo: number | null }
 interface Ficha { sku: string; categoria_path: string | null; sem_categoria: boolean }
@@ -39,6 +40,7 @@ export function ProdutosSemAnuncioMl() {
   const imagens = useImagensProduto(linhas.slice(0, 300).map(s => s.sku));
 
   return <div className="space-y-3">
+    <AnunciarEmMassaMl />
     <p className="text-sm text-muted-foreground">Produtos ativos que ainda não têm anúncio no Mercado Livre, com a categoria do ML de cada um.</p>
     {q.error && <Alert variant="destructive"><AlertDescription>{formatError(q.error)}</AlertDescription></Alert>}
     <div className="flex flex-wrap items-center gap-2">

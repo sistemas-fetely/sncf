@@ -1,0 +1,85 @@
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
+import { CAT_VELA, modeloVela } from "./fixture.ts";
+import { escreverModelo, lerModelo, nomeArquivoAnuncioNovo } from "./modelo.ts";
+import { casarColuna, fotosDoProduto, montarLinhas, tituloPadrao, type Atributo, type Produto } from "./regras.ts";
+
+const mapa: Atributo[] = JSON.parse(Deno.readTextFileSync(new URL("./mapa_vela.fixture.json", import.meta.url)));
+const midias = JSON.parse(Deno.readTextFileSync(new URL("./midias_01001.fixture.json", import.meta.url)));
+// 01001 como está no banco em 29/11/2026 (sncf_produtos + vw_ml_ficha_produto + vw_preco_canal + produto_midia).
+const p01001: Produto = {
+  cod_cadastro: "01001", sku: "VNRSL.FG.5.1", grupo: "Vela", tipo: "Numérica", categoria_path: CAT_VELA,
+  nome_comercial: "Vela Frost Glow Nº 1, cor Plain Pink, 5 cm (1un.)", colecao: "Frost Glow", linha: "Lumier", cor: "Rosa", qtd_kit: 1, tamanho_numero: "5 cm",
+  largura_cm: 4.2, altura_cm: 10.5, profundidade_cm: 1.4, peso_g: 15.4,
+  valores: { "Cor": "Rosa", "SKU": "VNRSL.FG.5.1", "Set": "Não", "Base": "Não", "Forma": "Número", "Linha": "Lumier", "Marca": "FETELY", "Altura": "5", "Modelo": "Frost Glow", "Estoque": "1", "Material": "Cera", "Condição": "Novo", "Quantidade": "1", "Custo de envio": "Por conta do comprador", "Forma de envio": "Mercado Envios", "Tipo de produto": "Vela", "Formato de venda": "Unidade", "Tipo de garantia": "Garantia do vendedor", "Tempo de garantia": "30", "Unidade de Altura": "cm", "Retirar pessoalmente": "Concordo", "Quantidade de unidades": "1", "Código universal de produto": "0631911275043", "Unidade de Tempo de garantia": "dias", "Varia por: Nome comercial da cor": "Plain Pink" },
+  canais: { ml_classico: 7.38, ml_premium: 7.73 }, preco_manual: null, midias, medida_ref: null,
+};
+const tipos = [{ slug: "ml_classico", texto: "Clássico" }, { slug: "ml_premium", texto: "Premium" }];
+
+Deno.test("modelo: linha 1 = categoria, linha 3 = cabeçalho (1ª linha), linha 4 = obrigatório", () => {
+  const [aba] = lerModelo(modeloVela());
+  assertEquals(aba.nome, "Velas"); assertEquals(aba.categoria, CAT_VELA);
+  assertEquals(aba.colunas.find((c) => c.col === "C")?.cabecalho, "Código universal de produto");
+  assert(aba.colunas.find((c) => c.cabecalho === "Título")!.obrigatoria);
+});
+
+Deno.test("casar coluna: igualdade vence 'começa com'; categoria vence '*'", () => {
+  assertEquals(casarColuna("Altura (cm)", CAT_VELA, mapa)?.valor, "embalagem");
+  assertEquals(casarColuna("Altura", CAT_VELA, mapa)?.valor, "tamanho_num");
+  assertEquals(casarColuna("Código universal de produto (EAN)", CAT_VELA, mapa)?.valor, "ean");
+});
+
+Deno.test("01001 sai igual ao anúncio aprovado MLB8073133642", () => {
+  assertEquals(tituloPadrao(p01001), "Vela Frost Glow Rosa Nº 1 - 5cm - 1un - Fetély");
+  const [aba] = lerModelo(modeloVela());
+  const ls = montarLinhas(p01001, aba, mapa, tipos);
+  assertEquals(ls.length, 2);
+  const v = (cab: string, l = ls[0]) => l.valores.get(aba.colunas.find((c) => c.cabecalho === cab)!.col);
+  assertEquals(ls[0].bloqueios, []);
+  assertEquals(v("Título"), "Vela Frost Glow Rosa Nº 1 - 5cm - 1un - Fetély");
+  assertEquals(v("Código universal de produto"), "0631911275043");
+  assertEquals(v("SKU"), "VNRSL.FG.5.1");
+  assertEquals(v("Formato de venda"), "Unidade"); assertEquals(v("Material"), "Cera"); assertEquals(v("Forma"), "Número");
+  assertEquals(v("Altura"), 5); assertEquals(v("Unidade de Altura"), "cm");
+  assertEquals(v("Marca"), "FETELY"); assertEquals(v("Modelo"), "Frost Glow");
+  assertEquals(v("Tempo de garantia"), 30); assertEquals(v("Unidade de Tempo de garantia"), "dias");
+  assertEquals(v("Forma de envio"), "Mercado Envios"); assertEquals(v("Retirar pessoalmente"), "Concordo");
+  assertEquals(v("Tipo de anúncio"), "Clássico"); assertEquals(v("Tipo de anúncio", ls[1]), "Premium");
+  assertEquals(v("Preço [R$]"), 7.38); assertEquals(v("Preço [R$]", ls[1]), 7.73);
+  assertEquals([v("Largura (cm)"), v("Altura (cm)"), v("Profundidade (cm)"), v("Peso físico (kg)")], [5, 11, 2, 0.016]);
+  assertEquals(v("NCM"), undefined); // fiscal fica vazio e não bloqueia
+  // Fotos: capa da variante primeiro; com a regra da tela (variante → produto, até 10) o 01001 sai com 8, não 4.
+  const fotos = String(v("Fotos")).split(",");
+  assert(fotos[0].includes("frost_glow_-_pink"));
+  assertEquals(fotos.length, fotosDoProduto(midias).length);
+});
+
+Deno.test("bloqueios: título > 60, sem foto, sem preço e obrigatória sem mapa", () => {
+  const [aba] = lerModelo(modeloVela(undefined, new Set(["Título", "Personagem"])));
+  const [l] = montarLinhas({ ...p01001, midias: [], canais: {} }, aba, mapa, tipos.slice(0, 1), { titulo: "x".repeat(61) });
+  assert(l.bloqueios.includes("título com 61 caracteres (máx. 60)"));
+  assert(l.bloqueios.includes("sem foto")); assert(l.bloqueios.includes("sem preço Clássico"));
+  assert(l.bloqueios.includes(`falta Personagem na categoria ${CAT_VELA}`));
+});
+
+Deno.test("Preço ML manual vence o canal; sem dimensão usa a referência do grupo", () => {
+  const [aba] = lerModelo(modeloVela());
+  const [l] = montarLinhas({ ...p01001, preco_manual: 9.9, largura_cm: null, medida_ref: { largura_cm: 8, altura_cm: 8.2, comprimento_cm: 20, peso_kg: 0.07 } }, aba, mapa, tipos.slice(0, 1));
+  assertEquals(l.preco, 9.9);
+  assertEquals(l.valores.get(aba.colunas.find((c) => c.cabecalho === "Altura (cm)")!.col), 9);
+});
+
+Deno.test("escrita: linhas 1–8 intactas, dados a partir da 9 com estilo da linha 9, resto do zip igual", () => {
+  const orig = modeloVela();
+  const [aba] = lerModelo(orig);
+  const ls = montarLinhas(p01001, aba, mapa, tipos);
+  const out = escreverModelo(orig, new Map([["Velas", ls.map((l) => l.valores)]]), ["Velas"]);
+  const a = unzipSync(orig), b = unzipSync(out);
+  for (const k of Object.keys(a)) if (k !== "xl/worksheets/sheet2.xml") assertEquals(b[k], a[k], k);
+  const xo = strFromU8(a["xl/worksheets/sheet2.xml"]), xn = strFromU8(b["xl/worksheets/sheet2.xml"]);
+  for (let n = 1; n <= 8; n++) assertEquals(new RegExp(`<row r="${n}"[\\s\\S]*?</row>`).exec(xn)?.[0], new RegExp(`<row r="${n}"[\\s\\S]*?</row>`).exec(xo)?.[0]);
+  assert(xn.includes('<c r="F9" s="2" t="inlineStr"><is><t xml:space="preserve">VNRSL.FG.5.1</t></is></c>'));
+  assert(xn.includes('<row r="10">')); assert(!xn.includes('<row r="11">'));
+  assert(xn.includes("<mergeCell ref=\"A1:F1\"/>") && xn.includes("sqref=\"K9:K5000\""));
+  assertEquals(nomeArquivoAnuncioNovo("modelo.xlsx", 2), "modelo_sncf_2anuncios.xlsx");
+});

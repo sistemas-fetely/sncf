@@ -897,6 +897,13 @@
       "when": 1795978349826,
       "tag": "0127_ml_traducao_sncf",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1795978906574,
+      "tag": "0128_ml_anuncio_novo_geracao",
+      "breakpoints": true
     }
   ]
 }

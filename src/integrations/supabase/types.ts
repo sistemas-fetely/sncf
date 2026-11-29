@@ -56917,6 +56917,45 @@ export type Database = {
           },
         ]
       }
+      ml_anuncio_novo_geracao: {
+        Row: {
+          anunciado_em: string | null
+          arquivo_nome: string
+          arquivo_path: string
+          gerado_em: string
+          gerado_por: string | null
+          id: string
+          itens: Json
+          modelo_hash: string
+          modelo_nome: string
+          modelo_path: string
+        }
+        Insert: {
+          anunciado_em?: string | null
+          arquivo_nome: string
+          arquivo_path: string
+          gerado_em?: string
+          gerado_por?: string | null
+          id?: string
+          itens?: Json
+          modelo_hash: string
+          modelo_nome: string
+          modelo_path: string
+        }
+        Update: {
+          anunciado_em?: string | null
+          arquivo_nome?: string
+          arquivo_path?: string
+          gerado_em?: string
+          gerado_por?: string | null
+          id?: string
+          itens?: Json
+          modelo_hash?: string
+          modelo_nome?: string
+          modelo_path?: string
+        }
+        Relationships: []
+      }
       ml_anuncio_planilha: {
         Row: {
           aba_planilha: string | null
@@ -207648,6 +207687,7 @@ export type Database = {
         Returns: number
       }
       fn_migra_lote: { Args: { p_limite?: number }; Returns: number }
+      fn_ml_anuncio_novo_conferir: { Args: never; Returns: number }
       fn_monitor_banco_snapshot: { Args: never; Returns: undefined }
       fn_monitor_chamada_registrar: {
         Args: { p_ctx: Json; p_funcao: string; p_t0: string }

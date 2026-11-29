@@ -133,9 +133,12 @@ Deno.serve(async (req) => {
       const { error } = await sb.from("bling_anuncio").update({ sumiu_em: agora, atualizado_em: agora }).in("id", sumidos);
       if (error) throw new Error(`marcar sumidos: ${error.message}`);
     }
+    // ETAPA 3 ML-PLANILHA: o anúncio novo vincula pelo SKU — marca a geração "Anunciar em massa" como anunciada.
+    const { error: eConf } = await sb.rpc("fn_ml_anuncio_novo_conferir");
+    const conferencia_anuncio_novo = eConf ? `erro: ${eConf.message}` : "ok";
     const motivos: Record<string, number> = {};
     for (const l of linhas) { const e = espelho.get(l.id); if (!e) continue; if (centavos(e.preco) !== l.preco) motivos.preco = (motivos.preco ?? 0) + 1; if (e.situacao !== l.situacao) motivos.situacao = (motivos.situacao ?? 0) + 1; if (e.titulo !== l.titulo) motivos.titulo = (motivos.titulo ?? 0) + 1; }
-    const detalhes = { motivos_alteracao: motivos, chaves_listagem: Object.keys(lista[0] ?? {}), completo, detalhados, pendentes_detalhe: pendentesDetalhe, ms: Date.now() - t0 };
+    const detalhes = { conferencia_anuncio_novo, motivos_alteracao: motivos, chaves_listagem: Object.keys(lista[0] ?? {}), completo, detalhados, pendentes_detalhe: pendentesDetalhe, ms: Date.now() - t0 };
     await fechar({ total_lidos: lista.length, total_novos: novos, total_alterados: alterados, total_sumidos: sumidos.length, detalhes });
     return json({ ok: true, execucao_id: exec.id, loja_bling_id: idLoja, total_lidos: lista.length, total_novos: novos, total_alterados: alterados, total_sumidos: sumidos.length, ...detalhes });
   } catch (e) {

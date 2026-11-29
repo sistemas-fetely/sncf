@@ -1,0 +1,151 @@
+// ETAPA 3 ML-PLANILHA (29/11/2026) — gerador do anúncio novo ("Anunciar em massa").
+// acao=previa: lê o modelo enviado, lista os produtos elegíveis de cada aba presente (ativos, sem anúncio no ML,
+//   com categoria, fora kits) com título/preço/fotos/bloqueios. acao=gerar: recalcula tudo no servidor, recusa
+//   linha bloqueada, preenche o mesmo modelo (linhas 1–8 intactas) e grava a trilha ml_anuncio_novo_geracao.
+// Uso único: o hash do modelo é UNIQUE na trilha — um modelo baixado gera uma vez.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3";
+import { exigirAcao } from "../_shared/permissao-acao.ts";
+import { escreverModelo, lerModelo, nomeArquivoAnuncioNovo, type AbaModelo, type Valor } from "./modelo.ts";
+import { abaDaCategoria, descricaoPadrao, fotosDoProduto, montarLinhas, tituloPadrao, type Atributo, type Produto, type TipoAnuncio } from "./regras.ts";
+
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+const Body = z.object({
+  acao: z.enum(["previa", "gerar"]),
+  arquivo_base64: z.string().min(10).max(30_000_000),
+  arquivo_nome: z.string().min(1).max(200),
+  tipos: z.array(z.string().min(1).max(60)).min(1).max(5).optional(),
+  itens: z.array(z.object({ sku: z.string().min(1).max(80), titulo: z.string().max(200).nullish(), descricao: z.string().max(5000).nullish() })).max(3000).optional(),
+});
+function b64(u: Uint8Array) { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); }
+function deB64(s: string) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+async function sha256(u: Uint8Array) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", u))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+
+// deno-lint-ignore no-explicit-any
+type Sb = any;
+async function todos<T>(q: () => Sb, ordem: string): Promise<T[]> {
+  const out: T[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await q().order(ordem).range(de, de + 999);
+    if (error) throw new Error(error.message);
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) return out;
+  }
+}
+async function emBlocos<T>(chaves: string[], q: (b: string[]) => Sb, rotulo: string): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < chaves.length; i += 200) {
+    const { data, error } = await q(chaves.slice(i, i + 200));
+    if (error) throw new Error(`${rotulo}: ${error.message}`);
+    out.push(...(data ?? []));
+  }
+  return out;
+}
+
+async function carregar(sb: Sb, abas: AbaModelo[]) {
+  const [mapa, canais, fichas, anunciados, plA, plF, kits, refs] = await Promise.all([
+    todos<Atributo>(() => sb.from("ml_atributo_map").select("categoria_path,coluna,fonte,valor,ordem").eq("ativo", true), "coluna"),
+    todos<{ slug: string; rotulo: string }>(() => sb.from("fop_preco_canal_parametro").select("slug,rotulo,ordem").eq("ativo", true).like("slug", "ml\\_%"), "ordem"),
+    todos<{ sku: string; cod_cadastro: string; categoria_path: string | null; sem_categoria: boolean; valores: Record<string, string | null> }>(() => sb.from("vw_ml_ficha_produto").select("sku,cod_cadastro,categoria_path,sem_categoria,valores").eq("sem_categoria", false), "sku"),
+    todos<{ sku: string | null }>(() => sb.from("bling_anuncio").select("sku,id").is("sumiu_em", null).not("sku", "is", null), "id"),
+    todos<{ sku: string | null }>(() => sb.from("ml_anuncio_planilha").select("sku,mlb").not("sku", "is", null), "mlb"),
+    todos<{ sku: string | null }>(() => sb.from("ml_ficha_planilha").select("sku,mlb").not("sku", "is", null), "mlb"),
+    todos<{ sku: string }>(() => sb.from("produto_kit").select("sku").eq("ativo", true), "sku"),
+    todos<{ grupo: string; largura_cm: number; altura_cm: number; comprimento_cm: number; peso_kg: number }>(() => sb.from("xpm_medida_referencia").select("grupo,largura_cm,altura_cm,comprimento_cm,peso_kg"), "grupo"),
+  ]);
+  if (!canais.length) throw new Error("Nenhum canal ML ativo em fop_preco_canal_parametro (ml_*).");
+  // Tipo de anúncio = rótulo do canal sem o prefixo do marketplace ("ML Clássico" → "Clássico").
+  const tipos: TipoAnuncio[] = canais.map((c) => ({ slug: c.slug, texto: c.rotulo.replace(/^ML\s+/i, "").trim() }));
+  const fora = new Set([...anunciados, ...plA, ...plF].map((r) => r.sku!).concat(kits.map((k) => k.sku)));
+  const eleg = fichas.filter((f) => !fora.has(f.sku) && f.categoria_path && abaDaCategoria(abas, f.categoria_path));
+  const skus = eleg.map((f) => f.sku), cods = [...new Set(eleg.map((f) => f.cod_cadastro).filter(Boolean))];
+  const [prods, precos, manuais, midias] = await Promise.all([
+    emBlocos<Record<string, unknown>>(skus, (b) => sb.from("sncf_produtos").select("sku,cod_cadastro,grupo,tipo,nome_comercial,colecao,linha,cor,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g").eq("ativo", true).in("sku", b), "sncf_produtos"),
+    emBlocos<{ sku: string; canais: Record<string, number | null> }>(skus, (b) => sb.from("vw_preco_canal").select("sku,canais").in("sku", b), "vw_preco_canal"),
+    emBlocos<{ sku: string; preco: number | null }>(skus, (b) => sb.from("produto_loja").select("sku,preco").eq("loja", "ml").in("sku", b), "produto_loja"),
+    emBlocos<Record<string, unknown>>(cods, (b) => sb.from("produto_midia").select("cod_cadastro,tipo,vinculo,principal,ordem,url_fonte,largura_px,ativo,canais").eq("ativo", true).eq("tipo", "foto").in("cod_cadastro", b), "produto_midia"),
+  ]);
+  const porSku = new Map(prods.map((p) => [p.sku as string, p]));
+  const precoSku = new Map(precos.map((p) => [p.sku, p.canais]));
+  const manual = new Map(manuais.map((m) => [m.sku, m.preco]));
+  const midiaCod = new Map<string, never[]>();
+  for (const m of midias) { const k = m.cod_cadastro as string; midiaCod.set(k, [...(midiaCod.get(k) ?? []), m as never]); }
+  const ref = new Map(refs.map((r) => [r.grupo, r]));
+  const produtos: Produto[] = eleg.flatMap((f) => {
+    const p = porSku.get(f.sku); if (!p) return [];
+    return [{
+      ...(p as never), categoria_path: f.categoria_path!, valores: f.valores ?? {}, canais: precoSku.get(f.sku) ?? {},
+      preco_manual: manual.get(f.sku) ?? null, midias: midiaCod.get(f.cod_cadastro) ?? [],
+      medida_ref: ref.get(String(p.grupo)) ?? null,
+    } as Produto];
+  });
+  return { mapa, tipos, produtos };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const perm = await exigirAcao(sb, req.headers.get("Authorization"), "acao.marketplace.sincronizar", "gerar anúncios novos do Mercado Livre");
+  if (!perm.ok) return json({ ok: false, erro: perm.erro }, perm.status);
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return json({ ok: false, erro: parsed.error.flatten() }, 400);
+  const { acao, arquivo_base64, arquivo_nome, itens } = parsed.data;
+  try {
+    const bytes = deB64(arquivo_base64);
+    const hash = await sha256(bytes);
+    let abas: AbaModelo[];
+    try { abas = lerModelo(bytes); } catch (e) { return json({ ok: false, erro: `Não foi possível ler o modelo: ${(e as Error).message}` }, 400); }
+    if (!abas.length) return json({ ok: false, erro: "O arquivo não tem nenhuma aba de categoria (linha 1 com o caminho e linha 3 com o cabeçalho)." }, 400);
+    const { data: usado, error: eu } = await sb.from("ml_anuncio_novo_geracao").select("id,gerado_em").eq("modelo_hash", hash).maybeSingle();
+    if (eu) throw new Error(`ml_anuncio_novo_geracao: ${eu.message}`);
+    const { mapa, tipos: todosTipos, produtos } = await carregar(sb, abas);
+    const tipos = parsed.data.tipos ? todosTipos.filter((t) => parsed.data.tipos!.includes(t.slug)) : todosTipos;
+    if (!tipos.length) return json({ ok: false, erro: "Nenhum tipo de anúncio válido escolhido." }, 400);
+
+    if (acao === "previa") {
+      const linhas = produtos.map((p) => {
+        const aba = abaDaCategoria(abas, p.categoria_path)!;
+        const ls = montarLinhas(p, aba, mapa, tipos);
+        return { sku: p.sku, cod_cadastro: p.cod_cadastro, nome_comercial: p.nome_comercial, categoria_path: p.categoria_path, aba: aba.nome,
+          titulo: tituloPadrao(p), descricao: descricaoPadrao(p), fotos: fotosDoProduto(p.midias).length,
+          precos: Object.fromEntries(ls.map((l) => [l.tipo.slug, l.preco])), bloqueios: [...new Set(ls.flatMap((l) => l.bloqueios))] };
+      }).sort((a, b) => a.cod_cadastro.localeCompare(b.cod_cadastro));
+      return json({ ok: true, modelo_usado_em: usado?.gerado_em ?? null, tipos: todosTipos, abas: abas.map((a) => ({ nome: a.nome, categoria: a.categoria, colunas: a.colunas.length })), linhas });
+    }
+
+    if (usado) return json({ ok: false, erro: "Este modelo já foi usado — baixe um novo no ML e suba de novo." }, 409);
+    if (!itens?.length) return json({ ok: false, erro: "Nenhum produto marcado." }, 400);
+    const porSku = new Map(produtos.map((p) => [p.sku, p]));
+    const porAba = new Map<string, Map<string, Valor>[]>();
+    const trilha: Record<string, unknown>[] = [];
+    const recusas: string[] = [];
+    for (const it of itens) {
+      const p = porSku.get(it.sku);
+      if (!p) { recusas.push(`${it.sku}: não é elegível (já anunciado, kit, sem categoria ou categoria fora do modelo)`); continue; }
+      const aba = abaDaCategoria(abas, p.categoria_path)!;
+      const ls = montarLinhas(p, aba, mapa, tipos, { titulo: it.titulo, descricao: it.descricao });
+      const bl = [...new Set(ls.flatMap((l) => l.bloqueios))];
+      if (bl.length) { recusas.push(`${it.sku}: ${bl.join("; ")}`); continue; }
+      for (const l of ls) {
+        porAba.set(aba.nome, [...(porAba.get(aba.nome) ?? []), l.valores]);
+        trilha.push({ cod_cadastro: p.cod_cadastro, sku: p.sku, categoria_path: p.categoria_path, aba: aba.nome, tipo_anuncio: l.tipo.texto, canal: l.tipo.slug, preco: l.preco, linha: 8 + porAba.get(aba.nome)!.length });
+      }
+    }
+    if (recusas.length) return json({ ok: false, erro: `Linhas bloqueadas — nada foi gerado: ${recusas.slice(0, 15).join(" | ")}${recusas.length > 15 ? " …" : ""}` }, 400);
+    const saida = escreverModelo(bytes, porAba, abas.map((a) => a.nome));
+    const id = crypto.randomUUID();
+    const modeloPath = `anuncio-novo/${id}/modelo.xlsx`, arqPath = `anuncio-novo/${id}/gerado.xlsx`;
+    const tipoXlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    for (const [path, b] of [[modeloPath, bytes], [arqPath, saida]] as const) {
+      const { error } = await sb.storage.from("ml-planilhas").upload(path, b, { contentType: tipoXlsx, upsert: false });
+      if (error) throw new Error(`Guardar ${path}: ${error.message}`);
+    }
+    const nome = nomeArquivoAnuncioNovo(arquivo_nome, trilha.length);
+    const { error: ei } = await sb.from("ml_anuncio_novo_geracao").insert({ id, modelo_nome: arquivo_nome, modelo_hash: hash, modelo_path: modeloPath, arquivo_nome: nome, arquivo_path: arqPath, gerado_por: perm.userId, itens: trilha });
+    if (ei) return json({ ok: false, erro: ei.code === "23505" ? "Este modelo já foi usado — baixe um novo no ML e suba de novo." : `ml_anuncio_novo_geracao: ${ei.message}` }, ei.code === "23505" ? 409 : 500);
+    return json({ ok: true, geracao_id: id, anuncios: trilha.length, arquivo_nome: nome, arquivo_base64: b64(saida) });
+  } catch (e) {
+    return json({ ok: false, erro: e instanceof Error ? e.message : String(e) }, 500);
+  }
+});
