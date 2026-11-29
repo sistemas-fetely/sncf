@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataApi, dataPostagem, erroHoraLimite, eventoRecusado, lerDataMaxima, precoClienteCorreios, relogioSP, servicosDaOrigem, somarDiasUteis, type ServicoCorreios } from "./correiosEntrega";
+import { carregarFeriados, diaUtil, dataApi, dataPostagem, erroHoraLimite, eventoRecusado, lerDataMaxima, precoClienteCorreios, relogioSP, servicosDaOrigem, somarDiasUteis, type ServicoCorreios } from "./correiosEntrega";
 import { opcoesCorreiosVd } from "./opcoesCorreiosVd";
 
 const servicos: ServicoCorreios[] = [
@@ -34,8 +34,9 @@ describe("Correios Expresso: horários e postagem SP", () => {
   it("domingo antes do corte posta segunda", () => {
     expect(dataPostagem("11:00:00", new Date("2026-11-29T12:00:00Z"))).toBe("2026-11-30");
   });
-  it("CD sem corte mantém hoje, inclusive fim de semana", () => {
-    expect(dataPostagem(null, new Date("2026-11-29T15:00:00Z"))).toBe("2026-11-29");
+  it("CD sem corte mantém hoje apenas em dia útil", () => {
+    expect(dataPostagem(null, new Date("2026-11-29T15:00:00Z"))).toBe("2026-11-30");
+    expect(dataPostagem(null, new Date("2026-11-30T15:00:00Z"))).toBe("2026-11-30");
   });
   it("fallback soma prazo em dias úteis à postagem, não à cotação", () => {
     expect(somarDiasUteis("2026-12-04", 2)).toBe("2026-12-08");
@@ -50,6 +51,69 @@ describe("Correios Expresso: horários e postagem SP", () => {
     expect(eventoRecusado(new Error("HTTP 400: dtEvento inválido"))).toBe(true);
     expect(eventoRecusado(new Error("HTTP 400: PRZ-008: Serviço indisponível para o trecho informado"))).toBe(false);
     expect(eventoRecusado(new Error("HTTP 500: falha no serviço"))).toBe(false);
+  });
+});
+
+describe("Correios: feriados de postagem e reserva", () => {
+  it("véspera de Natal após 11h pula feriado e fim de semana", () => {
+    expect(dataPostagem("11:00:00", new Date("2026-12-24T14:01:00Z"), new Set(["2026-12-25"]))).toBe("2026-12-28");
+  });
+  it("25/01/2027 local SITE-SP não é dia de postagem", () => {
+    const feriados = new Set(["2027-01-25"]);
+    expect(diaUtil("2027-01-25", feriados)).toBe(false);
+    expect(dataPostagem("11:00:00", new Date("2027-01-25T12:00:00Z"), feriados)).toBe("2027-01-26");
+    expect(dataPostagem("11:00:00", new Date("2027-01-22T14:01:00Z"), feriados)).toBe("2027-01-26");
+  });
+  it("21/04/2027 nacional não é dia de postagem", () => {
+    const feriados = new Set(["2027-04-21"]);
+    expect(diaUtil("2027-04-21", feriados)).toBe(false);
+    expect(dataPostagem("11:00:00", new Date("2027-04-21T12:00:00Z"), feriados)).toBe("2027-04-22");
+  });
+  it("reserva soma dias úteis excluindo os mesmos feriados", () => {
+    expect(somarDiasUteis("2027-04-20", 2, new Set(["2027-04-21"]))).toBe("2027-04-23");
+  });
+  it("sem corte também pula feriados", () => {
+    expect(dataPostagem(null, new Date("2027-01-25T15:00:00Z"), new Set(["2027-01-25"]))).toBe("2027-01-26");
+  });
+});
+
+function calendario(erroTabela?: string) {
+  const chamadas: string[][] = [];
+  const sb = { from(tabela: string) {
+    chamadas.push([tabela]);
+    const resultado = Promise.resolve({ data: [{ data: tabela === "feriado_local" ? "2027-01-25" : "2027-01-01" }], error: tabela === erroTabela ? { message: "permission denied" } : null });
+    const consulta = {
+      select(c: string) { chamadas.push([tabela, "select", c]); return consulta; },
+      gte(c: string, v: string) { chamadas.push([tabela, "gte", c, v]); return consulta; },
+      lte(c: string, v: string) { chamadas.push([tabela, "lte", c, v]); return consulta; },
+      eq(c: string, v: string) { chamadas.push([tabela, "eq", c, v]); return consulta; },
+      then: resultado.then.bind(resultado),
+    };
+    return consulta;
+  } };
+  return { sb, chamadas };
+}
+describe("Correios: leitura única dos feriados", () => {
+  it("carrega nacional e local do CD, de hoje SP até +60 dias", async () => {
+    const { sb, chamadas } = calendario();
+    const feriados = await carregarFeriados(sb, "SITE-SP", new Date("2026-12-01T01:00:00Z"));
+    expect([...feriados].sort()).toEqual(["2027-01-01", "2027-01-25"]);
+    expect(chamadas.filter((c) => c.length === 1)).toEqual([["feriado_nacional"], ["feriado_local"]]);
+    expect(chamadas).toContainEqual(["feriado_local", "eq", "centro_codigo", "SITE-SP"]);
+    for (const tabela of ["feriado_nacional", "feriado_local"]) {
+      expect(chamadas).toContainEqual([tabela, "gte", "data", "2026-11-30"]);
+      expect(chamadas).toContainEqual([tabela, "lte", "data", "2027-01-29"]);
+    }
+    expect(dataPostagem("11:00:00", new Date("2027-01-25T12:00:00Z"), feriados)).toBe("2027-01-26");
+  });
+  it.each(["feriado_nacional", "feriado_local"])("erro real de %s interrompe o calendário", async (tabela) => {
+    await expect(carregarFeriados(calendario(tabela).sb, "SITE-SP")).rejects.toThrow(`${tabela}: permission denied`);
+  });
+  it("outra origem usa somente os feriados locais do seu CD", async () => {
+    const { sb, chamadas } = calendario();
+    await carregarFeriados(sb, "OUTRO-CD");
+    expect(chamadas).toContainEqual(["feriado_local", "eq", "centro_codigo", "OUTRO-CD"]);
+    expect(chamadas).not.toContainEqual(["feriado_local", "eq", "centro_codigo", "SITE-SP"]);
   });
 });
 describe("Correios Expresso: origem e preço", () => {

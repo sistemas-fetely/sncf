@@ -19,22 +19,41 @@ export function somarDias(data: string, dias: number) {
   d.setUTCDate(d.getUTCDate() + dias);
   return d.toISOString().slice(0, 10);
 }
-const util = (data: string) => {
+export const diaUtil = (data: string, feriados: ReadonlySet<string> = new Set()) => {
   const dia = new Date(`${data}T12:00:00Z`).getUTCDay();
-  return dia !== 0 && dia !== 6;
+  return dia !== 0 && dia !== 6 && !feriados.has(data);
 };
-export function somarDiasUteis(data: string, dias: number) {
+export function somarDiasUteis(data: string, dias: number, feriados: ReadonlySet<string> = new Set()) {
   let resultado = data;
   for (let n = 0; n < dias;) {
     resultado = somarDias(resultado, 1);
-    if (util(resultado)) n++;
+    if (diaUtil(resultado, feriados)) n++;
   }
   return resultado;
 }
-export function dataPostagem(corte: string | null, agora = new Date()) {
+export function dataPostagem(corte: string | null, agora = new Date(), feriados: ReadonlySet<string> = new Set()) {
   const sp = relogioSP(agora);
-  if (!corte || (sp.hora < corte.slice(0, 5) + ":00" && util(sp.data))) return sp.data;
-  return somarDiasUteis(sp.data, 1);
+  if (diaUtil(sp.data, feriados) && (!corte || sp.hora < corte.slice(0, 5) + ":00")) return sp.data;
+  return somarDiasUteis(sp.data, 1, feriados);
+}
+
+interface ConsultaFeriados extends PromiseLike<{ data: { data: string }[] | null; error: { message: string } | null }> {
+  gte(coluna: string, valor: string): ConsultaFeriados;
+  lte(coluna: string, valor: string): ConsultaFeriados;
+  eq(coluna: string, valor: string): ConsultaFeriados;
+}
+export interface ClienteFeriados { from(tabela: string): { select(colunas: string): ConsultaFeriados } }
+
+/** Uma leitura de cada calendário por cotação; o mesmo conjunto serve à postagem e à reserva. */
+export async function carregarFeriados(sb: ClienteFeriados, centro: string | null, agora = new Date()): Promise<Set<string>> {
+  const inicio = relogioSP(agora).data;
+  const fim = somarDias(inicio, 60);
+  const nacionais = sb.from("feriado_nacional").select("data").gte("data", inicio).lte("data", fim);
+  const locais = centro ? sb.from("feriado_local").select("data").eq("centro_codigo", centro).gte("data", inicio).lte("data", fim) : null;
+  const [nacional, local] = await Promise.all([nacionais, locais]);
+  if (nacional.error) throw new Error(`feriado_nacional: ${nacional.error.message}`);
+  if (local?.error) throw new Error(`feriado_local: ${local.error.message}`);
+  return new Set([...(nacional.data ?? []), ...(local?.data ?? [])].map((f) => f.data));
 }
 export function erroHoraLimite(limite: string | null, agora = new Date()) {
   if (!limite || relogioSP(agora).hora < limite.slice(0, 5) + ":00") return null;

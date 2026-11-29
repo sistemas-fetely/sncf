@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { dataPostagem, dataApi, erroHoraLimite, eventoRecusado, lerDataMaxima, somarDiasUteis, type ServicoCorreios } from "../_shared/correios-entrega.ts";
+import { carregarFeriados, dataPostagem, dataApi, erroHoraLimite, eventoRecusado, lerDataMaxima, somarDiasUteis, type ClienteFeriados, type ServicoCorreios } from "../_shared/correios-entrega.ts";
 
 // Contrato:
 //  - Modo simples (legado, inalterado): {cep_origem, cep_destino, peso_g, comprimento_cm?, largura_cm?, altura_cm?, servicos?}
@@ -176,12 +176,13 @@ Deno.serve(async (req) => {
 
     const selecionados = (dimensao as ServicoCorreios[]).filter((s) => servicos.includes(s.codigo_servico));
     if (selecionados.length !== new Set(servicos).size) return fail("Serviço solicitado não cadastrado ou inativo", 400);
-    const { data: centros, error: cdErr } = await sb.from("centro_distribuicao").select("cep,hora_corte_postagem").not("cep", "is", null);
+    const { data: centros, error: cdErr } = await sb.from("centro_distribuicao").select("codigo,cep,hora_corte_postagem").not("cep", "is", null);
     if (cdErr) return fail(cdErr.message, 500);
     const origens = (centros ?? []).filter((c) => digits(c.cep) === cepO);
     const origem = origens.find((c) => c.hora_corte_postagem) ?? origens[0];
     const agora = new Date();
-    const postagem = dataPostagem(origem?.hora_corte_postagem ?? null, agora);
+    const feriados = await carregarFeriados(sb as unknown as ClienteFeriados, origem?.codigo ?? null, agora);
+    const postagem = dataPostagem(origem?.hora_corte_postagem ?? null, agora, feriados);
 
     const { data: tk, error: tkErr } = await sb
       .from("correios_token")
@@ -252,7 +253,7 @@ Deno.serve(async (req) => {
         erro = [erro, z.value.txErro ?? z.value.msgErro].filter(Boolean).join("; ");
         preco = null;
       }
-      const prevista = z.status === "fulfilled" ? lerDataMaxima(z.value?.dataMaxima) ?? (prazo == null ? null : somarDiasUteis(postagem, prazo)) : null;
+      const prevista = z.status === "fulfilled" ? lerDataMaxima(z.value?.dataMaxima) ?? (prazo == null ? null : somarDiasUteis(postagem, prazo, feriados)) : null;
       const base: Record<string, unknown> = { ...info, preco, prazo_dias: prazo, data_prevista: prevista, erro };
       if (modoVolumes) {
         base.por_volume = vols.map((v, i) => {
