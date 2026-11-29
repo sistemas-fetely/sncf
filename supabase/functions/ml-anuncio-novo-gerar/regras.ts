@@ -21,14 +21,26 @@ export interface Produto {
   midias: Midia[]; medida_ref: Medida | null;
 }
 export interface TipoAnuncio { slug: string; texto: string }
+export function corVariacao(p: Pick<Produto, 'categoria_path' | 'valores'>, mapa: Atributo[]): string | null {
+  const candidatos = mapa.filter(a => a.fonte === 'campo' && a.valor === 'cor_nome');
+  const a = candidatos.find(a => a.categoria_path === p.categoria_path) ?? candidatos.find(a => a.categoria_path === '*');
+  return a ? p.valores[a.coluna]?.trim() || null : null;
+}
 
 /** Mapa da categoria vence o '*'; igualdade vence "começa com"; entre "começa com", o nome mais longo. */
-export function casarColuna(cabecalho: string, categoria: string, mapa: Atributo[]): Atributo | null {
-  const h = norm(cabecalho);
+export function casarColuna(cabecalho: string, categoria: string, mapa: Atributo[], cabecalhos: string[] = []): Atributo | null {
+  const h = norm(cabecalho.split(/\r?\n/)[0]);
   const cat = mapa.filter((a) => a.categoria_path === categoria), geral = mapa.filter((a) => a.categoria_path === "*");
   for (const grupo of [cat, geral]) { const e = grupo.find((a) => norm(a.coluna) === h); if (e) return e; }
   for (const grupo of [cat, geral]) {
-    const c = grupo.filter((a) => h.startsWith(norm(a.coluna))).sort((a, b) => b.coluna.length - a.coluna.length)[0];
+    const c = grupo.filter((a) => {
+      const nome = norm(a.coluna);
+      if (!h.startsWith(nome)) return false;
+      // Only header annotations may extend a mapped name, never another field's words.
+      if (!/^[\s]*[([:]/.test(h.slice(nome.length))) return false;
+      return ![...cat, ...geral].some(b => norm(b.coluna) !== nome && norm(b.coluna).startsWith(nome) && h.startsWith(norm(b.coluna)))
+        && !cabecalhos.some(b => norm(b) !== h && norm(b).length > nome.length && norm(b).startsWith(nome));
+    }).sort((a, b) => b.coluna.length - a.coluna.length)[0];
     if (c) return c;
   }
   return null;
@@ -40,9 +52,9 @@ export function abaDaCategoria(abas: AbaModelo[], categoria: string): AbaModelo 
   return abas.find((a) => norm(a.categoria) === c) ?? (!categoria.includes(">") ? abas.find((a) => norm(a.categoria).endsWith(c)) ?? null : null);
 }
 
-export function tituloPadrao(p: Produto): string {
+export function tituloPadrao(p: Produto, agruparPorCor = false): string {
   const num = /N[ºo°]\s*\d+/i.exec(p.nome_comercial ?? "")?.[0]?.replace(/\s+/, " ") ?? "";
-  const partes = [p.grupo, p.colecao, p.cor, num].filter((x) => x && String(x).trim()).join(" ");
+  const partes = [p.grupo, p.colecao, agruparPorCor ? null : p.cor, num].filter((x) => x && String(x).trim()).join(" ");
   const tam = (p.tamanho_numero ?? "").replace(/\s+/g, "");
   return [partes, tam, p.qtd_kit ? `${p.qtd_kit}un` : "", "Fetély"].filter(Boolean).join(" - ");
 }
@@ -58,7 +70,7 @@ export function fotosDoProduto(midias: Midia[]): string[] {
   const ok = midias.filter((m) => m.tipo === "foto" && m.vinculo === "variante" && m.ativo && !!m.url_fonte && (!m.canais?.length || m.canais.includes("ml")) && (m.largura_px == null || m.largura_px >= FOTO_LARGURA_MIN));
   const peso = (m: Midia) => m.principal ? 0 : 1;
   const ord = ok.sort((a, b) => peso(a) - peso(b) || (a.ordem ?? 9999) - (b.ordem ?? 9999));
-  return [...new Set(ord.map((m) => m.url_fonte!))].slice(0, FOTOS_MAX);
+  return [...new Set(ord.flatMap((m) => m.url_fonte ? [m.url_fonte] : []))].slice(0, FOTOS_MAX);
 }
 
 const cima = (n: number | null | undefined) => n == null || !(Number(n) > 0) ? null : Math.ceil(Number(n));
@@ -96,7 +108,7 @@ export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos
     if (preco == null) bloqueios.push(`sem preço ${tipo.texto}`);
     if (!emb) bloqueios.push("sem dimensões de embalagem");
     for (const c of aba.colunas) {
-      const a = casarColuna(c.cabecalho, p.categoria_path, mapa);
+      const a = casarColuna(c.cabecalho, p.categoria_path, mapa, aba.colunas.map(c => c.cabecalho));
       let v: Valor = null;
       if (a && a.fonte === "regra") {
         const r = a.valor ?? "";

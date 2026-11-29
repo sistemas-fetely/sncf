@@ -8,13 +8,15 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { escreverModelo, lerModelo, nomeArquivoAnuncioNovo, type AbaModelo, type Valor } from "./modelo.ts";
-import { abaDaCategoria, descricaoPadrao, fotosDoProduto, montarLinhas, tituloPadrao, type Atributo, type Produto, type TipoAnuncio } from "./regras.ts";
+import { abaDaCategoria, corVariacao, descricaoPadrao, fotosDoProduto, montarLinhas, tituloPadrao, type Atributo, type Produto, type TipoAnuncio } from "./regras.ts";
+import { familiasPorTitulo, ordenarCores, chaveFamilia } from "./familias.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const Body = z.object({
   acao: z.enum(["previa", "gerar"]),
   arquivo_base64: z.string().min(10).max(30_000_000),
   arquivo_nome: z.string().min(1).max(200),
+  agrupar_por_cor: z.boolean().default(true),
   tipos: z.array(z.string().min(1).max(60)).min(1).max(5).optional(),
   itens: z.array(z.object({ sku: z.string().min(1).max(80), titulo: z.string().max(200).nullish(), descricao: z.string().max(5000).nullish() })).max(3000).optional(),
 });
@@ -46,11 +48,14 @@ async function emBlocos<T>(chaves: string[], q: (b: string[]) => Sb, rotulo: str
 
 async function carregar(sb: Sb, abas: AbaModelo[]) {
   // vw_ml_sem_anuncio é o único critério de elegibilidade, compartilhado com Destinos › Mercado Livre.
-  const [mapa, canais, elegiveis, refs] = await Promise.all([
+  const [mapa, canais, elegiveis, refs, anunciosBling, anunciosMl, fichasMl] = await Promise.all([
     todos<Atributo>(() => sb.from("ml_atributo_map").select("categoria_path,coluna,fonte,valor,ordem").eq("ativo", true), "coluna"),
     todos<{ slug: string; rotulo: string }>(() => sb.from("fop_preco_canal_parametro").select("slug,rotulo,ordem").eq("ativo", true).like("slug", "ml\\_%"), "ordem"),
     todos<{ sku: string; cod_cadastro: string; categoria_path: string; valores: Record<string, string | null> }>(() => sb.from("vw_ml_sem_anuncio").select("sku,cod_cadastro,categoria_path,valores"), "sku"),
     todos<{ grupo: string; largura_cm: number; altura_cm: number; comprimento_cm: number; peso_kg: number }>(() => sb.from("xpm_medida_referencia").select("grupo,largura_cm,altura_cm,comprimento_cm,peso_kg"), "grupo"),
+    todos<{ sku: string; titulo: string | null }>(() => sb.from('bling_anuncio').select('id,sku,titulo').is('sumiu_em', null).not('sku', 'is', null), 'id'),
+    todos<{ sku: string; titulo: string | null }>(() => sb.from('ml_anuncio_planilha').select('mlb,sku,titulo').not('sku', 'is', null), 'mlb'),
+    todos<{ sku: string; titulo: string | null }>(() => sb.from('ml_ficha_planilha').select('mlb,sku,titulo').not('sku', 'is', null), 'mlb'),
   ]);
   if (!canais.length) throw new Error("Nenhum canal ML ativo em fop_preco_canal_parametro (ml_*).");
   // Tipo de anúncio = rótulo do canal sem o prefixo do marketplace ("ML Clássico" → "Clássico").
@@ -78,12 +83,27 @@ async function carregar(sb: Sb, abas: AbaModelo[]) {
       medida_ref: ref.get(String(p.grupo)) ?? null,
     } as Produto];
   });
-  return { mapa, tipos, produtos };
+  const espelho = [...anunciosBling, ...anunciosMl, ...fichasMl];
+  const anunciadosSkus = [...new Set(espelho.map(a => a.sku))];
+  const [fichas, bases] = await Promise.all([
+    emBlocos<{ sku: string; categoria_path: string; valores: Record<string, string | null> }>(anunciadosSkus, b => sb.from('vw_ml_ficha_produto').select('sku,categoria_path,valores').in('sku', b), 'fichas anunciadas'),
+    emBlocos<ProdutoBase>(anunciadosSkus, b => sb.from('sncf_produtos').select('sku,grupo,colecao,cor,nome_comercial,qtd_kit,tamanho_numero').eq('ativo', true).in('sku', b), 'produtos anunciados'),
+  ]);
+  const basesSku = new Map(bases.map(p => [p.sku, p]));
+  const anunciadas = fichas.flatMap(f => {
+    const p = basesSku.get(f.sku), aba = abaDaCategoria(abas, f.categoria_path ?? '');
+    if (!p || !aba) return [];
+    return espelho.filter(a => a.sku === f.sku).map(a => ({ sku: f.sku, aba: aba.nome, categoria_path: f.categoria_path,
+      titulo: tituloPadrao(p as Produto, true), titulo_anuncio: a.titulo, cor_variacao: corVariacao(f, mapa), precos: {} }));
+  });
+  return { mapa, tipos, produtos, anunciadas };
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const url = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !key) return json({ ok: false, erro: 'Configuração da função ausente.' }, 500);
+  const sb = createClient(url, key);
   const perm = await exigirAcao(sb, req.headers.get("Authorization"), "acao.marketplace.sincronizar", "gerar anúncios novos do Mercado Livre");
   if (!perm.ok) return json({ ok: false, erro: perm.erro }, perm.status);
   const parsed = Body.safeParse(await req.json().catch(() => null));
@@ -97,19 +117,22 @@ Deno.serve(async (req) => {
     if (!abas.length) return json({ ok: false, erro: "O arquivo não tem nenhuma aba de categoria (linha 1 com o caminho e linha 3 com o cabeçalho)." }, 400);
     const { data: usado, error: eu } = await sb.from("ml_anuncio_novo_geracao").select("id,gerado_em").eq("modelo_hash", hash).maybeSingle();
     if (eu) throw new Error(`ml_anuncio_novo_geracao: ${eu.message}`);
-    const { mapa, tipos: todosTipos, produtos } = await carregar(sb, abas);
-    const tipos = parsed.data.tipos ? todosTipos.filter((t) => parsed.data.tipos!.includes(t.slug)) : todosTipos;
+    const { mapa, tipos: todosTipos, produtos, anunciadas } = await carregar(sb, abas);
+    const escolhidos = parsed.data.tipos;
+    const tipos = escolhidos ? todosTipos.filter((t) => escolhidos.includes(t.slug)) : todosTipos;
     if (!tipos.length) return json({ ok: false, erro: "Nenhum tipo de anúncio válido escolhido." }, 400);
 
     if (acao === "previa") {
       const linhas = produtos.map((p) => {
-        const aba = abaDaCategoria(abas, p.categoria_path)!;
+        const aba = abaDaCategoria(abas, p.categoria_path);
+        if (!aba) throw new Error(`Categoria fora do modelo: ${p.categoria_path}`);
         const ls = montarLinhas(p, aba, mapa, tipos);
         return { sku: p.sku, cod_cadastro: p.cod_cadastro, nome_comercial: p.nome_comercial, categoria_path: p.categoria_path, aba: aba.nome,
-          titulo: tituloPadrao(p), descricao: descricaoPadrao(p), fotos: fotosDoProduto(p.midias).length,
+          titulo: tituloPadrao(p), titulo_sem_cor: tituloPadrao(p, true), cor_variacao: corVariacao(p, mapa), foto_url: fotosDoProduto(p.midias)[0] ?? null,
+          descricao: descricaoPadrao(p), fotos: fotosDoProduto(p.midias).length,
           precos: Object.fromEntries(ls.map((l) => [l.tipo.slug, l.preco])), bloqueios: [...new Set(ls.flatMap((l) => l.bloqueios))] };
       }).sort((a, b) => a.cod_cadastro.localeCompare(b.cod_cadastro));
-      return json({ ok: true, modelo_usado_em: usado?.gerado_em ?? null, tipos: todosTipos, abas: abas.map((a) => ({ nome: a.nome, categoria: a.categoria, colunas: a.colunas.length })), linhas });
+      return json({ ok: true, modelo_usado_em: usado?.gerado_em ?? null, tipos: todosTipos, abas: abas.map((a) => ({ nome: a.nome, categoria: a.categoria, colunas: a.colunas.length })), linhas, anunciadas });
     }
 
     if (usado) return json({ ok: false, erro: "Este modelo já foi usado — baixe um novo no ML e suba de novo." }, 409);
@@ -118,16 +141,28 @@ Deno.serve(async (req) => {
     const porAba = new Map<string, Map<string, Valor>[]>();
     const trilha: Record<string, unknown>[] = [];
     const recusas: string[] = [];
-    for (const it of itens) {
+    if (new Set(itens.map(it => it.sku)).size !== itens.length) return json({ ok: false, erro: 'SKU repetido na seleção.' }, 400);
+    const selecao = itens.map(it => {
+      const p = porSku.get(it.sku);
+      return { ...it, aba: p ? abaDaCategoria(abas, p.categoria_path)?.nome ?? '' : '', categoria_path: p?.categoria_path ?? '',
+        titulo: (it.titulo ?? (p ? tituloPadrao(p, parsed.data.agrupar_por_cor) : '')).trim(), cor_variacao: p ? corVariacao(p, mapa) : null, precos: p?.canais ?? {} };
+    });
+    if (parsed.data.agrupar_por_cor) {
+      const bloqueadas = familiasPorTitulo(selecao).filter(f => f.bloqueios.length);
+      if (bloqueadas.length) return json({ ok: false, erro: bloqueadas.map(f => `${f.titulo}: ${f.bloqueios.join('; ')}`).join(' | ') }, 400);
+    }
+    for (const it of ordenarCores(selecao)) {
       const p = porSku.get(it.sku);
       if (!p) { recusas.push(`${it.sku}: não é elegível (já anunciado, kit, sem categoria ou categoria fora do modelo)`); continue; }
-      const aba = abaDaCategoria(abas, p.categoria_path)!;
+      const aba = abaDaCategoria(abas, p.categoria_path);
+      if (!aba) { recusas.push(`${it.sku}: categoria fora do modelo`); continue; }
       const ls = montarLinhas(p, aba, mapa, tipos, { titulo: it.titulo, descricao: it.descricao });
       const bl = [...new Set(ls.flatMap((l) => l.bloqueios))];
       if (bl.length) { recusas.push(`${it.sku}: ${bl.join("; ")}`); continue; }
-      for (const l of ls) {
+      for (const l of [...ls].sort((a, b) => a.tipo.texto.localeCompare(b.tipo.texto, 'pt-BR'))) {
         porAba.set(aba.nome, [...(porAba.get(aba.nome) ?? []), l.valores]);
-        trilha.push({ cod_cadastro: p.cod_cadastro, sku: p.sku, categoria_path: p.categoria_path, aba: aba.nome, tipo_anuncio: l.tipo.texto, canal: l.tipo.slug, preco: l.preco, linha: 8 + porAba.get(aba.nome)!.length });
+        trilha.push({ cod_cadastro: p.cod_cadastro, sku: p.sku, categoria_path: p.categoria_path, aba: aba.nome, titulo: it.titulo,
+          familia: parsed.data.agrupar_por_cor ? chaveFamilia(it) : null, tipo_anuncio: l.tipo.texto, canal: l.tipo.slug, preco: l.preco, linha: 8 + (porAba.get(aba.nome)?.length ?? 0) });
       }
     }
     if (recusas.length) return json({ ok: false, erro: `Linhas bloqueadas — nada foi gerado: ${recusas.slice(0, 15).join(" | ")}${recusas.length > 15 ? " …" : ""}` }, 400);

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] ML: famílias por cor ligadas por padrão, título/seleção compartilhados, avisos e trilha JSON; contador ML sem preenchimento. 9 Deno + 11 Vitest e Deno check aprovados; prévia real 577 velas e família 01010/01020 conferidas, seleção/edição/limite/download com geração simulada, celular sem transbordamento. Edge implantada; sem migração, geração real ou publicação do app.
 - [x] ML-PLANILHA ajustes 29/11: fotos somente da variante; 01001 usa uma foto e produto pai não complementa; 7 testes Deno aprovados.
 - [x] ML-PLANILHA ajustes 29/11: vw_ml_sem_anuncio compartilhada entre lista e edge, sem flag vende e sem kits; 634 elegíveis e critério idêntico conferidos no banco e na prévia.
 - [x] ML-PLANILHA ajustes 29/11: base site/varejo por canal, reserva exposta e marcada na Tabela de Preço; 01001 em 10,59/11,09 e faixas testadas com rollback; função implantada, app não publicado.

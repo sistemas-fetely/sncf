@@ -1,8 +1,9 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
-import { CAT_VELA, modeloVela } from "./fixture.ts";
+import { CAB_VELA, CAT_VELA, modeloVela } from "./fixture.ts";
 import { escreverModelo, lerModelo, nomeArquivoAnuncioNovo } from "./modelo.ts";
-import { casarColuna, fotosDoProduto, montarLinhas, tituloPadrao, type Atributo, type Produto } from "./regras.ts";
+import { casarColuna, corVariacao, fotosDoProduto, montarLinhas, tituloPadrao, type Atributo, type Produto } from "./regras.ts";
+import { familiasPorTitulo, ordenarCores } from './familias.ts';
 
 const mapa: Atributo[] = JSON.parse(Deno.readTextFileSync(new URL("./mapa_vela.fixture.json", import.meta.url)));
 const midias = JSON.parse(Deno.readTextFileSync(new URL("./midias_01001.fixture.json", import.meta.url)));
@@ -101,4 +102,35 @@ Deno.test("escrita: linhas 1–8 intactas, dados a partir da 9 com estilo da lin
   assert(xn.includes('<row r="10">')); assert(!xn.includes('<row r="11">'));
   assert(xn.includes("<mergeCell ref=\"A1:F1\"/>") && xn.includes("sqref=\"K9:K5000\""));
   assertEquals(nomeArquivoAnuncioNovo("modelo.xlsx", 2), "modelo_sncf_2anuncios.xlsx");
+});
+
+Deno.test('01010 + 01020: família Nº 0, título idêntico e quatro linhas consecutivas; contador ML vazio', () => {
+  const orig = modeloVela([...CAB_VELA, 'Quantidade de caracteres']);
+  const [aba] = lerModelo(orig);
+  const azul: Produto = { ...p01001, cod_cadastro: '01010', sku: 'VNRSL.FG.5.0.A', cor: 'Azul', nome_comercial: 'Vela Frost Glow Azul Nº 0', valores: { ...p01001.valores, SKU: 'VNRSL.FG.5.0.A', 'Varia por: Nome comercial da cor': 'Azul' } };
+  const verde: Produto = { ...azul, cod_cadastro: '01020', sku: 'VNRSL.FG.5.0.V', cor: 'Verde', valores: { ...azul.valores, SKU: 'VNRSL.FG.5.0.V', 'Varia por: Nome comercial da cor': 'Verde' } };
+  const selecionadas = [verde, azul].map(p => ({ ...p, aba: aba.nome, titulo: tituloPadrao(p, true), cor_variacao: corVariacao(p, mapa), precos: p.canais }));
+  const familias = familiasPorTitulo(selecionadas);
+  assertEquals(familias.length, 1);
+  assertEquals(familias[0].bloqueios, []);
+  assertEquals(familias[0].titulo, 'Vela Frost Glow Nº 0 - 5cm - 1un - Fetély');
+  const linhas = ordenarCores(selecionadas).flatMap(p => montarLinhas(p, aba, mapa, tipos, { titulo: p.titulo }));
+  assertEquals(linhas.length, 4);
+  const coluna = (nome: string) => { const c = aba.colunas.find(c => c.cabecalho === nome); if (!c) throw new Error(nome); return c.col; };
+  assertEquals(linhas.map(l => l.valores.get(coluna('Título'))), Array(4).fill(familias[0].titulo));
+  assertEquals(linhas.map(l => l.valores.get(coluna('Varia por: Nome comercial da cor'))), ['Azul', 'Azul', 'Verde', 'Verde']);
+  assertEquals(linhas.map(l => l.tipo.texto), ['Clássico', 'Premium', 'Clássico', 'Premium']);
+  assertEquals(linhas.map(l => l.valores.get(coluna('Quantidade'))), ['1', '1', '1', '1']);
+  assertEquals(linhas.map(l => l.valores.get(coluna('Quantidade de caracteres'))), Array(4).fill(undefined));
+  const out = escreverModelo(orig, new Map([[aba.nome, linhas.map(l => l.valores)]]), [aba.nome]);
+  const xml = strFromU8(unzipSync(out)[aba.path]);
+  for (const n of [9, 10, 11, 12]) { assert(xml.includes(`<row r="${n}">`)); assert(!xml.includes(`r="${coluna('Quantidade de caracteres')}${n}"`)); }
+  assert(!xml.includes('<row r="13">'));
+});
+
+Deno.test('casamento: exato e primeira linha; prefixo ambíguo ou outro campo sem mapa nunca escreve', () => {
+  assertEquals(casarColuna(' Quantidade\ncontador', CAT_VELA, mapa)?.coluna, 'Quantidade');
+  assertEquals(casarColuna('Quantidade de caracteres', CAT_VELA, mapa), null);
+  assertEquals(casarColuna('Quantidade (un.)', CAT_VELA, mapa, ['Quantidade (un.)', 'Quantidade de caracteres']), null);
+  assertEquals(casarColuna('Quantidade (un.)', CAT_VELA, mapa), mapa.find(a => a.coluna === 'Quantidade'));
 });

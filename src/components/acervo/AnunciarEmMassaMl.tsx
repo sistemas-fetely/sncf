@@ -1,14 +1,16 @@
 // Destinos › Mercado Livre — "Anunciar em massa" (ETAPA 3 ML-PLANILHA, 29/11/2026).
 // O usuário sobe o modelo baixado no ML; a edge ml-anuncio-novo-gerar lista os elegíveis por aba, com
 // bloqueios, e devolve o mesmo modelo preenchido. Valores e colunas vêm das tabelas; aqui só se marca e edita.
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Upload } from 'lucide-react';
+import { ChevronDown, ChevronRight, Download, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { CodProduto } from '@/components/produto/CodProduto';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -22,11 +24,11 @@ import { fmtDataHora } from '@/lib/data';
 import { formatError } from '@/lib/format-error';
 import { cn } from '@/lib/utils';
 import { BarraEtapas } from './BarraEtapas';
-import { TITULO_MAX_ML, bloqueiosDaLinha, motivoBloqueioAnuncioNovo } from '@/lib/marketplace/mlAnuncioNovo';
+import { TITULO_MAX_ML, bloqueiosDaLinha, motivoBloqueioAnuncioNovo, chaveFamilia, familiasPorTitulo, coresAnunciadasFora } from '@/lib/marketplace/mlAnuncioNovo';
 
 interface Tipo { slug: string; texto: string }
-interface LinhaPrevia { sku: string; cod_cadastro: string; nome_comercial: string | null; categoria_path: string; aba: string; titulo: string; descricao: string; fotos: number; precos: Record<string, number | null>; bloqueios: string[] }
-interface Previa { modelo_usado_em: string | null; tipos: Tipo[]; abas: { nome: string; categoria: string }[]; linhas: LinhaPrevia[] }
+interface LinhaPrevia { sku: string; cod_cadastro: string; nome_comercial: string | null; categoria_path: string; aba: string; titulo: string; titulo_sem_cor: string; cor_variacao: string | null; foto_url: string | null; descricao: string; fotos: number; precos: Record<string, number | null>; bloqueios: string[] }
+interface Previa { modelo_usado_em: string | null; tipos: Tipo[]; abas: { nome: string; categoria: string }[]; linhas: LinhaPrevia[]; anunciadas: { sku: string; aba: string; categoria_path: string; titulo: string; titulo_anuncio: string | null; cor_variacao: string | null; precos: Record<string, number | null> }[] }
 
 async function chamar(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('ml-anuncio-novo-gerar', { body });
@@ -45,6 +47,9 @@ export function AnunciarEmMassaMl() {
   const pode = usePermissaoAcaoOuSuperAdmin('acao.marketplace.sincronizar');
   const [arquivo, setArquivo] = useState<{ nome: string; base64: string } | null>(null);
   const [previa, setPrevia] = useState<Previa | null>(null);
+  const [agrupar, setAgrupar] = useState(true);
+  const [titulosFamilia, setTitulosFamilia] = useState<Record<string, string>>({});
+  const [expandidas, setExpandidas] = useState<Set<string>>(new Set());
   const [tipoSel, setTipoSel] = useState('todos');
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [etapa, setEtapa] = useState<string | null>(null);
@@ -68,22 +73,27 @@ export function AnunciarEmMassaMl() {
       setEtapa(`Montando a prévia (${d.linhas?.length ?? 0} produtos)…`);
       return { arq: { nome: f.name, base64 }, d: d as Previa };
     },
-    onSuccess: ({ arq, d }) => { setEtapa(null); setArquivo(arq); setPrevia(d); setMarcados(new Set()); setEdicoes({}); },
+    onSuccess: ({ arq, d }) => { setEtapa(null); setArquivo(arq); setPrevia(d); setMarcados(new Set()); setEdicoes({}); setTitulosFamilia({}); setExpandidas(new Set()); },
     onError: e => { setEtapa(null); setErro(`Falha ao ler o modelo: ${formatError(e)}`); toast.error(formatError(e)); },
   });
   const tiposEscolhidos = useMemo(() => (previa?.tipos ?? []).filter(t => tipoSel === 'todos' || t.slug === tipoSel), [previa, tipoSel]);
   const linhas = useMemo(() => (previa?.linhas ?? []).map(l => {
-    const titulo = edicoes[l.sku]?.titulo ?? l.titulo;
-    return { ...l, tituloAtual: titulo, descricaoAtual: edicoes[l.sku]?.descricao ?? l.descricao, motivos: bloqueiosDaLinha(l.bloqueios, titulo, tiposEscolhidos, l.precos) };
-  }), [previa, edicoes, tiposEscolhidos]);
-  const liberadas = linhas.filter(l => !l.motivos.length);
-  const marcadasLinhas = linhas.filter(l => marcados.has(l.sku));
+    const familia = chaveFamilia({ ...l, titulo: l.titulo_sem_cor });
+    const titulo = agrupar ? titulosFamilia[familia] ?? l.titulo_sem_cor : edicoes[l.sku]?.titulo ?? l.titulo;
+    return { ...l, familia, tituloAtual: titulo, descricaoAtual: edicoes[l.sku]?.descricao ?? l.descricao, motivos: bloqueiosDaLinha(l.bloqueios, titulo, tiposEscolhidos, l.precos) };
+  }), [previa, edicoes, tiposEscolhidos, agrupar, titulosFamilia]);
+  const familias = useMemo(() => familiasPorTitulo(linhas.map(l => ({ ...l, titulo: l.titulo_sem_cor }))).map(f => ({ ...f, titulo: f.cores[0]?.tituloAtual ?? f.titulo })), [linhas]);
+  const motivosFamilia = new Map(familiasPorTitulo(linhas.map(l => ({ ...l, titulo: l.tituloAtual }))).flatMap(f => f.cores.map(l => [l.sku, f.bloqueios] as const)));
+  const visiveis = linhas.map(l => ({ ...l, motivos: [...l.motivos, ...(agrupar ? motivosFamilia.get(l.sku) ?? [] : [])] }));
+  const liberadas = visiveis.filter(l => !l.motivos.length);
+  const marcadasLinhas = visiveis.filter(l => marcados.has(l.sku));
   const motivo = motivoBloqueioAnuncioNovo({ temModelo: !!previa, modeloUsado: !!previa?.modelo_usado_em, marcados: marcadasLinhas.length, marcadosBloqueados: marcadasLinhas.filter(l => l.motivos.length).length });
 
   const gerar = useMutation({
     mutationFn: async () => {
       setErro(null); setEtapa('Gerando…');
-      const d = await chamar({ acao: 'gerar', arquivo_base64: arquivo!.base64, arquivo_nome: arquivo!.nome, tipos: tiposEscolhidos.map(t => t.slug),
+      if (!arquivo) throw new Error('Suba um modelo primeiro.');
+      const d = await chamar({ acao: 'gerar', agrupar_por_cor: agrupar, arquivo_base64: arquivo.base64, arquivo_nome: arquivo.nome, tipos: tiposEscolhidos.map(t => t.slug),
         itens: marcadasLinhas.map(l => ({ sku: l.sku, titulo: l.tituloAtual, descricao: l.descricaoAtual })) });
       setEtapa('Baixando…');
       const bin = atob(d.arquivo_base64); const u = new Uint8Array(bin.length);
@@ -103,6 +113,16 @@ export function AnunciarEmMassaMl() {
   });
   const ocupado = ler.isPending || gerar.isPending;
 
+  const alternar = (skus: string[], marcar: boolean) => setMarcados(m => { const n = new Set(m); for (const sku of skus) { if (marcar) n.add(sku); else n.delete(sku); } return n; });
+  const linhaCor = (l: typeof visiveis[number]) => <TableRow key={l.sku}>
+    <TableCell><Checkbox aria-label={`Marcar ${l.sku}`} disabled={ocupado || !!l.motivos.length} checked={marcados.has(l.sku)} onCheckedChange={v => alternar([l.sku], v === true)} /></TableCell>
+    <TableCell><CodProduto chave={l.sku} /><div className="mt-1 flex items-center gap-2">{agrupar && l.foto_url && <img src={l.foto_url} alt={l.cor_variacao ?? ''} className="h-10 w-10 shrink-0 rounded object-contain" />}<span className="break-words">{l.cor_variacao || '—'}</span></div></TableCell>
+    <TableCell className="break-words" title={l.categoria_path}>{l.categoria_path.split(' > ').pop()}</TableCell>
+    <TableCell>{agrupar ? <span className="text-muted-foreground">{l.tituloAtual}</span> : <><Input aria-label={`Título de ${l.sku}`} disabled={ocupado} className="h-7 text-xs" value={l.tituloAtual} onChange={e => setEdicoes(x => ({ ...x, [l.sku]: { ...x[l.sku], titulo: e.target.value } }))} /><div className={cn('text-right text-[11px]', l.tituloAtual.length > TITULO_MAX_ML ? 'text-destructive' : 'text-muted-foreground')}>{l.tituloAtual.length}/{TITULO_MAX_ML}</div></>}</TableCell>
+    <TableCell><Popover><PopoverTrigger asChild><Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]">Editar</Button></PopoverTrigger><PopoverContent className="w-80 max-w-[90vw]"><Textarea aria-label={`Descrição de ${l.sku}`} disabled={ocupado} rows={8} value={l.descricaoAtual} onChange={e => setEdicoes(x => ({ ...x, [l.sku]: { ...x[l.sku], descricao: e.target.value } }))} /></PopoverContent></Popover></TableCell>
+    {tiposEscolhidos.map(t => <TableCell key={t.slug} className="text-right tabular-nums"><span className="block text-muted-foreground sm:hidden">{t.texto}</span>{l.precos[t.slug] != null ? formatBRL(Number(l.precos[t.slug])) : '—'}</TableCell>)}
+    <TableCell className="text-right">{l.fotos}</TableCell><TableCell className="break-words">{l.motivos.length ? <span className="text-destructive">bloqueado: {l.motivos.join('; ')}</span> : <Badge variant="outline" className="border-success/50 font-normal text-success-strong">ok</Badge>}</TableCell>
+  </TableRow>;
   if (!pode.permitido) return null;
   const todosMarcados = liberadas.length > 0 && liberadas.every(l => marcados.has(l.sku));
   return <TooltipProvider delayDuration={150}><section className="space-y-3 rounded-lg border bg-card p-3 text-card-foreground shadow-sm" aria-label="Anunciar em massa">
@@ -121,7 +141,8 @@ export function AnunciarEmMassaMl() {
       {previa.modelo_usado_em && <Alert><AlertDescription>Este modelo já foi usado em {fmtDataHora(previa.modelo_usado_em)} — baixe um novo no ML e suba de novo.</AlertDescription></Alert>}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span>{arquivo?.nome} · abas: {previa.abas.map(a => a.nome).join(', ')}</span>
-        <Select value={tipoSel} onValueChange={setTipoSel}>
+        <label className="flex items-center gap-2"><Switch aria-label="Agrupar por cor" checked={agrupar} disabled={ocupado} onCheckedChange={v => { setAgrupar(v); setMarcados(new Set()); }} />Agrupar por cor</label>
+        <Select disabled={ocupado} value={tipoSel} onValueChange={setTipoSel}>
           <SelectTrigger className="h-8 w-[200px]" aria-label="Tipo de anúncio"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="todos">{previa.tipos.map(t => t.texto).join(' e ')}</SelectItem>
@@ -134,31 +155,33 @@ export function AnunciarEmMassaMl() {
         </span></TooltipTrigger>{motivo && <TooltipContent>{motivo}</TooltipContent>}</Tooltip>
       </div>
       <div className="max-h-[60vh] overflow-y-auto rounded-md border bg-background/60">
-        <Table className="text-xs">
-          <TableHeader className="sticky top-0 z-10 bg-muted"><TableRow>
-            <TableHead className="w-10"><Checkbox aria-label="Selecionar todos os liberados" disabled={!liberadas.length} checked={todosMarcados}
+        <Table className="block w-full table-fixed text-xs sm:table [&_td]:min-w-0 [&_td]:break-words [&_td]:max-sm:block [&_td]:max-sm:p-2 [&_tr]:max-sm:grid [&_tr]:max-sm:grid-cols-2">
+          <TableHeader className="sticky top-0 z-10 hidden bg-muted sm:table-header-group"><TableRow>
+            <TableHead className="w-10"><Checkbox aria-label="Selecionar todos os liberados" disabled={ocupado || !liberadas.length} checked={todosMarcados}
               onCheckedChange={() => setMarcados(todosMarcados ? new Set() : new Set(liberadas.map(l => l.sku)))} /></TableHead>
-            <TableHead>Código · SKU</TableHead><TableHead>Categoria</TableHead><TableHead>Título</TableHead><TableHead>Descrição</TableHead>
+            <TableHead>Código · Cor</TableHead><TableHead>Categoria</TableHead><TableHead>Título</TableHead><TableHead>Descrição</TableHead>
             {tiposEscolhidos.map(t => <TableHead key={t.slug} className="text-right">{t.texto}</TableHead>)}
             <TableHead className="text-right">Fotos</TableHead><TableHead>Status</TableHead>
           </TableRow></TableHeader>
-          <TableBody>
+          <TableBody className="block sm:table-row-group">
             {linhas.length === 0 && <TableRow><TableCell colSpan={8} className="py-6 text-center text-muted-foreground">Nenhum produto elegível para as categorias deste modelo.</TableCell></TableRow>}
-            {linhas.map(l => <TableRow key={l.sku}>
-              <TableCell><Checkbox aria-label={`Marcar ${l.sku}`} disabled={!!l.motivos.length} checked={marcados.has(l.sku)}
-                onCheckedChange={() => setMarcados(m => { const n = new Set(m); if (n.has(l.sku)) n.delete(l.sku); else n.add(l.sku); return n; })} /></TableCell>
-              <TableCell className="font-mono">{l.cod_cadastro}<div className="text-[11px] text-muted-foreground">{l.sku}</div></TableCell>
-              <TableCell className="max-w-[180px] truncate" title={l.categoria_path}>{l.categoria_path.split(' > ').pop()}</TableCell>
-              <TableCell className="min-w-[220px]">
-                <Input aria-label={`Título de ${l.sku}`} className="h-7 text-xs" value={l.tituloAtual} onChange={e => setEdicoes(x => ({ ...x, [l.sku]: { ...x[l.sku], titulo: e.target.value } }))} />
-                <div className={cn('text-right text-[11px]', l.tituloAtual.length > TITULO_MAX_ML ? 'text-destructive' : 'text-muted-foreground')}>{l.tituloAtual.length}/{TITULO_MAX_ML}</div>
-              </TableCell>
-              <TableCell><Popover><PopoverTrigger asChild><Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]">Editar</Button></PopoverTrigger>
-                <PopoverContent className="w-96"><Textarea aria-label={`Descrição de ${l.sku}`} rows={8} value={l.descricaoAtual} onChange={e => setEdicoes(x => ({ ...x, [l.sku]: { ...x[l.sku], descricao: e.target.value } }))} /></PopoverContent></Popover></TableCell>
-              {tiposEscolhidos.map(t => <TableCell key={t.slug} className="text-right tabular-nums">{l.precos[t.slug] != null ? formatBRL(Number(l.precos[t.slug])) : '—'}</TableCell>)}
-              <TableCell className="text-right tabular-nums">{l.fotos}</TableCell>
-              <TableCell className="max-w-[280px]">{l.motivos.length ? <span className="text-destructive">bloqueado: {l.motivos.join('; ')}</span> : <Badge variant="outline" className="border-success/50 font-normal text-success-strong">ok</Badge>}</TableCell>
-            </TableRow>)}
+            {agrupar ? familias.map(f => {
+              const cores = f.cores.map(c => visiveis.find(l => l.sku === c.sku)).filter((l): l is typeof visiveis[number] => !!l);
+              const motivos = [...new Set(cores.flatMap(l => l.motivos))];
+              const selecionadas = cores.filter(l => marcados.has(l.sku)).length;
+              const aberto = expandidas.has(f.id);
+              const primeira = cores[0];
+              if (!primeira) return null;
+              const fora = coresAnunciadasFora({ ...primeira, titulo: primeira.titulo_sem_cor }, previa.anunciadas ?? []);
+              return <Fragment key={f.id}><TableRow className="bg-muted/40">
+                <TableCell><Checkbox aria-label={`Marcar família ${f.titulo}`} disabled={ocupado || !!motivos.length} checked={selecionadas === cores.length ? true : selecionadas ? 'indeterminate' : false} onCheckedChange={v => alternar(cores.map(l => l.sku), v === true)} /></TableCell>
+                <TableCell><Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`${aberto ? 'Recolher' : 'Expandir'} ${f.titulo}`} aria-expanded={aberto} onClick={() => setExpandidas(x => { const n = new Set(x); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n; })}>{aberto ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</Button><span>{cores.length} {cores.length === 1 ? 'cor' : 'cores'}</span></TableCell>
+                <TableCell colSpan={3} className="col-span-2"><div className="mb-1 text-muted-foreground">{primeira.categoria_path.split(' > ').pop()}</div><Input aria-label={`Título da família ${primeira.titulo_sem_cor}`} className="h-8 text-xs" disabled={ocupado} value={f.titulo} onChange={e => setTitulosFamilia(x => ({ ...x, [primeira.familia]: e.target.value }))} /><div className={cn('text-right text-[11px]', f.titulo.length > TITULO_MAX_ML ? 'text-destructive' : 'text-muted-foreground')}>{f.titulo.length}/{TITULO_MAX_ML}</div></TableCell>
+                {tiposEscolhidos.map(t => { const ps = cores.flatMap(l => l.precos[t.slug] != null ? [Number(l.precos[t.slug])] : []); const min = Math.min(...ps), max = Math.max(...ps); return <TableCell key={t.slug} className="text-right tabular-nums"><span className="block text-muted-foreground sm:hidden">{t.texto}</span>{ps.length ? min === max ? formatBRL(min) : `${formatBRL(min)} – ${formatBRL(max)}` : '—'}</TableCell>; })}
+                <TableCell className="text-right">{cores.reduce((n, l) => n + l.fotos, 0)}</TableCell>
+                <TableCell className="break-words">{motivos.length ? <span className="text-destructive">bloqueado: {motivos.join('; ')}</span> : <Badge variant="outline" className="border-success/50 text-success-strong">ok</Badge>}{f.precoDiferente && <div className="text-warning-strong">Cores com preços diferentes</div>}{fora > 0 && <div className="text-warning-strong">{fora} cores desta família já estão anunciadas fora do grupo</div>}</TableCell>
+              </TableRow>{aberto && cores.map(linhaCor)}</Fragment>;
+            }) : visiveis.map(linhaCor)}
           </TableBody>
         </Table>
       </div>

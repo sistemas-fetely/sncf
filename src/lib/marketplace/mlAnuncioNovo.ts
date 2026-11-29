@@ -1,6 +1,7 @@
 // Regras de tela do "Anunciar em massa" (ETAPA 3 ML-PLANILHA). O servidor recalcula e recusa linha bloqueada;
 // aqui só se reflete o título editado e o tipo escolhido, para o botão e o status não mentirem.
 export const TITULO_MAX_ML = 60;
+export { chaveFamilia, familiasPorTitulo, ordenarCores, coresAnunciadasFora } from '../../../supabase/functions/ml-anuncio-novo-gerar/familias';
 
 /** Bloqueios do servidor, trocando os de título pelo título atual e os de preço pelos tipos escolhidos. */
 export function bloqueiosDaLinha(doServidor: string[], titulo: string, tipos: { slug: string; texto: string }[], precos: Record<string, number | null>): string[] {
