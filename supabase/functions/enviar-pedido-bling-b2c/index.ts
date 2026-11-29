@@ -1690,6 +1690,28 @@ Deno.serve(async (req) => {
           await falhar((e as Error).message);
           continue;
         }
+        // ENTREGA-LOCAL (29/11/2026): o serviço dos Correios pode vir da regra por método de envio (b2c_roteamento_regra.servico_correios); sem regra, decide pelo título do frete como sempre.
+        let servicoRegra = "";
+        if (item.regra_id) {
+          const { data: regra, error: eRegra } = await (supabase as any)
+            .from("b2c_roteamento_regra")
+            .select("servico_correios")
+            .eq("id", item.regra_id)
+            .maybeSingle();
+          if (eRegra) {
+            await falhar(`ler b2c_roteamento_regra: ${eRegra.message}`);
+            continue;
+          }
+          servicoRegra = String(regra?.servico_correios ?? "").trim().toUpperCase();
+        }
+        const servicoVolume =
+          servicoRegra === "SEDEX"
+            ? servicoSedex
+            : servicoRegra === "PAC"
+              ? servicoPac
+              : (order.shippingLine?.title ?? "").toUpperCase().includes("SEDEX")
+                ? servicoSedex
+                : servicoPac;
         const payload: Record<string, unknown> = {
           // CHAVE DE CONTINUIDADE: o trigger de NF do SNCF casa o pedido interno por
           // `numeroLoja`. Errar aqui quebra o nascimento do pedido no SNCF inteiro.
@@ -1717,10 +1739,7 @@ Deno.serve(async (req) => {
             contato: { id: transportadoraBlingId },
             volumes: [
               {
-                servico:
-                  (order.shippingLine?.title ?? "").toUpperCase().includes("SEDEX")
-                    ? servicoSedex
-                    : servicoPac,
+                servico: servicoVolume,
               },
             ],
             etiqueta: {
@@ -1812,6 +1831,7 @@ Deno.serve(async (req) => {
             transportadora_bling_id: transportadoraBlingId,
             centro_id: item.centro_id_resolvido,
             regra_id: item.regra_id,
+            servico_regra: servicoRegra || null,
             contato_id: contatoId,
             bling_pedido_id: blingPedidoId,
             bling_pedido_numero: blingPedidoNumero,
