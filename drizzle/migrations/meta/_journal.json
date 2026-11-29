@@ -883,6 +883,13 @@
       "when": 1795958543286,
       "tag": "0125_ml_planilha_leitura",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1795961681181,
+      "tag": "0126_ml_preco_por_loja_e_gerador_planilha",
+      "breakpoints": true
     }
   ]
 }

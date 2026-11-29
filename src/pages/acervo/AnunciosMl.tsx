@@ -23,7 +23,9 @@ import { ProdutoMiniatura, useImagensProduto } from '@/components/venda-direta/P
 import { MiniFoto } from '@/components/acervo/MiniFotoProduto';
 import { precoMlTexto } from '@/lib/acervo/mesaMl';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { LerPlanilhaMl } from '@/components/acervo/LerPlanilhaMl';
+import { Checkbox } from '@/components/ui/checkbox';
+import { FluxoPlanilhaMl, PrecoMlEditavel, useEstadoPlanilhaMl } from '@/components/acervo/PlanilhaMlFluxo';
+import { chaveCelula, estadoAlvo, precoDifere, type CelulaMarcada } from '@/lib/marketplace/mlPlanilhaGeracao';
 import { atacadoTexto, envioTexto, soNoMl, type AnuncioPlanilha } from '@/lib/marketplace/mlPlanilha';
 import { RECORTES_ML, RECORTES_DESTINOS_ML, bateBusca, contarRecortes, noRecorte, type AnuncioMl, type RecorteMl } from '@/lib/marketplace/anunciosMl';
 
@@ -49,6 +51,7 @@ function useAnunciosMl() {
     },
   });
 }
+type LinhaPlanilha = AnuncioPlanilha & { preco: number | null; estado: string | null; leitura_id: string | null; titulo: string | null };
 interface FichaMl { mlb: string; sku: string | null; titulo: string | null; categoria_aba: string | null }
 /** Dados da planilha do ML (F0): colunas por MLB e o recorte "Só no Mercado Livre". */
 function usePlanilhaMl() {
@@ -56,7 +59,7 @@ function usePlanilhaMl() {
     queryKey: ['ml-planilha'],
     queryFn: async () => {
       const [anuncios, fichas] = await Promise.all([
-        buscarTodos<AnuncioPlanilha>(() => (supabase as any).from('ml_anuncio_planilha').select('mlb,tipo_anuncio,atacado,categoria,envio_altura_cm,envio_largura_cm,envio_profundidade_cm,envio_peso_kg'), ['mlb']),
+        buscarTodos<LinhaPlanilha>(() => (supabase as any).from('ml_anuncio_planilha').select('mlb,tipo_anuncio,atacado,categoria,envio_altura_cm,envio_largura_cm,envio_profundidade_cm,envio_peso_kg,preco,estado,leitura_id,titulo'), ['mlb']),
         buscarTodos<FichaMl>(() => (supabase as any).from('ml_ficha_planilha').select('mlb,sku,titulo,categoria_aba'), ['mlb']),
       ]);
       return { porMlb: new Map(anuncios.map(a => [a.mlb, a])), fichas };
@@ -68,6 +71,12 @@ export function AnunciosMl() {
   const q = useAnunciosMl();
   const qc = useQueryClient();
   const sincronizar = usePermissaoAcaoOuSuperAdmin('acao.marketplace.sincronizar');
+  const editarPreco = usePermissaoAcaoOuSuperAdmin('acao.produto_corrigir_externo');
+  // Processo único pela planilha (29/11/2026): células marcadas (PRICE/STATUS) viram a planilha devolvida ao ML.
+  const estadoPlanilha = useEstadoPlanilhaMl();
+  const leituraId = estadoPlanilha.data?.leitura?.id ?? null;
+  const [marcadas, setMarcadas] = useState<Map<string, CelulaMarcada>>(new Map());
+  const alternar = (c: CelulaMarcada) => setMarcadas(m => { const n = new Map(m); const k = chaveCelula(c.mlb, c.campo); if (n.has(k)) n.delete(k); else n.set(k, c); return n; });
   const [estado, setEstado] = useEstadoTela({ recorte: 'anunciado', q: '', ordemAn: '' }, { replaceKeys: ['q'] });
   const soMl = estado.recorte === 'so_ml';
   const recorte = (RECORTES_DESTINOS_ML.includes(estado.recorte as RecorteMl) ? estado.recorte : 'anunciado') as RecorteMl;
@@ -131,13 +140,14 @@ export function AnunciosMl() {
       {sincronizar.permitido && <Button size="sm" variant="outline" disabled={ler.isPending} onClick={() => ler.mutate()}>
         <RefreshCw className={cn('h-4 w-4', ler.isPending && 'animate-spin')} />{ler.isPending ? 'Lendo…' : 'Ler agora'}
       </Button>}
-      {sincronizar.permitido && <LerPlanilhaMl />}
     </div>
+    <FluxoPlanilhaMl marcadas={[...marcadas.values()]} podeGerar={sincronizar.permitido} onGerado={() => setMarcadas(new Map())} onLimpar={() => setMarcadas(new Map())} />
     {q.error && <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{formatError(q.error)}</div>}
     <div className="flex flex-wrap gap-2">
       {RECORTES_ML.filter(r => RECORTES_DESTINOS_ML.includes(r.codigo)).map(r => <KpiPill key={r.codigo} label={r.rotulo} count={contagem[r.codigo]} color={COR_PILULA[r.codigo]}
         active={!soMl && recorte === r.codigo} onClick={() => setEstado({ recorte: r.codigo })} />)}
       <KpiPill label="Só no Mercado Livre" count={listaSoMl.length} color="blue" active={soMl} onClick={() => setEstado({ recorte: 'so_ml' })} />
+      <span className="self-center text-xs text-muted-foreground">Sem preço ML definido: {(q.data?.anuncios ?? []).filter(a => a.sem_preco_ml).length}</span>
     </div>
     <Input className="w-[280px]" aria-label="Buscar anúncios" placeholder="Buscar por SKU, título ou MLB…" value={estado.q} onChange={e => setEstado({ q: e.target.value })} />
     <Card><CardContent className="p-0 overflow-x-auto">
@@ -164,19 +174,23 @@ export function AnunciosMl() {
           </TableBody>
         </Table>
       : <Table className="text-xs">
-          {/* Padrão da tela de anúncios do Bling (29/11/2026). Coluna de ações reservada para a B2 (escrita). */}
+          {/* Padrão da tela de anúncios do Bling (29/11/2026). Preço e Estado viram células marcáveis da planilha do ML. */}
           <TableHeader><TableRow>
             <TableHead className="w-12">Foto</TableHead><H c="titulo">Título do anúncio</H><TableHead>MLB · SKU</TableHead>
             <TableHead>Loja</TableHead><TableHead>Situação</TableHead><TableHead className="text-right">Estoque</TableHead>
-            <H c="preco" align="right">Preço</H><TableHead className="text-right">Fotos</TableHead><H c="visto_em">Lido em</H>
+            <H c="preco" align="right">Preço</H><TableHead className="text-right">Preço ML (SNCF)</TableHead><TableHead>Estado no ML</TableHead><TableHead className="text-right">Fotos</TableHead><H c="visto_em">Lido em</H>
             <TableHead>Tipo</TableHead><TableHead>Atacado</TableHead><TableHead>Categoria no ML</TableHead><TableHead>Envio</TableHead>
-            <TableHead className="w-10"><span className="sr-only">Ações</span></TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {linhas.length === 0 && <TableRow><TableCell colSpan={14} className="py-6 text-center text-muted-foreground">Nenhum anúncio neste recorte.</TableCell></TableRow>}
+            {linhas.length === 0 && <TableRow><TableCell colSpan={15} className="py-6 text-center text-muted-foreground">Nenhum anúncio neste recorte.</TableCell></TableRow>}
             {linhas.map(a => {
               const p = a.sku ? produtos.data?.get(a.sku) : undefined;
               const pl = a.anuncio_loja_id ? planilha.data?.porMlb.get(a.anuncio_loja_id) : undefined;
+              const naPlanilha = !!pl && !!leituraId && pl.leitura_id === leituraId;
+              const mlb = a.anuncio_loja_id ?? '';
+              const kPreco = chaveCelula(mlb, 'PRICE'), kEstado = chaveCelula(mlb, 'STATUS');
+              const difere = naPlanilha && precoDifere(pl!.preco, a.preco_ml_sncf);
+              const alvo = naPlanilha ? estadoAlvo(pl!.estado) : null;
               const promo = a.preco_promocional != null && a.preco != null && Math.abs(Number(a.preco_promocional) - Number(a.preco)) >= 0.01;
               return <TableRow key={a.id}>
                 <TableCell>{a.sku ? <MiniFoto url={p?.foto_url ?? null} origem={p?.foto_origem ?? null} nome={a.nome_comercial ?? a.sku} onAmpliar={(url, nome) => setFotoAberta({ url, nome })} /> : <span className="text-muted-foreground">—</span>}</TableCell>
@@ -184,18 +198,27 @@ export function AnunciosMl() {
                 <TableCell>
                   <div>{a.url_ml ? <a href={a.url_ml} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-primary hover:underline">{a.anuncio_loja_id}<ExternalLink className="h-3 w-3" /></a> : <span className="font-mono">{a.anuncio_loja_id}</span>}</div>
                   <div className="font-mono text-[11px] text-muted-foreground">{a.sku ?? 'sem SKU'}{a.cod_cadastro ? ` · ${a.cod_cadastro}` : ''}</div>
+                  {!naPlanilha && leituraId && <div className="text-[11px] text-muted-foreground">fora da planilha de anúncios</div>}
                 </TableCell>
                 <TableCell className="text-muted-foreground">Mercado Livre</TableCell>
                 <TableCell><Selo estado={ESTADOS.includes(a.situacao_cor as EstadoSelo) ? a.situacao_cor as EstadoSelo : 'muted'}>{a.situacao_rotulo ?? `Situação ${a.situacao ?? '?'}`}</Selo></TableCell>
                 <TableCell className="text-right tabular-nums">{a.sku && p?.saldo_disponivel != null ? Number(p.saldo_disponivel).toLocaleString('pt-BR') : <span className="text-muted-foreground">—</span>}</TableCell>
-                <TableCell className="whitespace-nowrap text-right tabular-nums">{promo ? <span className="font-medium">{precoMlTexto(a.preco, a.preco_promocional)}</span> : (a.preco != null ? formatBRL(a.preco) : '')}</TableCell>
+                <TableCell className="whitespace-nowrap text-right tabular-nums">{difere
+                  ? <label className={cn('inline-flex cursor-pointer items-center gap-1.5 rounded px-1', marcadas.has(kPreco) && 'bg-primary/10')}>
+                      {sincronizar.permitido && <Checkbox aria-label={`Marcar preço de ${mlb}`} checked={marcadas.has(kPreco)} onCheckedChange={() => alternar({ mlb, campo: 'PRICE', valor: Number(a.preco_ml_sncf), de: pl!.preco, titulo: a.titulo })} />}
+                      <span>{formatBRL(Number(pl!.preco))} → <span className="font-medium">{formatBRL(Number(a.preco_ml_sncf))}</span></span>
+                    </label>
+                  : promo ? <span className="font-medium">{precoMlTexto(a.preco, a.preco_promocional)}</span> : (a.preco != null ? formatBRL(a.preco) : '')}</TableCell>
+                <TableCell className="whitespace-nowrap text-right">{a.sku ? <PrecoMlEditavel sku={a.sku} valor={a.preco_ml_sncf ?? null} podeEditar={editarPreco.permitido} /> : <span className="text-muted-foreground">—</span>}</TableCell>
+                <TableCell className="whitespace-nowrap">{!naPlanilha ? <span className="text-muted-foreground">—</span>
+                  : marcadas.has(kEstado) ? <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1">{pl!.estado} → <span className="font-medium">{alvo}</span><Button variant="ghost" size="sm" className="h-5 px-1 text-[11px]" onClick={() => alternar({ mlb, campo: 'STATUS', valor: alvo!, de: pl!.estado, titulo: a.titulo })}>desfazer</Button></span>
+                  : <span className="inline-flex items-center gap-1">{pl!.estado ?? '—'}{alvo && sincronizar.permitido && <Button variant="outline" size="sm" className="h-5 px-1.5 text-[11px]" onClick={() => alternar({ mlb, campo: 'STATUS', valor: alvo, de: pl!.estado, titulo: a.titulo })}>{alvo === 'Inativo' ? 'Pausar' : 'Reativar'}</Button>}</span>}</TableCell>
                 <TableCell className="text-right tabular-nums">{a.qtd_imagens ?? ''}</TableCell>
                 <TableCell className="whitespace-nowrap text-muted-foreground">{fmtDataHora(a.visto_em)}</TableCell>
                 <TableCell className="whitespace-nowrap">{pl?.tipo_anuncio ?? ''}</TableCell>
                 <TableCell className="whitespace-nowrap">{pl ? atacadoTexto(pl.atacado) : ''}</TableCell>
                 <TableCell className="max-w-[200px] truncate" title={pl?.categoria ?? undefined}>{pl?.categoria ?? ''}</TableCell>
                 <TableCell className="whitespace-nowrap tabular-nums">{pl ? envioTexto(pl) : ''}</TableCell>
-                <TableCell />
               </TableRow>;
             })}
           </TableBody>

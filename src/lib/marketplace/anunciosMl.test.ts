@@ -9,10 +9,10 @@ describe('recorte do anúncio ML', () => {
     expect(recorteDoAnuncio({ sku: 'X', situacao: 2 })).toBe('revisao');
   });
   it('preço diferente a partir de 1 centavo, só com SKU e varejo', () => {
-    expect(precoDiferente({ sku: 'X', preco: 24.9, preco_varejo: 24.9 })).toBe(false);
-    expect(precoDiferente({ sku: 'X', preco: 24.91, preco_varejo: 24.9 })).toBe(true);
-    expect(precoDiferente({ sku: null, preco: 10, preco_varejo: 20 })).toBe(false);
-    expect(precoDiferente({ sku: 'X', preco: 10, preco_varejo: null })).toBe(false);
+    expect(precoDiferente({ sku: 'X', preco: 24.9, preco_ml_sncf: 24.9 })).toBe(false);
+    expect(precoDiferente({ sku: 'X', preco: 24.91, preco_ml_sncf: 24.9 })).toBe(true);
+    expect(precoDiferente({ sku: null, preco: 10, preco_ml_sncf: 20 })).toBe(false);
+    expect(precoDiferente({ sku: 'X', preco: 10, preco_ml_sncf: null })).toBe(false);
   });
   it('preço diferente conta por cima da situação', () => {
     const a = (recorte: string, preco_diferente: boolean) => ({ recorte, preco_diferente }) as AnuncioMl;

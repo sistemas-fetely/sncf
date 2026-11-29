@@ -1,11 +1,14 @@
 // F0 · Lê as planilhas "Modifique seus anúncios" do ML (Anúncios e Fichas técnicas) — 29/11/2026.
 // Sessão + acao.marketplace.sincronizar. Body: multipart (campo "arquivo") ou JSON { arquivo_base64, arquivo_nome }.
 // Grava só ml_planilha_leitura / ml_anuncio_planilha / ml_ficha_planilha (upsert por MLB).
+// F2 (29/11/2026): guarda o arquivo original em ml-planilhas/leituras/{leitura_id}/ (base do gerador)
+// e, na leitura de Anúncios, confere as gerações pendentes (ml_planilha_geracao).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import * as XLSX from "npm:xlsx@0.18.5";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { detectarTipo, lerAnuncios, lerFichas, type Abas } from "./parser.ts";
+import { conferirAlteracoes } from "./conferencia.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
@@ -61,12 +64,28 @@ Deno.serve(async (req) => {
     const resumo = { lidos: linhas.length, novos, alterados, sem_sku: semSku.length, fora_do_bling: foraBling.length, mlbs_fora_do_bling: foraBling.slice(0, 200), mlbs_sem_sku: semSku.slice(0, 200), abas: wb.SheetNames };
     const { data: leit, error: el } = await sb.from("ml_planilha_leitura").insert({ tipo, arquivo_nome: nome, lido_por: p.userId, total_linhas: linhas.length, resumo }).select("id,lido_em").single();
     if (el) throw new Error(`ml_planilha_leitura: ${el.message}`);
+    const caminho = `leituras/${leit.id}/${(nome ?? "planilha.xlsx").replace(/[^\w.\-]+/g, "_")}`;
+    const { error: eup } = await sb.storage.from("ml-planilhas").upload(caminho, bytes, { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", upsert: false });
+    if (eup) throw new Error(`Guardar o arquivo original: ${eup.message}`);
+    const { error: ep } = await sb.from("ml_planilha_leitura").update({ arquivo_path: caminho }).eq("id", leit.id);
+    if (ep) throw new Error(`ml_planilha_leitura.arquivo_path: ${ep.message}`);
     const agora = new Date().toISOString();
     for (let i = 0; i < linhas.length; i += 300) {
       const { error } = await sb.from(tabela).upsert(linhas.slice(i, i + 300).map((l) => ({ ...l, leitura_id: leit.id, atualizado_em: agora })), { onConflict: "mlb" });
       if (error) throw new Error(`${tabela}: ${error.message}`);
     }
-    return json({ ok: true, tipo, leitura_id: leit.id, lido_em: leit.lido_em, ...resumo });
+    let conferidas = 0;
+    if (tipo === "anuncios") {
+      const { data: gs, error: eg } = await sb.from("ml_planilha_geracao").select("id,alteracoes").is("conferida_leitura_id", null).neq("leitura_id", leit.id);
+      if (eg) throw new Error(`ml_planilha_geracao: ${eg.message}`);
+      const lidas = new Map(linhas.map((l: any) => [l.mlb, { mlb: l.mlb, preco: l.preco, estado: l.estado }]));
+      for (const g of gs ?? []) {
+        const { error } = await sb.from("ml_planilha_geracao").update({ alteracoes: conferirAlteracoes(g.alteracoes as any, lidas), conferida_leitura_id: leit.id, conferida_em: new Date().toISOString() }).eq("id", g.id);
+        if (error) throw new Error(`ml_planilha_geracao (conferência): ${error.message}`);
+        conferidas++;
+      }
+    }
+    return json({ ok: true, tipo, leitura_id: leit.id, geracoes_conferidas: conferidas, lido_em: leit.lido_em, ...resumo });
   } catch (e) {
     return json({ ok: false, erro: e instanceof Error ? e.message : String(e) }, 500);
   }

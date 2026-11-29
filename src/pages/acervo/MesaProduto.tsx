@@ -1,3 +1,4 @@
+import { formatBRL } from "@/lib/format-currency";
 import { Fragment, useEffect, useMemo, useState, type SetStateAction } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useEstadoTela, useFocoAoVoltar, useRestaurarScroll, montarFrom, resolverAcao, lerLista, escreverLista } from "@/lib/navegacao";
@@ -60,7 +61,7 @@ type LinhaUnida = Linha & Partial<ConcLinha> & {
   shopify_sku_diverge: boolean | null; shopify_status: string | null;
   ml_qtd_anuncios: number | null; ml_qtd_publicados: number | null; ml_qtd_pausados: number | null;
   ml_mlb: string | null; ml_titulo: string | null; ml_situacao_rotulo: string | null; ml_situacao_cor: string | null;
-  ml_preco: number | null; ml_preco_promocional: number | null; ml_url: string | null;
+  ml_preco: number | null; ml_preco_promocional: number | null; ml_preco_sncf?: number | null; ml_url: string | null;
 };
 type FacetaMesa = { valor: string; rotulo: string; contagem: number };
 type MesaResultado = {
@@ -118,7 +119,7 @@ const COLUNAS: ColDef[] = [
   { key:"falta_separada",rotulo:"Pendência separada",tipo:"chips" },
   // Mercado Livre (29/11/2026): leitura do espelho bling_anuncio via fn_mesa_produto; fora do padrão.
   { key:"ml_mlb",rotulo:"MLB",tipo:"ml" }, { key:"ml_titulo",rotulo:"Título no ML",tipo:"ml" },
-  { key:"ml_situacao_rotulo",rotulo:"Situação no ML",tipo:"ml" }, { key:"ml_preco",rotulo:"Preço no ML",tipo:"ml",direita:true },
+  { key:"ml_situacao_rotulo",rotulo:"Situação no ML",tipo:"ml" }, { key:"ml_preco",rotulo:"Preço no ML",tipo:"ml",direita:true }, { key:"ml_preco_sncf",rotulo:"Preço ML (SNCF)",tipo:"ml",direita:true },
   { key:"ml_fotos",rotulo:"Fotos no ML",tipo:"num",direita:true }, { key:"ml_visto_em",rotulo:"Lido do ML em",tipo:"datahora" },
 ];
 const ORDENAVEIS = new Set(["cod_cadastro","sku","nome_comercial","fase_ordem","pendencias","qtd_falta_proxima","qtd_divergencias","atualizado_em"]);
@@ -235,6 +236,7 @@ export default function MesaProduto() {
     if(key==="ml_titulo")return <span className="block max-w-64 truncate" title={l.ml_titulo??""}>{l.ml_titulo}</span>;
     if(key==="ml_situacao_rotulo")return <Selo estado={(["success","warning","destructive","info","muted"].includes(String(l.ml_situacao_cor))?l.ml_situacao_cor:"muted") as EstadoSelo}>{l.ml_situacao_rotulo??"—"}</Selo>;
     if(key==="ml_preco")return <span className="tabular-nums">{precoMlTexto(l.ml_preco,l.ml_preco_promocional)??"—"}</span>;
+    if(key==="ml_preco_sncf")return l.ml_preco_sncf==null?<span className="text-muted-foreground">—</span>:<span className="tabular-nums">{formatBRL(Number(l.ml_preco_sncf))}</span>;
     return null;
   }
   function celula(l:LinhaUnida,c:ColDef){if(c.key==="lojas")return <ChipsLojas lojas={lojas.data?.get(String(l.cod_cadastro??""))}/>;const v=l[c.key];if(c.tipo==="foto")return <MiniFoto url={l.foto_url??null} origem={l.foto_origem??null} nome={l.nome_comercial??l.sku} onAmpliar={(url,nome)=>setFotoAberta({url,nome})}/>;if(c.key==="foto_origem")return <span className={cn(!l.foto_origem&&"text-muted-foreground")}>{rotuloFotoOrigem(l.foto_origem)}</span>;if(c.tipo==="selos")return selos(l);if(c.tipo==="ml")return celulaMl(l,c.key);if(c.tipo==="fase")return <Badge>{String(v??l.fase??"—")}</Badge>;if(c.tipo==="chips"){if(c.key==="falta_proxima_fase"&&ultima(l))return <Tooltip><TooltipTrigger>—</TooltipTrigger><TooltipContent>produto já está na última fase — descontinuar é ação, não promoção</TooltipContent></Tooltip>;const campoFaltante=c.key==="falta_proxima_fase"||c.key==="falta_separada";return chips(Array.isArray(v)?v.map(String):null,campoFaltante);}if(c.tipo==="divergencias")return chipsDivergencia(l.divergencias);if(c.tipo==="bool")return v==null?<span className="text-muted-foreground">—</span>:v?<Check className="h-4 w-4 text-success"/>:<X className="h-4 w-4 text-destructive"/>;if(c.tipo==="datahora")return <span className="text-muted-foreground">{fmtDataHora(typeof v==="string"?v:null)}</span>;if(c.key==="pendencias"){if(!l.pendencias)return <span className="text-muted-foreground">—</span>;return <Link to={`/vendas/produto/conciliacao?q=${l.cod_cadastro}`} className="tabular-nums text-muted-foreground hover:text-foreground hover:underline">{l.pendencias}{(l.sistemas_pendencia??[]).length>0&&<span className="text-[11px] lowercase"> · {(l.sistemas_pendencia??[]).join(", ").toLowerCase()}</span>}</Link>;}if(c.key==="sugestao"){if(!l.situacao)return <span className="text-muted-foreground">—</span>;const s=situacaoPorSlug.get(l.situacao);return <Badge variant="outline" className={cn("font-normal",s?.tom?TOM_SITUACAO[s.tom]:undefined)}>{rotuloSituacao(l.situacao)}</Badge>;}if(c.tipo==="num"){if(c.key==="qtd_falta_proxima"&&ultima(l))return <Tooltip><TooltipTrigger>—</TooltipTrigger><TooltipContent>produto já está na última fase — descontinuar é ação, não promoção</TooltipContent></Tooltip>;return v==null?<span className="text-muted-foreground">—</span>:<span className={cn("tabular-nums",c.key==="qtd_falta_proxima"&&Number(v)===0&&"text-success-strong")}>{fmtNum(Number(v))}</span>;}if(!temValor(v)){const nome=c.key==="cod_bling"?"Bling":c.key==="cod_shopify"?"Shopify":c.key==="cod_xpm"?"XPM":null;return nome?<Tooltip><TooltipTrigger><span className="text-muted-foreground">—</span></TooltipTrigger><TooltipContent>não encontrado no {nome}</TooltipContent></Tooltip>:<span className="text-muted-foreground">—</span>;}const texto=String(v);if(c.key==="cod_cadastro")return <span className="inline-flex flex-col leading-tight"><Link to={`/vendas/produto/ficha/${encodeURIComponent(texto)}`} state={{from:montarFrom(location.pathname,location.search,texto),fromLabel:"Central do Produto"}} className="font-mono font-medium hover:underline">{texto}</Link>{l.sku&&<span className="font-mono text-[11px] text-muted-foreground">{l.sku}</span>}</span>;if(c.key==="cod_bling")return <span className="block min-w-56 whitespace-normal">{texto}</span>;if(c.key==="cod_shopify"||c.key==="cod_xpm")return <span className={cn("block max-w-44 truncate",c.key==="cod_shopify"&&l.shopify_sku_diverge&&"text-warning-strong")}>{texto}</span>;return <span>{texto}</span>;}

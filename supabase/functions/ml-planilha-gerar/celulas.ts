@@ -1,0 +1,122 @@
+// F2 · Edição cirúrgica da planilha "Modifique seus anúncios" do ML (29/11/2026).
+// Princípio: devolver A MESMA planilha que o Flávio baixou, com só as células pedidas alteradas.
+// Nunca regrava o xlsx com biblioteca (perderia validações/abas ocultas): abre o zip, edita só o
+// XML da aba "Anúncios" (sheetN.xml) e copia todas as outras entradas do zip sem tocar no conteúdo.
+// Coluna pela chave da linha 1 (nunca posição); linha pela posição gravada na leitura, conferindo o MLB.
+import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "npm:fflate@0.8.2";
+
+export type CampoMl = "PRICE" | "STATUS";
+export interface Alteracao { mlb: string; campo: CampoMl; valor: string | number; linha: number }
+export interface Resultado { bytes: Uint8Array; antes: Record<string, string | null> }
+
+const ABA = "Anúncios";
+const xmlUnesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&amp;/g, "&");
+const xmlEsc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const textoSi = (si: string) => [...si.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => xmlUnesc(m[1])).join("");
+
+export function colParaNum(col: string) { let n = 0; for (const ch of col) n = n * 26 + (ch.charCodeAt(0) - 64); return n; }
+export function numParaCol(n: number) { let s = ""; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+function caminhoAba(arqs: Record<string, Uint8Array>, nome: string): string {
+  const wb = strFromU8(arqs["xl/workbook.xml"] ?? new Uint8Array());
+  const m = [...wb.matchAll(/<sheet\b[^>]*>/g)].map((x) => x[0]).find((t) => xmlUnesc(/\bname="([^"]*)"/.exec(t)?.[1] ?? "").trim() === nome);
+  if (!m) throw new Error(`Aba "${nome}" não encontrada no arquivo original.`);
+  const rid = /\br:id="([^"]+)"/.exec(m)?.[1];
+  const rels = strFromU8(arqs["xl/_rels/workbook.xml.rels"] ?? new Uint8Array());
+  const rel = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((x) => x[0]).find((t) => new RegExp(`\\bId="${rid}"`).test(t));
+  const alvo = rel && /\bTarget="([^"]+)"/.exec(rel)?.[1];
+  if (!alvo) throw new Error(`Aba "${nome}": relação ${rid} sem destino em workbook.xml.rels.`);
+  const p = alvo.startsWith("/") ? alvo.slice(1) : `xl/${alvo}`;
+  if (!arqs[p]) throw new Error(`Aba "${nome}": arquivo ${p} ausente no zip.`);
+  return p;
+}
+
+export function lerSharedStrings(arqs: Record<string, Uint8Array>): string[] {
+  const x = arqs["xl/sharedStrings.xml"]; if (!x) return [];
+  return [...strFromU8(x).matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textoSi(m[1]));
+}
+/** Todos os textos de uma aba (para conferir os valores aceitos em dropdown_options_hidden). */
+export function textosDaAba(arqs: Record<string, Uint8Array>, nome: string): Set<string> {
+  const ss = lerSharedStrings(arqs); const out = new Set<string>();
+  const xml = strFromU8(arqs[caminhoAba(arqs, nome)]);
+  for (const c of xml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) { const v = valorCelula(c[1], c[2] ?? "", ss); if (v != null) out.add(v.trim()); }
+  return out;
+}
+function valorCelula(attrs: string, corpo: string, ss: string[]): string | null {
+  const t = /\bt="([^"]+)"/.exec(attrs)?.[1];
+  if (t === "inlineStr") { const is = /<is>([\s\S]*?)<\/is>/.exec(corpo); return is ? textoSi(is[1]) : null; }
+  const v = /<v>([\s\S]*?)<\/v>/.exec(corpo)?.[1];
+  if (v == null) return null;
+  if (t === "s") return ss[Number(v)] ?? null;
+  return xmlUnesc(v);
+}
+function linhaXml(xml: string, n: number): { ini: number; fim: number; txt: string } | null {
+  const re = new RegExp(`<row\\b[^>]*\\br="${n}"[^>]*?(?:/>|>[\\s\\S]*?</row>)`);
+  const m = re.exec(xml); return m ? { ini: m.index, fim: m.index + m[0].length, txt: m[0] } : null;
+}
+function celulasDaLinha(row: string) {
+  return [...row.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map((m) => ({ txt: m[0], attrs: m[1], corpo: m[2] ?? "", ref: /\br="([A-Z]+)(\d+)"/.exec(m[1])?.[1] ?? "" }));
+}
+
+/** Aplica as alterações e devolve o novo xlsx + os valores anteriores (chave `${mlb}|${campo}`). FAIL-LOUD. */
+export function aplicarAlteracoes(orig: Uint8Array, alts: Alteracao[], valoresStatus: Set<string>): Resultado {
+  const arqs = unzipSync(orig);
+  const ss = lerSharedStrings(arqs);
+  const path = caminhoAba(arqs, ABA);
+  let xml = strFromU8(arqs[path]);
+  const r1 = linhaXml(xml, 1); if (!r1) throw new Error(`Aba "${ABA}": linha 1 (chaves) ausente.`);
+  const colDe = new Map<string, string>();
+  for (const c of celulasDaLinha(r1.txt)) { const v = valorCelula(c.attrs, c.corpo, ss)?.trim(); if (v && !colDe.has(v)) colDe.set(v, c.ref); }
+  for (const k of ["ITEM_ID", "PRICE", "STATUS"]) if (!colDe.has(k)) throw new Error(`Aba "${ABA}": falta a chave ${k} na linha 1.`);
+  const antes: Record<string, string | null> = {};
+  const vistos = new Set<string>();
+  for (const a of alts) {
+    const chave = `${a.mlb}|${a.campo}`;
+    if (vistos.has(chave)) throw new Error(`Alteração repetida: ${chave}.`); vistos.add(chave);
+    if (!Number.isInteger(a.linha) || a.linha < 2) throw new Error(`${a.mlb}: linha da planilha inválida (${a.linha}).`);
+    const row = linhaXml(xml, a.linha); if (!row) throw new Error(`${a.mlb}: linha ${a.linha} não existe na aba "${ABA}".`);
+    const cels = celulasDaLinha(row.txt);
+    const idCel = cels.find((c) => c.ref === colDe.get("ITEM_ID"));
+    const mlbLido = idCel ? valorCelula(idCel.attrs, idCel.corpo, ss)?.trim() : null;
+    if (mlbLido !== a.mlb) throw new Error(`Linha ${a.linha}: esperava o anúncio ${a.mlb}, a planilha tem ${mlbLido ?? "(vazio)"} — arquivo não corresponde à leitura.`);
+    const col = colDe.get(a.campo)!;
+    const ref = `${col}${a.linha}`;
+    let novaCel: string;
+    const alvo = cels.find((c) => c.ref === col);
+    const s = alvo ? /\bs="(\d+)"/.exec(alvo.attrs)?.[0] : undefined;
+    const sAttr = s ? ` ${s}` : "";
+    if (a.campo === "PRICE") {
+      const n = Number(a.valor);
+      if (!Number.isFinite(n) || n <= 0) throw new Error(`${a.mlb}: preço inválido (${a.valor}).`);
+      novaCel = `<c r="${ref}"${sAttr}><v>${n.toFixed(2)}</v></c>`;
+    } else {
+      const v = String(a.valor);
+      if (!valoresStatus.has(v)) throw new Error(`${a.mlb}: estado "${v}" não está entre os valores da planilha (${[...valoresStatus].join(", ")}).`);
+      const idx = ss.indexOf(v);
+      novaCel = idx >= 0 ? `<c r="${ref}"${sAttr} t="s"><v>${idx}</v></c>` : `<c r="${ref}"${sAttr} t="inlineStr"><is><t>${xmlEsc(v)}</t></is></c>`;
+    }
+    antes[chave] = alvo ? valorCelula(alvo.attrs, alvo.corpo, ss) : null;
+    let novaLinha: string;
+    if (alvo) novaLinha = row.txt.replace(alvo.txt, () => novaCel);
+    else {
+      const n = colParaNum(col);
+      const depois = cels.find((c) => colParaNum(c.ref) > n);
+      if (row.txt.endsWith("/>")) novaLinha = row.txt.replace(/\/>$/, () => `>${novaCel}</row>`);
+      else novaLinha = depois ? row.txt.replace(depois.txt, () => novaCel + depois.txt) : row.txt.replace(/<\/row>$/, () => `${novaCel}</row>`);
+    }
+    xml = xml.slice(0, row.ini) + novaLinha + xml.slice(row.fim);
+  }
+  const saida: Zippable = {};
+  for (const [nome, dados] of Object.entries(arqs)) saida[nome] = nome === path ? strToU8(xml) : dados;
+  return { bytes: zipSync(saida, { level: 6 }), antes };
+}
+
+/** Valores de STATUS aceitos: só "Ativo"/"Inativo", e só se aparecem em dropdown_options_hidden. */
+export const STATUS_SNCF = ["Ativo", "Inativo"];
+export function valoresStatusDaPlanilha(orig: Uint8Array): Set<string> {
+  const arqs = unzipSync(orig);
+  const t = textosDaAba(arqs, "dropdown_options_hidden");
+  const ok = new Set(STATUS_SNCF.filter((v) => t.has(v)));
+  if (!ok.size) throw new Error(`A aba dropdown_options_hidden não traz "Ativo"/"Inativo"; valores encontrados: ${[...t].slice(0, 30).join(", ")}.`);
+  return ok;
+}

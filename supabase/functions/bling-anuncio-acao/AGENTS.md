@@ -1,1 +1,2 @@
 - Bling listing writes go only through `bling-anuncio-acao` (dry_run default, PUT body rebuilt from the full GET by tested `montador.ts`), because the PUT replaces the resource.
+- Abandoned 29/11/2026: ML listings are changed only through the ML spreadsheet (`ml-planilha-gerar`); keep this edge without UI or callers.

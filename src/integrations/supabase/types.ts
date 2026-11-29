@@ -6882,33 +6882,48 @@ export type Database = {
           atualizado_em: string
           centro_id: string
           criado_em: string
+          escolha_automatica: boolean
+          exclusivo: boolean
           id: string
           loja_bling_id: number
+          metodo_envio: string | null
+          modal_codigo: string | null
           observacao: string | null
           prefixo_cep: string | null
           prioridade: number
+          servico_correios: string | null
         }
         Insert: {
           ativo?: boolean
           atualizado_em?: string
           centro_id: string
           criado_em?: string
+          escolha_automatica?: boolean
+          exclusivo?: boolean
           id?: string
           loja_bling_id: number
+          metodo_envio?: string | null
+          modal_codigo?: string | null
           observacao?: string | null
           prefixo_cep?: string | null
           prioridade?: number
+          servico_correios?: string | null
         }
         Update: {
           ativo?: boolean
           atualizado_em?: string
           centro_id?: string
           criado_em?: string
+          escolha_automatica?: boolean
+          exclusivo?: boolean
           id?: string
           loja_bling_id?: number
+          metodo_envio?: string | null
+          modal_codigo?: string | null
           observacao?: string | null
           prefixo_cep?: string | null
           prioridade?: number
+          servico_correios?: string | null
         }
         Relationships: [
           {
@@ -56180,6 +56195,7 @@ export type Database = {
       }
       ml_anuncio_planilha: {
         Row: {
+          aba_planilha: string | null
           atacado: Json | null
           atualizado_em: string
           categoria: string | null
@@ -56196,6 +56212,7 @@ export type Database = {
           forma_entrega: string | null
           garantia: Json | null
           leitura_id: string | null
+          linha_planilha: number | null
           mlb: string
           preco: number | null
           preco_promocional: number | null
@@ -56205,6 +56222,7 @@ export type Database = {
           titulo: string | null
         }
         Insert: {
+          aba_planilha?: string | null
           atacado?: Json | null
           atualizado_em?: string
           categoria?: string | null
@@ -56221,6 +56239,7 @@ export type Database = {
           forma_entrega?: string | null
           garantia?: Json | null
           leitura_id?: string | null
+          linha_planilha?: number | null
           mlb: string
           preco?: number | null
           preco_promocional?: number | null
@@ -56230,6 +56249,7 @@ export type Database = {
           titulo?: string | null
         }
         Update: {
+          aba_planilha?: string | null
           atacado?: Json | null
           atualizado_em?: string
           categoria?: string | null
@@ -56246,6 +56266,7 @@ export type Database = {
           forma_entrega?: string | null
           garantia?: Json | null
           leitura_id?: string | null
+          linha_planilha?: number | null
           mlb?: string
           preco?: number | null
           preco_promocional?: number | null
@@ -56314,9 +56335,58 @@ export type Database = {
           },
         ]
       }
+      ml_planilha_geracao: {
+        Row: {
+          alteracoes: Json
+          arquivo_path: string | null
+          conferida_em: string | null
+          conferida_leitura_id: string | null
+          gerado_em: string
+          gerado_por: string | null
+          id: string
+          leitura_id: string
+        }
+        Insert: {
+          alteracoes: Json
+          arquivo_path?: string | null
+          conferida_em?: string | null
+          conferida_leitura_id?: string | null
+          gerado_em?: string
+          gerado_por?: string | null
+          id?: string
+          leitura_id: string
+        }
+        Update: {
+          alteracoes?: Json
+          arquivo_path?: string | null
+          conferida_em?: string | null
+          conferida_leitura_id?: string | null
+          gerado_em?: string
+          gerado_por?: string | null
+          id?: string
+          leitura_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ml_planilha_geracao_conferida_leitura_id_fkey"
+            columns: ["conferida_leitura_id"]
+            isOneToOne: false
+            referencedRelation: "ml_planilha_leitura"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ml_planilha_geracao_leitura_id_fkey"
+            columns: ["leitura_id"]
+            isOneToOne: false
+            referencedRelation: "ml_planilha_leitura"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ml_planilha_leitura: {
         Row: {
           arquivo_nome: string | null
+          arquivo_path: string | null
           id: string
           lido_em: string
           lido_por: string | null
@@ -56326,6 +56396,7 @@ export type Database = {
         }
         Insert: {
           arquivo_nome?: string | null
+          arquivo_path?: string | null
           id?: string
           lido_em?: string
           lido_por?: string | null
@@ -56335,6 +56406,7 @@ export type Database = {
         }
         Update: {
           arquivo_nome?: string | null
+          arquivo_path?: string | null
           id?: string
           lido_em?: string
           lido_por?: string | null
@@ -89133,6 +89205,9 @@ export type Database = {
           cod_cadastro: string
           loja: string
           origem: string
+          preco: number | null
+          preco_atualizado_em: string | null
+          preco_atualizado_por: string | null
           sku: string
           vende: boolean
         }
@@ -89141,6 +89216,9 @@ export type Database = {
           cod_cadastro: string
           loja: string
           origem: string
+          preco?: number | null
+          preco_atualizado_em?: string | null
+          preco_atualizado_por?: string | null
           sku: string
           vende: boolean
         }
@@ -89149,6 +89227,9 @@ export type Database = {
           cod_cadastro?: string
           loja?: string
           origem?: string
+          preco?: number | null
+          preco_atualizado_em?: string | null
+          preco_atualizado_por?: string | null
           sku?: string
           vende?: boolean
         }
@@ -153241,6 +153322,7 @@ export type Database = {
           id: number | null
           nome_comercial: string | null
           preco: number | null
+          preco_ml_sncf: number | null
           preco_varejo: number | null
           sku: string | null
           titulo: string | null
@@ -164004,6 +164086,7 @@ export type Database = {
           nome_comercial: string | null
           preco: number | null
           preco_diferente: boolean | null
+          preco_ml_sncf: number | null
           preco_promocional: number | null
           preco_varejo: number | null
           produto_bling_id: number | null
@@ -164011,6 +164094,7 @@ export type Database = {
           qtd_imagens: number | null
           qtd_variacoes: number | null
           recorte: string | null
+          sem_preco_ml: boolean | null
           situacao: number | null
           situacao_cor: string | null
           situacao_rotulo: string | null
@@ -192687,14 +192771,14 @@ export type Database = {
           },
           {
             foreignKeyName: "tarefas_status_fkey"
-            columns: ["bloqueada_status"]
+            columns: ["bloqueador_status"]
             isOneToOne: false
             referencedRelation: "tarefa_status_dim"
             referencedColumns: ["codigo"]
           },
           {
             foreignKeyName: "tarefas_status_fkey"
-            columns: ["bloqueador_status"]
+            columns: ["bloqueada_status"]
             isOneToOne: false
             referencedRelation: "tarefa_status_dim"
             referencedColumns: ["codigo"]
@@ -207167,6 +207251,10 @@ export type Database = {
       fn_produto_foto_url: {
         Args: { p_colecao: string; p_cor: string }
         Returns: string
+      }
+      fn_produto_loja_definir_preco: {
+        Args: { p_loja_slug: string; p_preco: number; p_sku: string }
+        Returns: Json
       }
       fn_produto_resolver_nome: {
         Args: { p_dry_run?: boolean; p_itens: Json }

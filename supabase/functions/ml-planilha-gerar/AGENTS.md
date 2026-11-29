@@ -1,0 +1,1 @@
+- ML listing changes go only through the ML spreadsheet: `ml-planilha-gerar` edits cells inside the original xlsx zip (tested `celulas.ts`; key from row 1, row from `ml_anuncio_planilha.linha_planilha`, MLB re-checked), never rebuilds the file, so hidden sheets and validations survive; Bling writes to listings are abandoned (29/11/2026).

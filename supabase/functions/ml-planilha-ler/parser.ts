@@ -44,6 +44,7 @@ export interface LinhaAnuncio {
   condicao: string | null; descricao: string | null; forma_entrega: string | null; custo_envio: string | null;
   tipo_anuncio: string | null; estado: string | null; garantia: Record<string, string | null>; categoria: string | null;
   envio_altura_cm: number | null; envio_largura_cm: number | null; envio_profundidade_cm: number | null; envio_peso_kg: number | null;
+  aba_planilha: string; linha_planilha: number; // posição real (1-based) — base do gerador F2
 }
 
 export function lerAnuncios(abas: Abas): LinhaAnuncio[] {
@@ -53,8 +54,11 @@ export function lerAnuncios(abas: Abas): LinhaAnuncio[] {
   const ix = indice(m[0] ?? [], CHAVES_ANUNCIOS, nome);
   const g = (r: unknown[], k: string) => (ix.has(k) ? r[ix.get(k)!] : null);
   const out: LinhaAnuncio[] = [];
-  for (const r of m.slice(6)) {
+  for (let i = 6; i < m.length; i++) {
+    const r = m[i] ?? [];
     const mlb = vazio(g(r, "ITEM_ID")); if (!mlb) continue;
+    const rn = (r as any).__rowNum__;
+    const linha_planilha = typeof rn === "number" ? rn + 1 : i + 1;
     const atacado: { qtd: number; preco: number }[] = [];
     for (let i = 1; i <= 5; i++) {
       const q = numero(g(r, `TIERED_PRICING_QUANTITY_${i}`)), p = numero(g(r, `TIERED_PRICING_PRICE_${i}`));
@@ -69,6 +73,7 @@ export function lerAnuncios(abas: Abas): LinhaAnuncio[] {
       categoria: vazio(g(r, "CATEGORY")),
       envio_altura_cm: numero(g(r, "SHIPPING_HEIGHT")), envio_largura_cm: numero(g(r, "SHIPPING_WIDTH")),
       envio_profundidade_cm: numero(g(r, "SHIPPING_DEPTH")), envio_peso_kg: numero(g(r, "SHIPPING_WEIGHT")),
+      aba_planilha: nome, linha_planilha,
     });
   }
   return out;

@@ -13,7 +13,7 @@ export interface AnuncioMl {
   id: number; titulo: string | null; anuncio_loja_id: string | null; situacao: number | null;
   situacao_rotulo: string | null; situacao_cor: string | null; preco: number | null; preco_varejo: number | null;
   diferenca_preco: number | null; sku: string | null; cod_cadastro: string | null; nome_comercial: string | null;
-  url_ml: string | null; recorte: string; preco_diferente: boolean; preco_promocional?: number | null; qtd_imagens: number | null; visto_em: string;
+  url_ml: string | null; recorte: string; preco_diferente: boolean; preco_ml_sncf?: number | null; sem_preco_ml?: boolean; preco_promocional?: number | null; qtd_imagens: number | null; visto_em: string;
 }
 /** Mesma regra da view (para teste e conferência): sem SKU vence tudo; depois situação. */
 export function recorteDoAnuncio(a: { sku: string | null; situacao: number | null }): string {
@@ -24,8 +24,9 @@ export function recorteDoAnuncio(a: { sku: string | null; situacao: number | nul
   if (a.situacao === 2) return 'revisao';
   return 'outro';
 }
-export function precoDiferente(a: { sku: string | null; preco: number | null; preco_varejo: number | null }) {
-  return !!a.sku && a.preco_varejo != null && a.preco != null && Math.abs(Number(a.preco) - Number(a.preco_varejo)) >= 0.01;
+export function precoDiferente(a: { sku: string | null; preco: number | null; preco_ml_sncf: number | null }) {
+  // 29/11/2026: referência = Preço ML do SNCF (produto_loja.preco da loja ml), não mais o varejo.
+  return !!a.sku && a.preco_ml_sncf != null && a.preco != null && Math.abs(Number(a.preco) - Number(a.preco_ml_sncf)) >= 0.01;
 }
 /** "Preço diferente" é sobreposição (atravessa situações); os demais são o recorte da view. */
 export function noRecorte(a: AnuncioMl, r: RecorteMl) {

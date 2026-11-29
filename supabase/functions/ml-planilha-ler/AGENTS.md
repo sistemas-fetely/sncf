@@ -1,1 +1,2 @@
 - ML "Modifique seus anúncios" spreadsheets are read only here (tested `parser.ts`, keys from row 1, never positions) into `ml_*_planilha`; nothing else is written.
+- The original file is stored in bucket `ml-planilhas` (leituras/{leitura_id}/) before the rows are trusted, and an Anúncios read confers pending `ml_planilha_geracao` with tested `conferencia.ts`.

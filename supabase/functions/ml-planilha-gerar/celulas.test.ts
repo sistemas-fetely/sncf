@@ -1,0 +1,58 @@
+import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
+import * as XLSX from "npm:xlsx@0.18.5";
+import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
+import { lerAnuncios, type Abas } from "../ml-planilha-ler/parser.ts";
+import { conferirAlteracoes } from "../ml-planilha-ler/conferencia.ts";
+import { aplicarAlteracoes, valoresStatusDaPlanilha } from "./celulas.ts";
+import { planilhaExemplo } from "./fixture.ts";
+
+function ler(bytes: Uint8Array) {
+  const wb = XLSX.read(bytes, { type: "array" });
+  const abas: Abas = {};
+  for (const n of wb.SheetNames) abas[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) as unknown[][];
+  return { wb, linhas: lerAnuncios(abas) };
+}
+
+Deno.test("leitor grava a posição real de cada linha", () => {
+  const { linhas } = ler(planilhaExemplo());
+  assertEquals(linhas.map((l) => [l.mlb, l.aba_planilha, l.linha_planilha]), [["MLB111", "Anúncios", 7], ["MLB222", "Anúncios", 8]]);
+});
+
+Deno.test("altera só 1 PRICE e 1 STATUS; resto, abas ocultas e validações preservados", () => {
+  const orig = planilhaExemplo();
+  const st = valoresStatusDaPlanilha(orig);
+  assertEquals([...st], ["Ativo", "Inativo"]);
+  const r = aplicarAlteracoes(orig, [{ mlb: "MLB111", campo: "PRICE", valor: 8.5, linha: 7 }, { mlb: "MLB222", campo: "STATUS", valor: "Inativo", linha: 8 }], st);
+  assertEquals(r.antes, { "MLB111|PRICE": "9.9", "MLB222|STATUS": "Ativo" });
+  const a = ler(orig).linhas, b = ler(r.bytes).linhas;
+  const dif: string[] = [];
+  a.forEach((la, i) => { for (const k of Object.keys(la) as (keyof typeof la)[]) if (JSON.stringify(la[k]) !== JSON.stringify(b[i][k])) dif.push(`${la.mlb}.${k}`); });
+  assertEquals(dif.sort(), ["MLB111.preco", "MLB222.estado"]);
+  assertEquals(b[0].preco, 8.5); assertEquals(b[1].estado, "Inativo");
+  const { wb } = ler(r.bytes);
+  assertEquals(wb.SheetNames, ["Anúncios", "Ajuda", "hidden", "dropdown_options_hidden"]);
+  const zo = unzipSync(orig), zn = unzipSync(r.bytes);
+  assertEquals(Object.keys(zn).sort(), Object.keys(zo).sort());
+  for (const k of Object.keys(zo)) if (k !== "xl/worksheets/sheet1.xml") assertEquals(zn[k], zo[k], `entrada ${k} mudou`);
+  const s1 = strFromU8(zn["xl/worksheets/sheet1.xml"]);
+  assert(s1.includes('<dataValidation type="list" sqref="F7:F1000">'));
+  assert(s1.includes('<col min="1" max="1" width="18" customWidth="1"/>'));
+  assert(s1.includes('<c r="E7" s="2"><v>8.50</v></c>'), "preço com 2 casas e estilo preservado");
+  assert(strFromU8(zn["xl/workbook.xml"]).includes('name="dropdown_options_hidden" sheetId="4" state="hidden"'));
+});
+
+Deno.test("MLB fora de posição → erro", () => {
+  assertThrows(() => aplicarAlteracoes(planilhaExemplo(), [{ mlb: "MLB111", campo: "PRICE", valor: 8, linha: 8 }], new Set()), Error, "esperava o anúncio MLB111");
+});
+Deno.test("STATUS fora dos valores da planilha → erro", () => {
+  assertThrows(() => aplicarAlteracoes(planilhaExemplo(), [{ mlb: "MLB111", campo: "STATUS", valor: "Pausado", linha: 7 }], new Set(["Ativo", "Inativo"])), Error, "não está entre os valores");
+});
+
+Deno.test("conferência na leitura seguinte", () => {
+  const r = conferirAlteracoes([
+    { mlb: "MLB111", campo: "PRICE", valor: 8.5, status: "pedida" },
+    { mlb: "MLB222", campo: "STATUS", valor: "Inativo", status: "pedida" },
+    { mlb: "MLB333", campo: "PRICE", valor: 5, status: "pedida" },
+  ], new Map([["MLB111", { mlb: "MLB111", preco: 8.5, estado: "Ativo" }], ["MLB222", { mlb: "MLB222", preco: 24.9, estado: "Ativo" }]]));
+  assertEquals(r.map((x) => x.status), ["confirmada", "nao_confirmada", "nao_confirmada"]);
+});
