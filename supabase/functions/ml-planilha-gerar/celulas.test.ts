@@ -18,6 +18,26 @@ Deno.test("leitor grava a posição real de cada linha", () => {
   assertEquals(linhas.map((l) => [l.mlb, l.aba_planilha, l.linha_planilha]), [["MLB111", "Anúncios", 7], ["MLB222", "Anúncios", 8]]);
 });
 
+Deno.test("xlsx sem coluna SKU lê e gera PRICE/STATUS normalmente", () => {
+  const orig = planilhaExemplo(["SKU"]);
+  assertEquals(ler(orig).linhas.map((l) => l.sku), [null, null]);
+  const r = aplicarAlteracoes(orig, [{ mlb: "MLB111", campo: "PRICE", valor: 8.5, linha: 7 }, { mlb: "MLB222", campo: "STATUS", valor: "Inativo", linha: 8 }], valoresStatusDaPlanilha(orig));
+  assertEquals(ler(r.bytes).linhas.map((l) => [l.sku, l.preco, l.estado]), [[null, 8.5, "Ativo"], [null, 24.9, "Inativo"]]);
+  const antes = unzipSync(orig), depois = unzipSync(r.bytes);
+  for (const k of Object.keys(antes)) if (k !== "xl/worksheets/sheet1.xml") assertEquals(depois[k], antes[k]);
+});
+Deno.test("gerador exige apenas ITEM_ID e os campos pedidos", () => {
+  const preco = aplicarAlteracoes(planilhaExemplo(["STATUS", "SKU"]), [{ mlb: "MLB111", campo: "PRICE", valor: 8.5, linha: 7 }], new Set());
+  assertEquals(preco.antes, { "MLB111|PRICE": "9.9" });
+  const estado = aplicarAlteracoes(planilhaExemplo(["PRICE", "SKU"]), [{ mlb: "MLB111", campo: "STATUS", valor: "Inativo", linha: 7 }], new Set(["Ativo", "Inativo"]));
+  assertEquals(estado.antes, { "MLB111|STATUS": "Ativo" });
+});
+Deno.test("gerador: chave obrigatória ausente informa as chaves presentes", () => {
+  const erro = assertThrows(() => aplicarAlteracoes(planilhaExemplo(["PRICE"]), [{ mlb: "MLB111", campo: "PRICE", valor: 8, linha: 7 }], new Set()), Error, "falta a chave PRICE");
+  assertEquals(erro.message.includes("Chaves presentes: ITEM_ID, SKU, TITLE, QUANTITY, STATUS, LISTING_TYPE, CATEGORY"), true);
+  assertThrows(() => aplicarAlteracoes(planilhaExemplo(["ITEM_ID"]), [{ mlb: "MLB111", campo: "PRICE", valor: 8, linha: 7 }], new Set()), Error, "falta a chave ITEM_ID");
+});
+
 Deno.test("altera só 1 PRICE e 1 STATUS; resto, abas ocultas e validações preservados", () => {
   const orig = planilhaExemplo();
   const st = valoresStatusDaPlanilha(orig);

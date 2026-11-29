@@ -62,6 +62,7 @@ export function LerPlanilhaMl() {
           {resultados.map(r => <div key={r.leitura_id} className="rounded-md border p-2 text-xs">
             <div className="font-medium">{ROTULO[r.tipo as keyof typeof ROTULO]} · {r.arquivo}</div>
             <div>{r.lidos} lidos · {r.novos} novos · {r.alterados} alterados · {r.sem_sku} sem SKU · {r.fora_do_bling} fora do Bling</div>
+            {Array.isArray(r.avisos) && r.avisos.map((aviso: string) => <div key={aviso} className="mt-1 break-words text-muted-foreground">Aviso: {aviso}</div>)}
           </div>)}
         </div>
         <DialogFooter>

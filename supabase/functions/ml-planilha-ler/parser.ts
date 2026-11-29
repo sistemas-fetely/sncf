@@ -5,8 +5,10 @@
 export type Matriz = unknown[][];
 export type Abas = Record<string, Matriz>;
 
-export const CHAVES_ANUNCIOS = ["ITEM_ID", "SKU", "TITLE", "QUANTITY", "PRICE", "STATUS", "LISTING_TYPE", "CATEGORY"];
-export const CHAVES_FICHAS = ["ID", "SKU", "DOMAIN_ID", "CATEGORY_ID", "TITLE"];
+export const CHAVES_ANUNCIOS = ["ITEM_ID", "PRICE", "STATUS"];
+export const CHAVES_FICHAS = ["ID", "DOMAIN_ID"];
+const OPCIONAIS_ANUNCIOS = ["FAMILY_ID", "PRODUCT_NUMBER", "SKU", "TITLE", "QUANTITY", "SALE_PRICE", "CONDITION", "DESCRIPTION", "SHIPPING_METHOD", "SHIPPING_COST_MARKETPLACE", "LISTING_TYPE", "CATEGORY", "WARRANTY_TYPE", "WARRANTY_TIME", "WARRANTY_TIME_UNIT", "SHIPPING_HEIGHT", "SHIPPING_WIDTH", "SHIPPING_DEPTH", "SHIPPING_WEIGHT", ...Array.from({ length: 5 }, (_, i) => [`TIERED_PRICING_QUANTITY_${i + 1}`, `TIERED_PRICING_PRICE_${i + 1}`]).flat()];
+const OPCIONAIS_FICHAS = ["FAMILY_ID", "PRODUCT_NUMBER", "SKU", "CATEGORY_ID", "TITLE"];
 const FIXAS_FICHA = new Set(["FAMILY_ID", "ID", "PRODUCT_NUMBER", "SKU", "VARIATION_ID", "DOMAIN_ID", "CATEGORY_ID", "PARENT_CATEGORY_ID", "TITLE"]);
 const IGNORAR = new Set(["ajuda", "hidden"]);
 
@@ -34,8 +36,26 @@ function indice(cab: unknown[], obrig: string[], aba: string) {
   const ix = new Map<string, number>();
   cab.forEach((c, i) => { const k = String(c ?? "").trim(); if (k && !ix.has(k)) ix.set(k, i); });
   const falta = obrig.filter((k) => !ix.has(k));
-  if (falta.length) throw new Error(`Aba "${aba}": falta a chave ${falta.join(", ")} na linha 1.`);
+  if (falta.length) throw new Error(`Aba "${aba}": falta a chave ${falta.join(", ")} na linha 1. Chaves presentes: ${[...ix.keys()].join(", ") || "(nenhuma)"}.`);
   return ix;
+}
+
+export function colunasAusentes(abas: Abas, tipo: "anuncios" | "fichas"): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [nome, matriz] of Object.entries(abas)) {
+    if (tipo === "anuncios" ? nome.trim() !== "Anúncios" : IGNORAR.has(nome.trim().toLowerCase())) continue;
+    const presentes = new Set((matriz[0] ?? []).map((c) => String(c ?? "").trim()).filter(Boolean));
+    if (!presentes.size) continue;
+    const faltantes = (tipo === "anuncios" ? OPCIONAIS_ANUNCIOS : OPCIONAIS_FICHAS).filter((k) => !presentes.has(k));
+    if (faltantes.length) out[nome] = faltantes;
+  }
+  return out;
+}
+
+/** A coluna ausente não apaga o vínculo: o MLB exato resolve o SKU pelo espelho. */
+export function resolverSkuAusente<T extends { mlb: string; sku: string | null; aba_planilha?: string; categoria_aba?: string }>(linhas: T[], ausentes: Record<string, string[]>, espelho: Map<string, string | null>): T[] {
+  return linhas.map((l) => ausentes[l.aba_planilha ?? l.categoria_aba ?? ""]?.includes("SKU")
+    ? { ...l, sku: espelho.get(l.mlb) ?? null } : l);
 }
 
 export interface LinhaAnuncio {
@@ -52,7 +72,7 @@ export function lerAnuncios(abas: Abas): LinhaAnuncio[] {
   if (!nome) throw new Error('Aba "Anúncios" não encontrada.');
   const m = abas[nome];
   const ix = indice(m[0] ?? [], CHAVES_ANUNCIOS, nome);
-  const g = (r: unknown[], k: string) => (ix.has(k) ? r[ix.get(k)!] : null);
+  const g = (r: unknown[], k: string) => { const i = ix.get(k); return i === undefined ? null : r[i]; };
   const out: LinhaAnuncio[] = [];
   for (let i = 6; i < m.length; i++) {
     const r = m[i] ?? [];
@@ -93,7 +113,7 @@ export function lerFichas(abas: Abas): LinhaFicha[] {
     if (!cab.length || cab.every((c) => !c)) continue;
     const ix = indice(cab, CHAVES_FICHAS, nome);
     const tipos = m[1] ?? [], rotulos = m[3] ?? [];
-    const g = (r: unknown[], k: string) => (ix.has(k) ? r[ix.get(k)!] : null);
+    const g = (r: unknown[], k: string) => { const i = ix.get(k); return i === undefined ? null : r[i]; };
     // ATTRIBUTE_UNIT acompanha o atributo à esquerda
     const unidadeDe = new Map<number, number>();
     cab.forEach((_, i) => { if (String(tipos[i] ?? "").trim() === "ATTRIBUTE_UNIT") { for (let j = i - 1; j >= 0; j--) if (String(tipos[j] ?? "").trim() === "ATTRIBUTE") { unidadeDe.set(j, i); break; } } });
@@ -104,7 +124,8 @@ export function lerFichas(abas: Abas): LinhaFicha[] {
         const tipo = String(tipos[i] ?? "").trim() || null;
         if (!k || FIXAS_FICHA.has(k) || tipo === "ATTRIBUTE_UNIT") return;
         const v = vazio(r[i]); if (v == null) return;
-        const u = unidadeDe.has(i) ? vazio(r[unidadeDe.get(i)!]) : null;
+        const unidade = unidadeDe.get(i);
+        const u = unidade === undefined ? null : vazio(r[unidade]);
         atributos[k] = { valor: v, unidade: u, rotulo: vazio(rotulos[i]), tipo };
       });
       out.set(mlb, {

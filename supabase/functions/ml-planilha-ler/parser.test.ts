@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from "jsr:@std/assert@1";
-import { detectarTipo, lerAnuncios, lerFichas } from "./parser.ts";
+import { detectarTipo, lerAnuncios, lerFichas, colunasAusentes, resolverSkuAusente } from "./parser.ts";
 
 const CAB = ["FAMILY_ID", "ITEM_ID", "SKU", "TITLE", "QUANTITY", "PRICE", "SALE_PRICE", "TIERED_PRICING_QUANTITY_1", "TIERED_PRICING_PRICE_1", "TIERED_PRICING_QUANTITY_2", "TIERED_PRICING_PRICE_2", "STATUS", "LISTING_TYPE", "CATEGORY", "SHIPPING_HEIGHT", "SHIPPING_WEIGHT"];
 const ajuda = [[], [], [], [], []];
@@ -13,7 +13,8 @@ Deno.test("anúncios: chaves, '-' vazio e atacado", () => {
 });
 Deno.test("anúncios: chave faltando falha com o nome", () => {
   const a = anuncios(); a["Anúncios"][0] = CAB.filter((c) => c !== "PRICE");
-  assertThrows(() => lerAnuncios(a), Error, "PRICE");
+  const erro = assertThrows(() => lerAnuncios(a), Error, "PRICE");
+  assertEquals(erro.message.includes(`Chaves presentes: ${a["Anúncios"][0].join(", ")}`), true);
 });
 const ficha = () => ({
   Ajuda: [["x"]], hidden: [["y"]],
@@ -33,7 +34,26 @@ Deno.test("fichas: ignora Ajuda/hidden, atributo com unidade e rótulo", () => {
   assertEquals(ls[1].sku, null); assertEquals(ls[1].atributos, {});
 });
 Deno.test("fichas: aba de categoria desconhecida sem chaves falha com o nome", () => {
-  const f: any = ficha(); f["Outra"] = [["ID", "TITLE", "DOMAIN_ID"], [], [], [], ["MLB1", "x", "d"]];
+  const f: any = ficha(); f["Outra"] = [["ID", "TITLE"], [], [], [], ["MLB1", "x"]];
   assertThrows(() => lerFichas(f), Error, "Outra");
 });
 Deno.test("planilha sem abas conhecidas falha", () => { assertThrows(() => detectarTipo({ Planilha1: [["A"]] }), Error, "não reconhecida"); });
+
+Deno.test("anúncios: só ITEM_ID/PRICE/STATUS obrigatórios; SKU ausente vira aviso e resolve pelo MLB", () => {
+  const abas = { "Anúncios": [["ITEM_ID", "PRICE", "STATUS"], ...ajuda, ["MLB1", 29.9, "Ativo"], ["MLB2", 12, "Inativo"]] };
+  const linhas = lerAnuncios(abas);
+  assertEquals(linhas.map((l) => [l.mlb, l.sku, l.preco, l.estado]), [["MLB1", null, 29.9, "Ativo"], ["MLB2", null, 12, "Inativo"]]);
+  const ausentes = colunasAusentes(abas, "anuncios");
+  assertEquals(ausentes["Anúncios"].includes("SKU"), true);
+  assertEquals(resolverSkuAusente(linhas, ausentes, new Map([["MLB1", "VELA.1"]])).map((l) => l.sku), ["VELA.1", null]);
+});
+Deno.test("SKU presente na planilha não é substituído pelo espelho", () => {
+  const abas = anuncios();
+  assertEquals(resolverSkuAusente(lerAnuncios(abas), colunasAusentes(abas, "anuncios"), new Map([["MLB1", "OUTRO"]]))[0].sku, "VELA.1");
+});
+Deno.test("fichas: só ID/DOMAIN_ID obrigatórios", () => {
+  const abas = { Categoria: [["ID", "DOMAIN_ID"], [], [], [], ["MLB9", "MLB-CANDLES"]] };
+  const [l] = lerFichas(abas);
+  assertEquals([l.mlb, l.domain_id, l.sku, l.category_id, l.titulo], ["MLB9", "MLB-CANDLES", null, null, null]);
+  assertEquals(colunasAusentes(abas, "fichas").Categoria.includes("SKU"), true);
+});

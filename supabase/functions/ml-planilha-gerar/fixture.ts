@@ -3,13 +3,13 @@
 import { strToU8, zipSync } from "npm:fflate@0.8.2";
 
 const CHAVES = ["ITEM_ID", "SKU", "TITLE", "QUANTITY", "PRICE", "STATUS", "LISTING_TYPE", "CATEGORY"];
-export function planilhaExemplo(): Uint8Array {
+export function planilhaExemplo(semColunas: string[] = []): Uint8Array {
   const ss: string[] = [];
   const s = (t: string) => { let i = ss.indexOf(t); if (i < 0) { ss.push(t); i = ss.length - 1; } return i; };
   const col = (i: number) => String.fromCharCode(65 + i);
   const linha = (n: number, vals: (string | number | null)[]) => `<row r="${n}">` + vals.map((v, i) => v == null ? `<c r="${col(i)}${n}" s="1"/>` :
     typeof v === "number" ? `<c r="${col(i)}${n}" s="2"><v>${v}</v></c>` : `<c r="${col(i)}${n}" s="1" t="s"><v>${s(v)}</v></c>`).join("") + `</row>`;
-  const rows = [linha(1, CHAVES), linha(2, CHAVES.map(() => "tipo")), linha(3, CHAVES.map(() => "x")), linha(4, CHAVES.map((k) => `Rótulo ${k}`)), linha(5, CHAVES.map(() => "")), linha(6, CHAVES.map(() => "obrigatório")),
+  const rows = [linha(1, CHAVES.map((k) => semColunas.includes(k) ? null : k)), linha(2, CHAVES.map(() => "tipo")), linha(3, CHAVES.map(() => "x")), linha(4, CHAVES.map((k) => `Rótulo ${k}`)), linha(5, CHAVES.map(() => "")), linha(6, CHAVES.map(() => "obrigatório")),
     linha(7, ["MLB111", "SKU-A", "Vela Rosa", 10, 9.9, "Ativo", "Clássico", "Velas"]),
     linha(8, ["MLB222", "SKU-B", "Prato & Taça", 3, 24.9, "Ativo", "Premium", "Pratos"])];
   const sheet1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="18" customWidth="1"/></cols><sheetData>${rows.join("")}</sheetData><dataValidations count="1"><dataValidation type="list" sqref="F7:F1000"><formula1>dropdown_options_hidden!$A$1:$A$2</formula1></dataValidation></dataValidations></worksheet>`;

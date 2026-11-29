@@ -7,7 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import * as XLSX from "npm:xlsx@0.18.5";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
-import { detectarTipo, lerAnuncios, lerFichas, type Abas } from "./parser.ts";
+import { detectarTipo, lerAnuncios, lerFichas, colunasAusentes, resolverSkuAusente, type Abas } from "./parser.ts";
 import { conferirAlteracoes } from "./conferencia.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -53,7 +53,14 @@ Deno.serve(async (req) => {
     const tabela = tipo === "anuncios" ? "ml_anuncio_planilha" : "ml_ficha_planilha";
     const atuais = new Map<string, any>();
     for (const r of await todos(sb, tabela, "*")) atuais.set(r.mlb, r);
-    const bling = new Set((await todos(sb, "bling_anuncio", "anuncio_loja_id", (q) => q.is("sumiu_em", null))).map((r) => String(r.anuncio_loja_id)));
+    const espelho = await todos(sb, "bling_anuncio", "anuncio_loja_id,sku,sumiu_em,id");
+    const bling = new Set(espelho.filter((r) => r.sumiu_em == null).map((r) => String(r.anuncio_loja_id)));
+    const skuPorMlb = new Map<string, string | null>();
+    // Havendo mais de um registro do mesmo MLB, o id mais recente com SKU prevalece.
+    for (const r of espelho.sort((a, b) => a.id - b.id)) if (r.sku) skuPorMlb.set(String(r.anuncio_loja_id), r.sku);
+    const ausentes = colunasAusentes(abas, tipo);
+    linhas = resolverSkuAusente(linhas, ausentes, skuPorMlb);
+    const avisos = Object.entries(ausentes).map(([aba, colunas]) => `Aba "${aba}": colunas ausentes nesta planilha: ${colunas.join(", ")}.`);
     let novos = 0, alterados = 0;
     for (const l of linhas) {
       const a = atuais.get(l.mlb);
@@ -61,7 +68,7 @@ Deno.serve(async (req) => {
     }
     const semSku = linhas.filter((l) => !l.sku).map((l) => l.mlb);
     const foraBling = linhas.filter((l) => !bling.has(l.mlb)).map((l) => l.mlb);
-    const resumo = { lidos: linhas.length, novos, alterados, sem_sku: semSku.length, fora_do_bling: foraBling.length, mlbs_fora_do_bling: foraBling.slice(0, 200), mlbs_sem_sku: semSku.slice(0, 200), abas: wb.SheetNames };
+    const resumo = { lidos: linhas.length, novos, alterados, sem_sku: semSku.length, fora_do_bling: foraBling.length, mlbs_fora_do_bling: foraBling.slice(0, 200), mlbs_sem_sku: semSku.slice(0, 200), abas: wb.SheetNames, colunas_ausentes: ausentes, avisos };
     const { data: leit, error: el } = await sb.from("ml_planilha_leitura").insert({ tipo, arquivo_nome: nome, lido_por: p.userId, total_linhas: linhas.length, resumo }).select("id,lido_em").single();
     if (el) throw new Error(`ml_planilha_leitura: ${el.message}`);
     const caminho = `leituras/${leit.id}/${(nome ?? "planilha.xlsx").replace(/[^\w.\-]+/g, "_")}`;

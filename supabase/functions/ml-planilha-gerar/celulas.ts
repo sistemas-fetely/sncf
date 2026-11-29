@@ -67,7 +67,7 @@ export function aplicarAlteracoes(orig: Uint8Array, alts: Alteracao[], valoresSt
   const r1 = linhaXml(xml, 1); if (!r1) throw new Error(`Aba "${ABA}": linha 1 (chaves) ausente.`);
   const colDe = new Map<string, string>();
   for (const c of celulasDaLinha(r1.txt)) { const v = valorCelula(c.attrs, c.corpo, ss)?.trim(); if (v && !colDe.has(v)) colDe.set(v, c.ref); }
-  for (const k of ["ITEM_ID", "PRICE", "STATUS"]) if (!colDe.has(k)) throw new Error(`Aba "${ABA}": falta a chave ${k} na linha 1.`);
+  for (const k of new Set(["ITEM_ID", ...alts.map((a) => a.campo)])) if (!colDe.has(k)) throw new Error(`Aba "${ABA}": falta a chave ${k} na linha 1. Chaves presentes: ${[...colDe.keys()].join(", ") || "(nenhuma)"}.`);
   const antes: Record<string, string | null> = {};
   const vistos = new Set<string>();
   for (const a of alts) {
@@ -79,7 +79,8 @@ export function aplicarAlteracoes(orig: Uint8Array, alts: Alteracao[], valoresSt
     const idCel = cels.find((c) => c.ref === colDe.get("ITEM_ID"));
     const mlbLido = idCel ? valorCelula(idCel.attrs, idCel.corpo, ss)?.trim() : null;
     if (mlbLido !== a.mlb) throw new Error(`Linha ${a.linha}: esperava o anúncio ${a.mlb}, a planilha tem ${mlbLido ?? "(vazio)"} — arquivo não corresponde à leitura.`);
-    const col = colDe.get(a.campo)!;
+    const col = colDe.get(a.campo);
+    if (!col) throw new Error(`Aba "${ABA}": falta a chave ${a.campo} na linha 1. Chaves presentes: ${[...colDe.keys()].join(", ") || "(nenhuma)"}.`);
     const ref = `${col}${a.linha}`;
     let novaCel: string;
     const alvo = cels.find((c) => c.ref === col);
