@@ -407,6 +407,34 @@ Deno.serve(async (req) => {
         return jsonResponse(200, { ok: true, ...res, ...(await linkSafraSePreciso(res, body.pedido_id)) });
       }
 
+      if (body.tipo === "balcao_cancelar") {
+        const inv = exigeUuid(body.fop_profile_id, "fop_profile_id") ?? exigeUuid(body.pedido_id, "pedido_id");
+        if (inv) return inv;
+        const { data, error } = await supabase.rpc("fn_balcao_vd_cancelar", {
+          p_fop_profile_id: body.fop_profile_id, p_pedido_id: body.pedido_id, p_motivo: body.motivo ?? "",
+        });
+        if (error) return erroRpc(error);
+        const res: any = data ?? {};
+        // Cancelamento já gravado: o disparo do sync só antecipa o cancelamento do link/PIX no Safra.
+        // Falha aqui nunca desfaz o pedido; o cron das próximas rodadas cancela o link de qualquer forma.
+        let aviso_link: string | null = null;
+        try {
+          const { data: segredo, error: eSeg } = await supabase.rpc("get_vault_secret", { p_name: "SYNC_CRON_SECRET" });
+          if (eSeg || !segredo) throw new Error(`SYNC_CRON_SECRET indisponível: ${eSeg?.message ?? "vazio"}`);
+          const r = await fetch(`${supabaseUrl}/functions/v1/safrapay-link-sync`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-cron-secret": String(segredo), apikey: serviceRoleKey },
+            body: JSON.stringify({ pedido_id: body.pedido_id }),
+          });
+          const j: any = await r.json().catch(() => ({}));
+          if (!r.ok || j?.ok === false) throw new Error(j?.erro ?? j?.error ?? `safrapay-link-sync HTTP ${r.status}`);
+        } catch (e) {
+          aviso_link = e instanceof Error ? e.message : String(e);
+          console.error("[recebe-pedido] balcao_cancelar: sync do link falhou", body.pedido_id, aviso_link);
+        }
+        return jsonResponse(200, { ok: true, ...res, ...(aviso_link ? { aviso_link } : {}) });
+      }
+
       if (body.tipo === "balcao_cliente_atualizar") {
         const inv = exigeUuid(body.fop_profile_id, "fop_profile_id") ?? exigeUuid(body.pedido_id, "pedido_id");
         if (inv) return inv;

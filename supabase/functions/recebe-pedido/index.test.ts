@@ -321,3 +321,48 @@ test("falha na dimensão Correios retorna a mensagem real e não calcula", async
   expect((await response.json()).error).toBe("Leitura recusada");
   expect(calls).toHaveLength(0); expect(quotes).toHaveLength(0);
 });
+const idsCancelar = { fop_profile_id: "11111111-1111-4111-8111-111111111111", pedido_id: "22222222-2222-4222-8222-222222222222" };
+
+test("balcao_cancelar chama a RPC e dispara o sync só do pedido", async () => {
+  const urls: string[] = [];
+  const heads: Headers[] = [];
+  const { invoke, calls, quotes } = await handlerFor({
+    rpc: async () => ({ data: { cancelado: true }, error: null }),
+    internal: async (url, init) => { urls.push(url); heads.push(new Headers(init.headers)); return Response.json({ ok: true }); },
+  });
+  const r = await invoke({ tipo: "balcao_cancelar", ...idsCancelar, motivo: "cliente desistiu" });
+  expect(r.status).toBe(200);
+  const data = await r.json();
+  expect(data).toEqual({ ok: true, cancelado: true });
+  expect(calls).toEqual([{ name: "fn_balcao_vd_cancelar", args: { p_fop_profile_id: idsCancelar.fop_profile_id, p_pedido_id: idsCancelar.pedido_id, p_motivo: "cliente desistiu" } }]);
+  expect(urls[0]).toContain("/functions/v1/safrapay-link-sync");
+  expect(heads[0].get("x-cron-secret")).toBe("test-only");
+  expect(quotes).toEqual([{ pedido_id: idsCancelar.pedido_id }]);
+});
+
+test("balcao_cancelar devolve a mensagem real do banco e não dispara sync", async () => {
+  const message = "Pedido já pago — não pode ser cancelado pelo comercial.";
+  const { invoke, quotes } = await handlerFor({ rpc: async () => ({ data: null, error: { code: "P0001", message } }) });
+  const r = await invoke({ tipo: "balcao_cancelar", ...idsCancelar, motivo: "x" });
+  expect(r.status).toBe(400);
+  expect(await r.json()).toEqual({ ok: false, error: message });
+  expect(quotes).toHaveLength(0);
+});
+
+test("balcao_cancelar com falha do sync mantém ok e devolve aviso_link", async () => {
+  const { invoke } = await handlerFor({
+    rpc: async () => ({ data: { cancelado: true }, error: null }),
+    internal: async () => Response.json({ ok: false, erro: "Safra fora do ar" }, { status: 502 }),
+  });
+  const data = await (await invoke({ tipo: "balcao_cancelar", ...idsCancelar, motivo: "x" })).json();
+  expect(data).toMatchObject({ ok: true, cancelado: true, aviso_link: "Safra fora do ar" });
+});
+
+test("balcao_cancelar com sync lançando erro de rede ainda devolve ok", async () => {
+  const { invoke } = await handlerFor({
+    rpc: async () => ({ data: { cancelado: true }, error: null }),
+    internal: async () => { throw new Error("conexão recusada"); },
+  });
+  const data = await (await invoke({ tipo: "balcao_cancelar", ...idsCancelar, motivo: "x" })).json();
+  expect(data).toMatchObject({ ok: true, aviso_link: "conexão recusada" });
+});
