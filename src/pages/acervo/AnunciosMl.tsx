@@ -139,10 +139,10 @@ export function AnunciosMl() {
       <span className="self-center text-xs text-muted-foreground">Sem preço ML definido: {(q.data?.anuncios ?? []).filter(a => a.sem_preco_ml).length}</span>
     </div>
     <Input className="w-[280px]" aria-label="Buscar anúncios" placeholder="Buscar por SKU, título ou MLB…" value={estado.q} onChange={e => setEstado({ q: e.target.value })} />
-    <Card><CardContent className="p-0 overflow-x-auto">
+    <Card><CardContent className="p-0">
       {q.isPending ? <div className="space-y-2 p-4">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-8 w-full" />)}</div>
       : soMl ? <Table className="text-xs">
-          <TableHeader><TableRow><TableHead>MLB</TableHead><TableHead>SKU</TableHead><TableHead>Título</TableHead><TableHead>Categoria (aba da ficha)</TableHead></TableRow></TableHeader>
+          <TableHeader className="bg-muted/60"><TableRow><TableHead>MLB</TableHead><TableHead>SKU</TableHead><TableHead>Título</TableHead><TableHead>Categoria (aba da ficha)</TableHead></TableRow></TableHeader>
           <TableBody>
             {listaSoMl.length === 0 && <TableRow><TableCell colSpan={4} className="py-6 text-center text-muted-foreground">{planilha.data?.fichas.length ? 'Todo MLB da ficha técnica está no Bling.' : 'Nenhuma ficha técnica lida ainda.'}</TableCell></TableRow>}
             {listaSoMl.map(f => <TableRow key={f.mlb}>
@@ -153,7 +153,7 @@ export function AnunciosMl() {
         </Table>
       : <Table className="text-xs">
           {/* Padrão da tela de anúncios do Bling (29/11/2026). Preço e Estado viram células marcáveis da planilha do ML. */}
-          <TableHeader><TableRow>
+          <TableHeader className="bg-muted/60"><TableRow>
             <TableHead className="w-12">Foto</TableHead><H c="titulo">Título do anúncio</H><TableHead>MLB · SKU</TableHead>
             <TableHead>Loja</TableHead><TableHead>Situação</TableHead><TableHead className="text-right">Estoque</TableHead>
             <H c="preco" align="right">Preço</H><TableHead className="text-right">Preço ML (SNCF)</TableHead><TableHead>Estado no ML</TableHead><TableHead className="text-right">Fotos</TableHead><H c="visto_em">Lido em</H>

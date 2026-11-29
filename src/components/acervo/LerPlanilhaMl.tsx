@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { BarraEtapas } from './BarraEtapas';
 import { fmtDataHora } from '@/lib/data';
 import { formatError } from '@/lib/format-error';
 
@@ -17,6 +18,8 @@ export function LerPlanilhaMl() {
   const [aberto, setAberto] = useState(false);
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [resultados, setResultados] = useState<any[]>([]);
+  const [etapa, setEtapa] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
   const ultimas = useQuery({
     queryKey: ['ml-planilha-ultimas'], enabled: aberto,
     queryFn: async () => {
@@ -32,7 +35,10 @@ export function LerPlanilhaMl() {
   const ler = useMutation({
     mutationFn: async () => {
       const res: any[] = [];
-      for (const f of arquivos) {
+      setErro(null);
+      for (const [i, f] of arquivos.entries()) {
+        const de = arquivos.length > 1 ? ` (${i + 1}/${arquivos.length})` : '';
+        setEtapa(`Enviando e lendo ${f.name}${de}…`);
         const fd = new FormData(); fd.append('arquivo', f);
         const { data, error } = await supabase.functions.invoke('ml-planilha-ler', { body: fd });
         if (error) {
@@ -43,13 +49,14 @@ export function LerPlanilhaMl() {
         if (!data?.ok) throw new Error(`${f.name}: ${data?.erro ?? 'leitura falhou sem mensagem'}`);
         res.push({ arquivo: f.name, ...data });
       }
+      setEtapa('Atualizando a conciliação…');
       return res;
     },
-    onSuccess: async r => { setResultados(r); setArquivos([]); await qc.invalidateQueries({ queryKey: ['ml-planilha'] }); await qc.invalidateQueries({ queryKey: ['ml-planilha-ultimas'] }); toast.success('Planilha lida.'); },
-    onError: e => toast.error(formatError(e)),
+    onSuccess: async r => { setEtapa(null); setResultados(r); setArquivos([]); await qc.invalidateQueries({ queryKey: ['ml-planilha'] }); await qc.invalidateQueries({ queryKey: ['ml-planilha-ultimas'] }); toast.success('Planilha lida.'); },
+    onError: e => { setEtapa(null); setErro(`Falha na leitura: ${formatError(e)}`); toast.error(formatError(e)); },
   });
   return <>
-    <Button size="sm" variant="outline" onClick={() => { setResultados([]); setAberto(true); }}><FileSpreadsheet className="h-4 w-4" />Ler planilha do Mercado Livre</Button>
+    <Button size="sm" variant="outline" onClick={() => { setResultados([]); setErro(null); setAberto(true); }}><FileSpreadsheet className="h-4 w-4" />Ler planilha do Mercado Livre</Button>
     <Dialog open={aberto} onOpenChange={setAberto}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>Ler planilha do Mercado Livre</DialogTitle></DialogHeader>
@@ -58,7 +65,8 @@ export function LerPlanilhaMl() {
           <div className="text-xs text-muted-foreground">
             {(['anuncios', 'fichas'] as const).map(t => <div key={t}>Última leitura de {ROTULO[t]}: {ultimas.data?.[t] ? fmtDataHora(ultimas.data[t]!) : 'nunca'}</div>)}
           </div>
-          <Input type="file" accept=".xlsx" multiple aria-label="Planilhas do Mercado Livre" onChange={e => setArquivos(Array.from(e.target.files ?? []))} />
+          <Input type="file" accept=".xlsx" multiple aria-label="Planilhas do Mercado Livre" disabled={ler.isPending} onChange={e => setArquivos(Array.from(e.target.files ?? []))} />
+          <BarraEtapas etapa={etapa} erro={erro} />
           {resultados.map(r => <div key={r.leitura_id} className="rounded-md border p-2 text-xs">
             <div className="font-medium">{ROTULO[r.tipo as keyof typeof ROTULO]} · {r.arquivo}</div>
             <div>{r.lidos} lidos · {r.novos} novos · {r.alterados} alterados · {r.sem_sku} sem SKU · {r.fora_do_bling} fora do Bling</div>
@@ -66,7 +74,7 @@ export function LerPlanilhaMl() {
           </div>)}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setAberto(false)}>Fechar</Button>
+          <Button variant="outline" disabled={ler.isPending} onClick={() => setAberto(false)}>Fechar</Button>
           <Button disabled={!arquivos.length || ler.isPending} onClick={() => ler.mutate()}>{ler.isPending ? 'Lendo…' : `Ler ${arquivos.length || ''} planilha${arquivos.length > 1 ? 's' : ''}`}</Button>
         </DialogFooter>
       </DialogContent>

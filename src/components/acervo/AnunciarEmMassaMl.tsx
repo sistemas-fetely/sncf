@@ -21,6 +21,7 @@ import { formatBRL } from '@/lib/format-currency';
 import { fmtDataHora } from '@/lib/data';
 import { formatError } from '@/lib/format-error';
 import { cn } from '@/lib/utils';
+import { BarraEtapas } from './BarraEtapas';
 import { TITULO_MAX_ML, bloqueiosDaLinha, motivoBloqueioAnuncioNovo } from '@/lib/marketplace/mlAnuncioNovo';
 
 interface Tipo { slug: string; texto: string }
@@ -46,6 +47,8 @@ export function AnunciarEmMassaMl() {
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [tipoSel, setTipoSel] = useState('todos');
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [etapa, setEtapa] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
   const [edicoes, setEdicoes] = useState<Record<string, { titulo?: string; descricao?: string }>>({});
   const ultimas = useQuery({
     queryKey: ['ml-anuncio-novo-geracao'],
@@ -58,12 +61,15 @@ export function AnunciarEmMassaMl() {
 
   const ler = useMutation({
     mutationFn: async (f: File) => {
+      setErro(null); setEtapa('Enviando arquivo…');
       const base64 = await paraBase64(f);
-      const d = await chamar({ acao: 'previa', arquivo_base64: base64, arquivo_nome: f.name });
+      setEtapa('Lendo as abas do modelo…');
+      const d = await chamar({ acao: 'previa', arquivo_base64: base64, arquivo_nome: f.name }) as Previa;
+      setEtapa(`Montando a prévia (${d.linhas?.length ?? 0} produtos)…`);
       return { arq: { nome: f.name, base64 }, d: d as Previa };
     },
-    onSuccess: ({ arq, d }) => { setArquivo(arq); setPrevia(d); setMarcados(new Set()); setEdicoes({}); },
-    onError: e => toast.error(formatError(e)),
+    onSuccess: ({ arq, d }) => { setEtapa(null); setArquivo(arq); setPrevia(d); setMarcados(new Set()); setEdicoes({}); },
+    onError: e => { setEtapa(null); setErro(`Falha ao ler o modelo: ${formatError(e)}`); toast.error(formatError(e)); },
   });
   const tiposEscolhidos = useMemo(() => (previa?.tipos ?? []).filter(t => tipoSel === 'todos' || t.slug === tipoSel), [previa, tipoSel]);
   const linhas = useMemo(() => (previa?.linhas ?? []).map(l => {
@@ -76,8 +82,10 @@ export function AnunciarEmMassaMl() {
 
   const gerar = useMutation({
     mutationFn: async () => {
+      setErro(null); setEtapa('Gerando…');
       const d = await chamar({ acao: 'gerar', arquivo_base64: arquivo!.base64, arquivo_nome: arquivo!.nome, tipos: tiposEscolhidos.map(t => t.slug),
         itens: marcadasLinhas.map(l => ({ sku: l.sku, titulo: l.tituloAtual, descricao: l.descricaoAtual })) });
+      setEtapa('Baixando…');
       const bin = atob(d.arquivo_base64); const u = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       const url = URL.createObjectURL(new Blob([u], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -86,25 +94,28 @@ export function AnunciarEmMassaMl() {
       return d;
     },
     onSuccess: async d => {
+      setEtapa(null);
       toast.success(`${d.anuncios} anúncio(s) na planilha ${d.arquivo_nome}. Suba no ML em Anunciar em massa.`);
       setPrevia(p => p && { ...p, modelo_usado_em: new Date().toISOString() });
       await qc.invalidateQueries({ queryKey: ['ml-anuncio-novo-geracao'] });
     },
-    onError: e => toast.error(formatError(e)),
+    onError: e => { setEtapa(null); setErro(`Falha ao gerar a planilha: ${formatError(e)}`); toast.error(formatError(e)); },
   });
+  const ocupado = ler.isPending || gerar.isPending;
 
   if (!pode.permitido) return null;
   const todosMarcados = liberadas.length > 0 && liberadas.every(l => marcados.has(l.sku));
-  return <TooltipProvider delayDuration={150}><section className="space-y-3 rounded-md border p-3" aria-label="Anunciar em massa">
+  return <TooltipProvider delayDuration={150}><section className="space-y-3 rounded-lg border bg-card p-3 text-card-foreground shadow-sm" aria-label="Anunciar em massa">
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm font-medium">Anunciar em massa</span>
       <span className="text-xs text-muted-foreground">Baixe no ML o modelo "Anunciar em massa" com as categorias e suba aqui.</span>
       <label className="ml-auto inline-flex">
-        <input type="file" accept=".xlsx" className="sr-only" aria-label="Subir modelo do Mercado Livre" disabled={ler.isPending}
+        <input type="file" accept=".xlsx" className="sr-only" aria-label="Subir modelo do Mercado Livre" disabled={ocupado}
           onChange={e => { const f = e.target.files?.[0]; if (f) ler.mutate(f); e.target.value = ''; }} />
-        <span className={cn('inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm', ler.isPending && 'opacity-60')}><Upload className="h-4 w-4" />{ler.isPending ? 'Lendo modelo…' : 'Subir modelo do ML'}</span>
+        <span className={cn('inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm', ocupado && 'pointer-events-none opacity-60')}><Upload className="h-4 w-4" />{ler.isPending ? 'Lendo modelo…' : 'Subir modelo do ML'}</span>
       </label>
     </div>
+    <BarraEtapas etapa={etapa} erro={erro} />
     {ultimas.data?.[0] && <div className="text-xs text-muted-foreground">Última geração: {fmtDataHora(ultimas.data[0].gerado_em)} · {ultimas.data[0].arquivo_nome} · {ultimas.data[0].anunciado_em ? `anunciado em ${fmtDataHora(ultimas.data[0].anunciado_em)}` : 'aguardando o anúncio aparecer no espelho do Bling'}</div>}
     {previa && <>
       {previa.modelo_usado_em && <Alert><AlertDescription>Este modelo já foi usado em {fmtDataHora(previa.modelo_usado_em)} — baixe um novo no ML e suba de novo.</AlertDescription></Alert>}
@@ -119,12 +130,12 @@ export function AnunciarEmMassaMl() {
         </Select>
         <span className="text-muted-foreground">{linhas.length} elegíveis · {liberadas.length} ok · {linhas.length - liberadas.length} bloqueados · {marcados.size} marcados</span>
         <Tooltip><TooltipTrigger asChild><span tabIndex={motivo ? 0 : -1} className="ml-auto">
-          <Button size="sm" disabled={!!motivo || gerar.isPending} onClick={() => gerar.mutate()}><Download className="h-4 w-4" />{gerar.isPending ? 'Gerando…' : `Gerar planilha (${marcadasLinhas.length * tiposEscolhidos.length} anúncios)`}</Button>
+          <Button size="sm" disabled={!!motivo || ocupado} onClick={() => gerar.mutate()}><Download className="h-4 w-4" />{gerar.isPending ? 'Gerando…' : `Gerar planilha (${marcadasLinhas.length * tiposEscolhidos.length} anúncios)`}</Button>
         </span></TooltipTrigger>{motivo && <TooltipContent>{motivo}</TooltipContent>}</Tooltip>
       </div>
-      <div className="max-h-[60vh] overflow-auto rounded-md border">
+      <div className="max-h-[60vh] overflow-y-auto rounded-md border bg-background/60">
         <Table className="text-xs">
-          <TableHeader className="sticky top-0 bg-card"><TableRow>
+          <TableHeader className="sticky top-0 z-10 bg-muted"><TableRow>
             <TableHead className="w-10"><Checkbox aria-label="Selecionar todos os liberados" disabled={!liberadas.length} checked={todosMarcados}
               onCheckedChange={() => setMarcados(todosMarcados ? new Set() : new Set(liberadas.map(l => l.sku)))} /></TableHead>
             <TableHead>Código · SKU</TableHead><TableHead>Categoria</TableHead><TableHead>Título</TableHead><TableHead>Descrição</TableHead>
@@ -138,7 +149,7 @@ export function AnunciarEmMassaMl() {
                 onCheckedChange={() => setMarcados(m => { const n = new Set(m); if (n.has(l.sku)) n.delete(l.sku); else n.add(l.sku); return n; })} /></TableCell>
               <TableCell className="font-mono">{l.cod_cadastro}<div className="text-[11px] text-muted-foreground">{l.sku}</div></TableCell>
               <TableCell className="max-w-[180px] truncate" title={l.categoria_path}>{l.categoria_path.split(' > ').pop()}</TableCell>
-              <TableCell className="min-w-[320px]">
+              <TableCell className="min-w-[220px]">
                 <Input aria-label={`Título de ${l.sku}`} className="h-7 text-xs" value={l.tituloAtual} onChange={e => setEdicoes(x => ({ ...x, [l.sku]: { ...x[l.sku], titulo: e.target.value } }))} />
                 <div className={cn('text-right text-[11px]', l.tituloAtual.length > TITULO_MAX_ML ? 'text-destructive' : 'text-muted-foreground')}>{l.tituloAtual.length}/{TITULO_MAX_ML}</div>
               </TableCell>

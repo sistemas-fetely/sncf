@@ -96,10 +96,10 @@ export function DivergenciasMlGrade() {
       {sincronizar.permitido && marcaveisFiltro.length > 0 && <Button size="sm" variant="outline" onClick={() => marcarVarios(marcaveisFiltro, true)}>Selecionar todos do filtro ({marcaveisFiltro.length})</Button>}
       {marcadas.size > 0 && <span className="text-xs text-muted-foreground">{marcadas.size} {marcadas.size === 1 ? 'célula marcada' : 'células marcadas'}</span>}
     </div>
-    <div className="overflow-x-auto rounded-md border bg-card">
+    <div className="rounded-lg border bg-card shadow-sm">
       {dados.isPending ? <div className="space-y-2 p-4">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-8 w-full" />)}</div>
       : <Table className="text-xs">
-        <TableHeader><TableRow>
+        <TableHeader className="bg-muted/60"><TableRow>
           <TableHead className="w-10">{sincronizar.permitido && <Checkbox aria-label="Selecionar todos da página" disabled={!marcaveisVisiveis.length}
             checked={todosVisiveis ? true : algumVisivel ? 'indeterminate' : false} onCheckedChange={() => marcarVarios(marcaveisVisiveis, !todosVisiveis)} />}</TableHead>
           <TableHead>Anúncio</TableHead><TableHead>MLB · SKU</TableHead>

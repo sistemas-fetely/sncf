@@ -34,10 +34,10 @@ export function ProdutosSemAnuncioMl() {
       <Input className="w-[280px]" aria-label="Buscar produtos sem anúncio" placeholder="Buscar por SKU, código ou nome…" value={nav.q} onChange={e => setNav({ q: e.target.value })} />
       <span className="text-xs text-muted-foreground">{linhas.length} produto(s)</span>
     </div>
-    <div className="overflow-x-auto rounded-md border bg-card">
+    <div className="rounded-lg border bg-card shadow-sm">
       {q.isPending ? <div className="space-y-2 p-4">{[0, 1, 2].map(i => <Skeleton key={i} className="h-8 w-full" />)}</div>
       : <Table className="text-xs">
-        <TableHeader><TableRow><TableHead className="w-12">Foto</TableHead><TableHead>Código · SKU</TableHead><TableHead>Nome</TableHead><TableHead>Categoria no ML</TableHead><TableHead className="text-right">Preço varejo</TableHead></TableRow></TableHeader>
+        <TableHeader className="bg-muted/60"><TableRow><TableHead className="w-12">Foto</TableHead><TableHead>Código · SKU</TableHead><TableHead>Nome</TableHead><TableHead>Categoria no ML</TableHead><TableHead className="text-right">Preço varejo</TableHead></TableRow></TableHeader>
         <TableBody>
           {linhas.length === 0 && <TableRow><TableCell colSpan={5} className="py-6 text-center text-muted-foreground">Nenhum produto sem anúncio neste filtro.</TableCell></TableRow>}
           {linhas.map(s => <TableRow key={s.sku}>
