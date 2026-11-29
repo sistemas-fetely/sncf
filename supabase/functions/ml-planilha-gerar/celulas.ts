@@ -1,5 +1,5 @@
 // F2 · Edição cirúrgica da planilha "Modifique seus anúncios" do ML (29/11/2026).
-// Princípio: devolver A MESMA planilha que o Flávio baixou, com só as células pedidas alteradas.
+// Princípio: manter o pacote original, mas devolver só as linhas de anúncios marcadas, sem renumerar.
 // Nunca regrava o xlsx com biblioteca (perderia validações/abas ocultas): abre o zip, edita só o
 // XML da aba "Anúncios" (sheetN.xml) e copia todas as outras entradas do zip sem tocar no conteúdo.
 // Coluna pela chave da linha 1 (nunca posição); linha pela posição gravada na leitura, conferindo o MLB.
@@ -7,7 +7,11 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "npm:fflat
 
 export type CampoMl = "PRICE" | "STATUS";
 export interface Alteracao { mlb: string; campo: CampoMl; valor: string | number; linha: number }
-export interface Resultado { bytes: Uint8Array; antes: Record<string, string | null> }
+export interface Resultado { bytes: Uint8Array; antes: Record<string, string | null>; linhas_mantidas: number[] }
+
+export function nomeArquivoGerado(original: string, linhas: number): string {
+  return original.replace(/\.xlsx$/i, "") + `_sncf_${linhas}linhas.xlsx`;
+}
 
 const ABA = "Anúncios";
 const xmlUnesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&amp;/g, "&");
@@ -60,6 +64,7 @@ function celulasDaLinha(row: string) {
 
 /** Aplica as alterações e devolve o novo xlsx + os valores anteriores (chave `${mlb}|${campo}`). FAIL-LOUD. */
 export function aplicarAlteracoes(orig: Uint8Array, alts: Alteracao[], valoresStatus: Set<string>): Resultado {
+  if (!alts.length) throw new Error("Nenhuma alteração pedida — não é possível gerar uma planilha sem anúncios.");
   const arqs = unzipSync(orig);
   const ss = lerSharedStrings(arqs);
   const path = caminhoAba(arqs, ABA);
@@ -73,7 +78,7 @@ export function aplicarAlteracoes(orig: Uint8Array, alts: Alteracao[], valoresSt
   for (const a of alts) {
     const chave = `${a.mlb}|${a.campo}`;
     if (vistos.has(chave)) throw new Error(`Alteração repetida: ${chave}.`); vistos.add(chave);
-    if (!Number.isInteger(a.linha) || a.linha < 2) throw new Error(`${a.mlb}: linha da planilha inválida (${a.linha}).`);
+    if (!Number.isInteger(a.linha) || a.linha < 7) throw new Error(`${a.mlb}: linha da planilha inválida (${a.linha}).`);
     const row = linhaXml(xml, a.linha); if (!row) throw new Error(`${a.mlb}: linha ${a.linha} não existe na aba "${ABA}".`);
     const cels = celulasDaLinha(row.txt);
     const idCel = cels.find((c) => c.ref === colDe.get("ITEM_ID"));
@@ -107,9 +112,26 @@ export function aplicarAlteracoes(orig: Uint8Array, alts: Alteracao[], valoresSt
     }
     xml = xml.slice(0, row.ini) + novaLinha + xml.slice(row.fim);
   }
+  const linhas_mantidas = [...new Set(alts.map((a) => a.linha))].sort((a, b) => a - b);
+  const manter = new Set(linhas_mantidas);
+  xml = xml.replace(/<row\b([^>]*?)(?:\/>|>[\s\S]*?<\/row>)/g, (row, attrs: string) => {
+    const n = Number(/\br="(\d+)"/.exec(attrs)?.[1]);
+    if (!Number.isInteger(n) || n < 1) throw new Error('Aba "Anúncios": linha sem número válido no XML.');
+    return n < 7 || manter.has(n) ? row : "";
+  });
+  // A dimensão cobre apenas as células restantes; não altera fórmulas, merges ou validações.
+  let minCol = Infinity, maxCol = 0, minRow = Infinity, maxRow = 0;
+  for (const c of xml.matchAll(/<c\b[^>]*\br="([A-Z]+)(\d+)"[^>]*>/g)) {
+    const col = colParaNum(c[1]), row = Number(c[2]);
+    minCol = Math.min(minCol, col); maxCol = Math.max(maxCol, col);
+    minRow = Math.min(minRow, row); maxRow = Math.max(maxRow, row);
+  }
+  const ref = `${numParaCol(minCol)}${minRow}:${numParaCol(maxCol)}${maxRow}`;
+  if (/<dimension\b/.test(xml)) xml = xml.replace(/<dimension\b[^>]*\/>/, (dim) => dim.replace(/\bref="[^"]*"/, `ref="${ref}"`));
+  else xml = xml.replace(/<worksheet\b[^>]*>/, (tag) => `${tag}<dimension ref="${ref}"/>`);
   const saida: Zippable = {};
   for (const [nome, dados] of Object.entries(arqs)) saida[nome] = nome === path ? strToU8(xml) : dados;
-  return { bytes: zipSync(saida, { level: 6 }), antes };
+  return { bytes: zipSync(saida, { level: 6 }), antes, linhas_mantidas };
 }
 
 /** Valores de STATUS aceitos: só "Ativo"/"Inativo", e só se aparecem em dropdown_options_hidden. */

@@ -1,13 +1,13 @@
 // F2 · Gerador da planilha de anúncios do ML (29/11/2026) — primeiro corte: PREÇO e ESTADO.
 // Sessão + acao.marketplace.sincronizar (mesma da leitura). Abre o arquivo ORIGINAL da última leitura
-// de "Anúncios" (bucket ml-planilhas), altera só as células pedidas (celulas.ts) e devolve o xlsx.
+// de "Anúncios" (bucket ml-planilhas), altera as células pedidas e mantém só suas linhas, sem renumerar.
 // Cada geração fica em ml_planilha_geracao (trilha do que foi pedido ao ML; a leitura seguinte confere).
 // Leitura com mais de 3 dias é recusada: o Flávio precisa baixar de novo no ML.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
-import { aplicarAlteracoes, valoresStatusDaPlanilha } from "./celulas.ts";
+import { aplicarAlteracoes, nomeArquivoGerado, valoresStatusDaPlanilha } from "./celulas.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const Body = z.object({
@@ -55,11 +55,12 @@ Deno.serve(async (req) => {
     const caminho = `geracoes/${leitura_id}/${id}.xlsx`;
     const { error: eup } = await sb.storage.from("ml-planilhas").upload(caminho, r.bytes, { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", upsert: false });
     if (eup) throw new Error(`Guardar a planilha gerada: ${eup.message}`);
-    const registro = alteracoes.map((a) => ({ mlb: a.mlb, campo: a.campo, valor: a.campo === "PRICE" ? Number(Number(a.valor).toFixed(2)) : String(a.valor), de: r.antes[`${a.mlb}|${a.campo}`] ?? null, status: "pedida" }));
+    // alteracoes é o único jsonb existente: manter o array compatível com a conferência posterior.
+    const registro = alteracoes.map((a) => ({ mlb: a.mlb, campo: a.campo, valor: a.campo === "PRICE" ? Number(Number(a.valor).toFixed(2)) : String(a.valor), de: r.antes[`${a.mlb}|${a.campo}`] ?? null, status: "pedida", linhas_mantidas: r.linhas_mantidas }));
     const { error: ei } = await sb.from("ml_planilha_geracao").insert({ id, leitura_id, gerado_por: p.userId, alteracoes: registro, arquivo_path: caminho });
     if (ei) throw new Error(`ml_planilha_geracao: ${ei.message}`);
-    const nome = (ult.arquivo_nome ?? "anuncios.xlsx").replace(/\.xlsx$/i, "") + "_sncf.xlsx";
-    return json({ ok: true, geracao_id: id, celulas: registro.length, arquivo_nome: nome, arquivo_base64: b64(r.bytes) });
+    const nome = nomeArquivoGerado(ult.arquivo_nome ?? "anuncios.xlsx", r.linhas_mantidas.length);
+    return json({ ok: true, geracao_id: id, celulas: registro.length, linhas_mantidas: r.linhas_mantidas, arquivo_nome: nome, arquivo_base64: b64(r.bytes) });
   } catch (e) {
     return json({ ok: false, erro: e instanceof Error ? e.message : String(e) }, 500);
   }
