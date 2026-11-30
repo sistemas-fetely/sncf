@@ -216,6 +216,17 @@ const MSG_DIAG: Record<string, string> = {
 };
 
 /**
+ * Linha de relatório que vai para resolver_reporte_consignado.
+ * EAN-RESOLVE: `ean` é opcional — quando o relatório do parceiro traz o código de
+ * barras impresso, a RPC usa o 4º degrau de resolução (sncf_produtos.ean).
+ */
+interface ItemReporte {
+  codigo: string;
+  ean?: string | null;
+  quantidade: number;
+}
+
+/**
  * Parser tolerante do relatório colado: tab, espaços múltiplos ou ponto-e-vírgula.
  * Primeiro token = código; quantidade = primeiro token numérico seguinte.
  */
@@ -723,7 +734,7 @@ export default function ConsignadoDetalhe() {
   const [importArquivo, setImportArquivo] = useState<File | null>(null);
   const [origemPdf, setOrigemPdf] = useState<string | null>(null);
   // Devoluções (abatimento) lidas do PDF; no modo Colar texto ficam vazias.
-  const [importDevolucoes, setImportDevolucoes] = useState<{ codigo: string; quantidade: number }[]>([]);
+  const [importDevolucoes, setImportDevolucoes] = useState<ItemReporte[]>([]);
   // Venda já gravada nesta sessão do modal: nova tentativa refaz só o estorno.
   const [vendaGravada, setVendaGravada] = useState(false);
 
@@ -766,7 +777,12 @@ export default function ConsignadoDetalhe() {
         throw new Error(msg);
       }
       if ((data as any)?.error) throw new Error(String((data as any).error));
-      return data as { periodo_inicio: string | null; periodo_fim: string | null; itens: { codigo: string; quantidade: number }[]; devolucoes?: { codigo: string; quantidade: number }[] };
+      return data as {
+        periodo_inicio: string | null;
+        periodo_fim: string | null;
+        itens: ItemReporte[];
+        devolucoes?: ItemReporte[];
+      };
     },
     onSuccess: (d) => {
       const itens = d.itens ?? [];
@@ -783,18 +799,21 @@ export default function ConsignadoDetalhe() {
       setOrigemPdf(importArquivo?.name ?? null);
       const devs = d.devolucoes ?? [];
       setImportDevolucoes(devs);
-      analisar.mutate({ texto: linhas, devolucoes: devs });
+      // As linhas coladas servem só para exibir/editar; a análise recebe os
+      // objetos como a IA devolveu, com `ean` quando o relatório traz o código
+      // de barras — achatar em texto perderia essa informação.
+      analisar.mutate({ itens, devolucoes: devs });
     },
     onError: (e: Error) => toast.error("Falha ao ler o arquivo", { description: e.message }),
   });
 
   const analisar = useMutation({
-    mutationFn: async (args?: { texto: string; devolucoes: { codigo: string; quantidade: number }[] }) => {
-      const itensColados = parsearLinhasColadas(args?.texto ?? importTexto);
-      if (itensColados.length === 0) throw new Error("Nada para analisar: cole ao menos uma linha com código e quantidade.");
+    mutationFn: async (args?: { texto?: string; itens?: ItemReporte[]; devolucoes?: ItemReporte[] }) => {
+      const itensResolvidos = args?.itens ?? parsearLinhasColadas(args?.texto ?? importTexto);
+      if (itensResolvidos.length === 0) throw new Error("Nada para analisar: cole ao menos uma linha com código e quantidade.");
       const { data, error } = await (supabase as any).rpc("resolver_reporte_consignado", {
         p_parceiro_id: parceiroId,
-        p_itens: itensColados,
+        p_itens: itensResolvidos,
         p_devolucoes: args?.devolucoes ?? [],
       });
       if (error) throw new Error(error.message);

@@ -15,6 +15,7 @@ REGRAS DURAS:
 - Para cada item, devolva o CÓDIGO do produto e a QUANTIDADE VENDIDA no período.
 - NUNCA devolva a quantidade da nota/remessa, o estoque restante, o preço ou o valor total.
 - O código é o identificador da PRIMEIRA coluna. Pode ser numérico com zeros à esquerda (ex: 01846) ou alfanumérico com pontos (ex: CUPBOD.LG.V.9). Preserve exatamente como está, com zeros à esquerda.
+- Se a linha do item (ou a linha logo abaixo) trouxer código de barras / EAN / GTIN (ex.: "(Codigo Barras: 0631911283871)"), devolva em \`ean\` exatamente como impresso, com zeros à esquerda. Se não houver, \`ean\`: null. O \`codigo\` continua sendo o da primeira coluna.
 - Descrições contêm números que NÃO são quantidade: "Prato Fundo Piacera, 26 cm" — 26 é medida. Ignore números dentro da descrição.
 - Ignore cabeçalhos, totais, subtotais e rodapés.
 - Se o item aparecer com quantidade vendida zero ou vazia, não inclua.
@@ -22,7 +23,7 @@ REGRAS DURAS:
 - Se o documento trouxer período de apuração (datas de início e fim), extraia em ISO YYYY-MM-DD. Se não houver, use null.
 
 RESPONDA SOMENTE JSON VÁLIDO, sem markdown, sem texto fora do JSON:
-{"periodo_inicio":"YYYY-MM-DD"|null,"periodo_fim":"YYYY-MM-DD"|null,"itens":[{"codigo":"...","quantidade":N}],"devolucoes":[{"codigo":"...","quantidade":N}]}`;
+{"periodo_inicio":"YYYY-MM-DD"|null,"periodo_fim":"YYYY-MM-DD"|null,"itens":[{"codigo":"...","ean":"..."|null,"quantidade":N}],"devolucoes":[{"codigo":"...","ean":"..."|null,"quantidade":N}]}`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -138,10 +139,14 @@ Deno.serve(async (req) => {
     const limpar = (arr: unknown) =>
       Array.isArray(arr)
         ? arr
-            .map((it: any) => ({
-              codigo: String(it?.codigo ?? "").trim(),
-              quantidade: Number(it?.quantidade),
-            }))
+            .map((it: any) => {
+              const eanBruto = String(it?.ean ?? "").trim();
+              return {
+                codigo: String(it?.codigo ?? "").trim(),
+                ean: /^\d{8,14}$/.test(eanBruto) ? eanBruto : null,
+                quantidade: Number(it?.quantidade),
+              };
+            })
             .filter((it: any) => it.codigo && Number.isFinite(it.quantidade) && it.quantidade > 0)
         : [];
     const itens = limpar(extraido?.itens);
