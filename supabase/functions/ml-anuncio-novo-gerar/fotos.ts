@@ -1,11 +1,10 @@
 // One photo policy for preview and spreadsheet generation; eligibility never depends on edited titles.
 import type { Midia, Produto } from './regras.ts';
-import { tituloPadrao } from './titulos.ts';
 
 export const FOTOS_MAX = 10;
 export const FOTO_LARGURA_MIN = 500;
 export type OrigemFoto = 'variante' | 'produto' | null;
-export type MidiaCompartilhada = Midia & { cod_cadastro: string; hash_sha256?: string | null; url_original?: string | null };
+export type MidiaCompartilhada = Midia & { cod_cadastro: string; hash_sha256?: string | null; url_original?: string | null; shopify_product_id?: string | null };
 export interface ParFoto { sku: string; cod_cadastro: string; cor: string | null; cor_nome?: string | null }
 export interface MembroAgrupamento { agrupamento_id: string; sku: string }
 
@@ -15,27 +14,37 @@ export function skusEmAgrupamentoMultiplo(membros: MembroAgrupamento[]): Set<str
   return new Set([...grupos.values()].filter(skus => skus.size > 1).flatMap(skus => [...skus]));
 }
 
-const cor = (p: ParFoto) => (p.cor_nome?.trim() || p.cor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/metallic/g, 'metalic');
 const identidadeUrl = (s: string) => { try { const u = new URL(s); return `${u.origin}${u.pathname}`; } catch { return s; } };
+export interface PaiShopify { shopify_id: string; variants: { sku?: string | null }[] | null }
+const idPai = (s: string) => s.split('/').pop() ?? s;
 
-/** Use the same immutable family identity as titulos.ts, even with grouping switched off. */
-export function reservasPermitidas(produtos: Produto[], paresAtivos: ParFoto[], midiasProduto: MidiaCompartilhada[], agrupados: Set<string>): Set<string> {
-  const chave = (p: Produto) => JSON.stringify([p.categoria_path, tituloPadrao(p, true)]);
-  const tamanhos = new Map<string, number>();
-  for (const p of produtos) tamanhos.set(chave(p), (tamanhos.get(chave(p)) ?? 0) + 1);
+export function skusEmPaiCompartilhado(pais: PaiShopify[], paresAtivos: ParFoto[], midias: MidiaCompartilhada[]): Set<string> {
+  const ativos = new Set(paresAtivos.map(p => p.sku)), porCod = new Map(paresAtivos.map(p => [p.cod_cadastro, p.sku]));
+  const grupos = new Map<string, Set<string>>();
+  for (const pai of pais) grupos.set(idPai(pai.shopify_id), new Set((pai.variants ?? []).flatMap(v => v.sku && ativos.has(v.sku) ? [v.sku] : [])));
+  for (const m of midias) {
+    const sku = porCod.get(m.cod_cadastro);
+    if (!m.ativo || !sku || !m.shopify_product_id) continue;
+    const id = idPai(m.shopify_product_id);
+    grupos.set(id, new Set([...(grupos.get(id) ?? []), sku]));
+  }
+  return new Set([...grupos.values()].filter(skus => skus.size > 1).flatMap(skus => [...skus]));
+}
+
+/** Exclusivity is about media and shared parents, never family size or the color of the other product. */
+export function reservasPermitidas(produtos: Produto[], paresAtivos: ParFoto[], midias: MidiaCompartilhada[], agrupados: Set<string>): Set<string> {
   const porCod = new Map(paresAtivos.map(p => [p.cod_cadastro, p]));
   const porFoto = new Map<string, Set<string>>();
-  for (const m of midiasProduto) {
-    if (!m.ativo || m.tipo !== 'foto' || m.vinculo !== 'produto' || !porCod.has(m.cod_cadastro)) continue;
+  for (const m of midias) {
+    if (!m.ativo || m.tipo !== 'foto' || !porCod.has(m.cod_cadastro)) continue;
     const ids = [m.hash_sha256 ? `hash:${m.hash_sha256}` : null, m.url_original ? identidadeUrl(m.url_original) : null, m.url_fonte ? identidadeUrl(m.url_fonte) : null].filter((s): s is string => !!s);
     for (const id of ids) porFoto.set(id, new Set([...(porFoto.get(id) ?? []), m.cod_cadastro]));
   }
   const compartilhadas = new Set<string>();
   for (const cods of porFoto.values()) {
-    const cores = new Set([...cods].map(c => { const p = porCod.get(c); return p ? cor(p) : ''; }));
-    if (cores.size > 1) for (const c of cods) compartilhadas.add(c);
+    if (cods.size > 1) for (const c of cods) compartilhadas.add(c);
   }
-  return new Set(produtos.filter(p => tamanhos.get(chave(p)) === 1 && !agrupados.has(p.sku) && !compartilhadas.has(p.cod_cadastro)).map(p => p.sku));
+  return new Set(produtos.filter(p => !agrupados.has(p.sku) && !compartilhadas.has(p.cod_cadastro)).map(p => p.sku));
 }
 
 /** Capa → demais, images only, ML channel when tagged, known width >=500, ten unique URLs. */

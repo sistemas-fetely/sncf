@@ -17,7 +17,7 @@ export interface Midia { tipo: string; vinculo: string | null; principal: boolea
 export interface Medida { largura_cm: number | null; altura_cm: number | null; comprimento_cm: number | null; peso_kg: number | null }
 export interface Produto {
   cod_cadastro: string; sku: string; grupo: string | null; tipo: string | null; categoria_path: string;
-  nome_comercial: string | null; nome_comercial_ml?: string | null; cor_nome?: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
+  nome_comercial: string | null; nome_comercial_ml?: string | null; cor_nome?: string | null; estampa?: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
   largura_cm: number | null; altura_cm: number | null; profundidade_cm: number | null; peso_g: number | null;
   valores: Record<string, string | null>; canais: Record<string, number | null>; preco_manual: number | null;
   midias: Midia[]; medida_ref: Medida | null; foto_produto_permitida?: boolean;
@@ -77,7 +77,7 @@ export function precoDoTipo(p: Produto, slug: string): number | null {
 }
 
 export interface Linha { tipo: TipoAnuncio; preco: number | null; valores: Map<string, Valor>; bloqueios: string[] }
-export interface Edicao { titulo?: string | null; descricao?: string | null }
+export interface Edicao { titulo?: string | null; descricao?: string | null; variacao?: string | null }
 
 /** Monta as linhas (uma por tipo de anúncio) de um produto numa aba. Bloqueio = motivo legível, nunca valor inventado. */
 export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos: TipoAnuncio[], ed: Edicao = {}): Linha[] {
@@ -109,6 +109,8 @@ export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos
           v = !emb ? null : k.startsWith("largura") ? emb.largura : k.startsWith("altura") ? emb.altura : k.startsWith("profundidade") || k.startsWith("comprimento") ? emb.profundidade : k.startsWith("peso") ? emb.peso : null;
         } else v = p.valores[a.coluna] ?? null;
       } else if (a && a.fonte !== "vazio") v = p.valores[a.coluna] ?? null;
+      // Override only the mapped variation column; the separate Cor attribute remains unchanged.
+      if (a?.fonte === 'campo' && a.valor === 'cor_nome' && norm(a.coluna).startsWith('varia por:') && ed.variacao !== undefined) v = ed.variacao;
       if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) && a?.fonte !== "campo") v = Number(v);
       if (v != null && v !== "") valores.set(c.col, v);
       else if (c.obrigatoria && !FISCAL.test(c.cabecalho)) bloqueios.push(`falta ${c.cabecalho} na categoria ${aba.categoria}`);

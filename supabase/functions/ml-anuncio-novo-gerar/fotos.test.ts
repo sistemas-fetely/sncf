@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { reservasPermitidas, selecionarFotos, skusEmAgrupamentoMultiplo, type MidiaCompartilhada } from './fotos.ts';
+import { reservasPermitidas, selecionarFotos, skusEmAgrupamentoMultiplo, skusEmPaiCompartilhado, type MidiaCompartilhada } from './fotos.ts';
 import { montarLinhas, type Midia, type Produto } from './regras.ts';
 import type { AbaModelo } from './modelo.ts';
 
@@ -33,7 +33,7 @@ Deno.test('foto: variante tem prioridade e nunca é complementada pelo produto',
   assertEquals(selecionarFotos(p), { urls: ['https://img.teste/variante.jpg'], origem: 'variante' });
 });
 
-Deno.test('foto: vela multicor sem variante continua bloqueada apesar de nomes Meli diferentes', () => {
+Deno.test('foto: vela multicor com fotos compartilhadas do pai continua bloqueada', () => {
   const azul = { ...produto('01010', 'Frost Glow', 'Azul'), grupo: 'Vela', tamanho_numero: '5 cm', nome_comercial_ml: 'Meli azul' };
   const verde = { ...azul, sku: '01020', cod_cadastro: '01020', cor: 'Verde', cor_nome: 'Verde', nome_comercial_ml: 'Meli verde' };
   const [p] = resolver([azul, verde]);
@@ -50,10 +50,36 @@ Deno.test('foto: agrupamento vigente com dois SKUs impede reserva, um SKU permit
   assertEquals(selecionarFotos(resolver([p], [], unico)[0]).origem, 'produto');
 });
 
-Deno.test('foto: foto compartilhada com ativo de outra cor bloqueia mesmo fora dos elegíveis', () => {
+Deno.test('foto: foto compartilhada com outro ativo bloqueia inclusive mesma cor e fora dos elegíveis', () => {
   const p = produto(), outro = produto('outro', 'Outra coleção', 'Rosa');
   assertEquals(selecionarFotos(resolver([p], [outro])[0]).origem, null);
-  assertEquals(selecionarFotos(resolver([p], [{ ...outro, cor: p.cor, cor_nome: p.cor_nome }])[0]).origem, 'produto');
+  assertEquals(selecionarFotos(resolver([p], [{ ...outro, cor: p.cor, cor_nome: p.cor_nome }])[0]).origem, null);
+});
+
+Deno.test('foto: Jingle Pop 02170/02171 na mesma família usam suas fotos exclusivas de produto', () => {
+  const ps = [produto('02170', 'Jingle Pop'), produto('02171', 'Jingle Pop')].map(p => ({ ...p, grupo: 'Guardanapo', midias: [foto('produto', `https://img.teste/${p.cod_cadastro}.jpg`)] }));
+  assertEquals(resolver(ps).map(p => selecionarFotos(p)), [
+    { urls: ['https://img.teste/02170.jpg'], origem: 'produto' },
+    { urls: ['https://img.teste/02171.jpg'], origem: 'produto' },
+  ]);
+});
+
+Deno.test('foto: pai Shopify compartilhado impede reserva mesmo com URLs distintas', () => {
+  const ps = [produto('01010', 'Frost Glow', 'Azul'), produto('01020', 'Frost Glow', 'Verde')].map(p => ({ ...p, midias: [foto('produto', `https://img.teste/${p.cod_cadastro}.jpg`)] }));
+  const compartilhados = skusEmPaiCompartilhado([{ shopify_id: '1', variants: ps.map(p => ({ sku: p.sku })) }], ps, []);
+  assertEquals(resolver(ps, [], compartilhados).map(p => selecionarFotos(p).origem), [null, null]);
+  assertEquals(skusEmPaiCompartilhado([{ shopify_id: '1', variants: [{ sku: '01010' }, { sku: 'inativo' }] }], [ps[0]], []).size, 0);
+});
+
+Deno.test('foto: associação de mídia ao mesmo pai também protege quando espelho não tem variantes', () => {
+  const ps = [produto('a'), produto('b')];
+  const midias = ps.map(p => ({ ...foto('produto', `https://img.teste/${p.sku}.jpg`), cod_cadastro: p.cod_cadastro, shopify_product_id: 'gid://shopify/Product/1' }));
+  assertEquals([...skusEmPaiCompartilhado([{ shopify_id: '1', variants: [] }], ps, midias)].sort(), ['a', 'b']);
+});
+
+Deno.test('foto: mesma mídia vinculada como variante em outro ativo não é exclusiva', () => {
+  const p = produto(), outro = { ...produto('outro'), midias: [foto('variante')] };
+  assertEquals(selecionarFotos(resolver([p], [outro])[0]).origem, null);
 });
 
 Deno.test('foto: compartilhamento por hash/original também bloqueia URLs de fonte diferentes', () => {

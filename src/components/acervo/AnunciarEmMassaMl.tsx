@@ -25,10 +25,10 @@ import { fmtDataHora } from '@/lib/data';
 import { formatError } from '@/lib/format-error';
 import { cn } from '@/lib/utils';
 import { BarraEtapas } from './BarraEtapas';
-import { TITULO_MAX_ML, bloqueiosDaLinha, motivoBloqueioAnuncioNovo, chaveFamilia, familiasPorTitulo, coresAnunciadasFora } from '@/lib/marketplace/mlAnuncioNovo';
+import { TITULO_MAX_ML, bloqueiosDaLinha, motivoBloqueioAnuncioNovo, chaveFamilia, familiasPorTitulo, coresAnunciadasFora, variacoesPorFamilia, type FonteVariacao } from '@/lib/marketplace/mlAnuncioNovo';
 
 interface Tipo { slug: string; texto: string }
-interface LinhaPrevia { sku: string; cod_cadastro: string; nome_comercial: string | null; categoria_path: string; aba: string; titulo: string; titulo_origem: string; titulo_sem_cor: string; titulo_familia_base: string; titulo_familia_origem: string; titulo_familia_aviso: string | null; cor_variacao: string | null; foto_url: string | null; foto_origem: 'variante' | 'produto' | null; descricao: string; fotos: number; precos: Record<string, number | null>; bloqueios: string[] }
+interface LinhaPrevia { sku: string; cod_cadastro: string; nome_comercial: string | null; categoria_path: string; aba: string; titulo: string; titulo_origem: string; titulo_sem_cor: string; titulo_familia_base: string; titulo_familia_origem: string; titulo_familia_aviso: string | null; cor_nome: string | null; estampa: string | null; cor_ajustada: string | null; variacao_fonte: FonteVariacao; cor_variacao: string | null; foto_url: string | null; foto_origem: 'variante' | 'produto' | null; descricao: string; fotos: number; precos: Record<string, number | null>; bloqueios: string[] }
 interface Previa { modo_reset: boolean; elegiveis_normal: number; modelo_usado_em: string | null; tipos: Tipo[]; abas: { nome: string; categoria: string }[]; linhas: LinhaPrevia[]; anunciadas: { sku: string; aba: string; categoria_path: string; titulo: string; titulo_anuncio: string | null; cor_variacao: string | null; precos: Record<string, number | null> }[] }
 
 async function chamar(body: Record<string, unknown>) {
@@ -81,11 +81,15 @@ export function AnunciarEmMassaMl() {
     onError: e => { setEtapa(null); setErro(`Falha ao ler o modelo: ${formatError(e)}`); toast.error(formatError(e)); },
   });
   const tiposEscolhidos = useMemo(() => (previa?.tipos ?? []).filter(t => tipoSel === 'todos' || t.slug === tipoSel), [previa, tipoSel]);
-  const linhas = useMemo(() => (previa?.linhas ?? []).map(l => {
+  const linhas = useMemo(() => {
+    const comTitulos = (previa?.linhas ?? []).map(l => {
     const familia = chaveFamilia({ ...l, titulo: l.titulo_familia_base });
     const titulo = agrupar ? titulosFamilia[familia] ?? l.titulo_sem_cor : edicoes[l.sku]?.titulo ?? l.titulo;
     return { ...l, familia, tituloAtual: titulo, descricaoAtual: edicoes[l.sku]?.descricao ?? l.descricao, motivos: bloqueiosDaLinha(l.bloqueios, titulo, tiposEscolhidos, l.precos) };
-  }), [previa, edicoes, tiposEscolhidos, agrupar, titulosFamilia]);
+    });
+    const variacoes = variacoesPorFamilia(comTitulos.map(l => ({ ...l, titulo: l.tituloAtual })), agrupar);
+    return comTitulos.map(l => ({ ...l, cor_variacao: variacoes.get(l.sku)?.valor ?? null, variacao_fonte: variacoes.get(l.sku)?.fonte ?? 'cor_nome' }));
+  }, [previa, edicoes, tiposEscolhidos, agrupar, titulosFamilia]);
   const familias = useMemo(() => familiasPorTitulo(linhas.map(l => ({ ...l, titulo: l.titulo_familia_base }))).map(f => ({ ...f, titulo: f.cores[0]?.tituloAtual ?? f.titulo })), [linhas]);
   const motivosFamilia = new Map(familiasPorTitulo(linhas.map(l => ({ ...l, titulo: l.tituloAtual }))).flatMap(f => f.cores.map(l => [l.sku, f.bloqueios] as const)));
   const visiveis = linhas.map(l => ({ ...l, motivos: [...l.motivos, ...(agrupar ? motivosFamilia.get(l.sku) ?? [] : [])] }));
@@ -191,7 +195,7 @@ export function AnunciarEmMassaMl() {
               return <Fragment key={f.id}><TableRow className="bg-muted/40">
                 <TableCell><Checkbox aria-label={`Marcar família ${f.titulo}`} disabled={ocupado || !!motivos.length} checked={selecionadas === cores.length ? true : selecionadas ? 'indeterminate' : false} onCheckedChange={v => alternar(cores.map(l => l.sku), v === true)} /></TableCell>
                 <TableCell><Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`${aberto ? 'Recolher' : 'Expandir'} ${f.titulo}`} aria-expanded={aberto} onClick={() => setExpandidas(x => { const n = new Set(x); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n; })}>{aberto ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</Button><span>{cores.length} {cores.length === 1 ? 'cor' : 'cores'}</span></TableCell>
-                <TableCell colSpan={3} className="col-span-2"><div className="mb-1 flex flex-wrap items-center gap-2 text-muted-foreground"><span>{primeira.categoria_path.split(' > ').pop()}</span><Badge variant="outline" className="font-normal">{primeira.titulo_familia_origem}</Badge></div><Input aria-label={`Título da família ${primeira.titulo_sem_cor}`} className="h-8 text-xs" disabled={ocupado} value={f.titulo} onChange={e => setTitulosFamilia(x => ({ ...x, [primeira.familia]: e.target.value }))} /><div className={cn('text-right text-[11px]', f.titulo.length > TITULO_MAX_ML ? 'text-destructive' : 'text-muted-foreground')}>{f.titulo.length}/{TITULO_MAX_ML}</div>{primeira.titulo_familia_aviso && <div className="text-warning-strong">{primeira.titulo_familia_aviso}</div>}</TableCell>
+                <TableCell colSpan={3} className="col-span-2"><div className="mb-1 flex flex-wrap items-center gap-2 text-muted-foreground"><span>{primeira.categoria_path.split(' > ').pop()}</span><Badge variant="outline" className="font-normal">{primeira.titulo_familia_origem}</Badge>{primeira.variacao_fonte !== 'cor_nome' && <Badge variant="outline" className="whitespace-normal font-normal">{primeira.variacao_fonte === 'estampa' ? 'variação por estampa' : primeira.variacao_fonte === 'cor' ? 'por cor' : 'por cor + estampa'}</Badge>}</div><Input aria-label={`Título da família ${primeira.titulo_sem_cor}`} className="h-8 text-xs" disabled={ocupado} value={f.titulo} onChange={e => setTitulosFamilia(x => ({ ...x, [primeira.familia]: e.target.value }))} /><div className={cn('text-right text-[11px]', f.titulo.length > TITULO_MAX_ML ? 'text-destructive' : 'text-muted-foreground')}>{f.titulo.length}/{TITULO_MAX_ML}</div>{primeira.titulo_familia_aviso && <div className="text-warning-strong">{primeira.titulo_familia_aviso}</div>}</TableCell>
                 {tiposEscolhidos.map(t => { const ps = cores.flatMap(l => l.precos[t.slug] != null ? [Number(l.precos[t.slug])] : []); const min = Math.min(...ps), max = Math.max(...ps); return <TableCell key={t.slug} className="text-right tabular-nums"><span className="block text-muted-foreground sm:hidden">{t.texto}</span>{ps.length ? min === max ? formatBRL(min) : `${formatBRL(min)} – ${formatBRL(max)}` : '—'}</TableCell>; })}
                 <TableCell className="text-right">{cores.reduce((n, l) => n + l.fotos, 0)}{cores.some(l => l.foto_origem === 'produto') && <Badge variant="outline" className="mt-1 whitespace-normal font-normal text-muted-foreground">foto do produto</Badge>}</TableCell>
                 <TableCell className="break-words">{motivos.length ? <span className="text-destructive">bloqueado: {motivos.join('; ')}</span> : <Badge variant="outline" className="border-success/50 text-success-strong">ok</Badge>}{f.precoDiferente && <div className="text-warning-strong">Cores com preços diferentes</div>}{fora > 0 && <div className="text-warning-strong">{fora} cores desta família já estão anunciadas fora do grupo</div>}</TableCell>
