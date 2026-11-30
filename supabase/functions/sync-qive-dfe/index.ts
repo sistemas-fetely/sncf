@@ -16,6 +16,8 @@
  * lidas na última execução.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { eanItemNfe } from "./ean.ts";
 import { cachearNfEntradaXml } from "../_shared/nf-cache-storage.ts";
 import { parseNfseXml } from "../_shared/nfse-xml.ts";
 import {
@@ -24,11 +26,6 @@ import {
   extrairRefNFeDoXml,
   normalizarChaveNfe,
 } from "../_shared/nf-referenciada.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
 
 type Entidade = "nfe" | "cte" | "nfse";
 const ENTIDADES: Entidade[] = ["nfe", "cte", "nfse"];
@@ -258,6 +255,7 @@ function parseXml(xml: string): XmlParsed {
     const b = det[1];
     itens.push({
       codigo: m1(b, /<cProd>([^<]*)<\/cProd>/),
+      ean: eanItemNfe(b),
       descricao: m1(b, /<xProd>([^<]*)<\/xProd>/),
       ncm: m1(b, /<NCM>([^<]*)<\/NCM>/),
       cfop: m1(b, /<CFOP>([^<]*)<\/CFOP>/),

@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { formatBRL, formatDateBR } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { AcordoDialog, LancamentoAcordoDialog } from "./AcordoDialogs";
+import { AbaterTituloAcordoDialog } from "./AbaterTituloAcordoDialog";
 import { conferirRespostaAcordo, lerAcordos, lerListaConsignado, tiposAcordo, tiposLancamento, type AcordoSaldo } from "./acordos";
 
 interface Lancamento { id: string; data: string; tipo: string; descricao: string; valor: number; nfs_stage_id: string | null; status: string; acerto_id: string | null }
@@ -28,6 +29,7 @@ export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: str
   const [dialog, setDialog] = useState(false);
   const [lancar, setLancar] = useState(false);
   const [cancelar, setCancelar] = useState<Lancamento | null>(null);
+  const [abater, setAbater] = useState<Lancamento | null>(null);
   const [motivo, setMotivo] = useState("");
   const q = useQuery({ queryKey: ["consignado-acordos", parceiroId], queryFn: async () => {
     const [saldos, dados] = await Promise.all([
@@ -94,18 +96,19 @@ export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: str
       <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-medium break-words">Lançamentos · {selecionado.descricao}</h3>{selecionado.status === "ativo" && <Button disabled={!permitido} onClick={() => setLancar(true)}><Plus className="h-4 w-4" />Lançar</Button>}</div>
       {lancamentosQ.error ? <p role="alert" className="text-sm text-destructive">{lancamentosQ.error.message}</p> : lancamentosQ.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : !lancamentosQ.data?.length ? <p className="py-5 text-sm text-muted-foreground">Sem lançamentos neste acordo.</p> : <div className="border-y border-border bg-card">
         {refsQ.error && <p role="alert" className="p-3 text-sm text-destructive">{refsQ.error.message}</p>}
-        <Table className="w-full table-fixed"><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Tipo</TableHead><TableHead>Descrição</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>NF do parceiro</TableHead><TableHead>Status</TableHead><TableHead>Acerto</TableHead><TableHead className="w-12"><span className="sr-only">Cancelar</span></TableHead></TableRow></TableHeader><TableBody>
+        <Table className="w-full table-fixed"><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Tipo</TableHead><TableHead>Descrição</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>NF do parceiro</TableHead><TableHead>Status</TableHead><TableHead>Acerto</TableHead><TableHead className="w-36">Ações</TableHead></TableRow></TableHeader><TableBody>
           {lancamentosQ.data.map(l => <TableRow key={l.id} className="consignado-acordo-linha">
             <TableCell data-label="Data" className="text-xs">{formatDateBR(l.data)}</TableCell><TableCell data-label="Tipo" className="text-xs">{tiposLancamento[l.tipo as keyof typeof tiposLancamento] ?? l.tipo}</TableCell>
             <TableCell data-label="Descrição" className="break-words text-xs">{l.descricao}</TableCell><TableCell data-label="Valor" className="text-right text-xs tabular-nums">{formatBRL(l.valor)}</TableCell>
             <TableCell data-label="NF do parceiro" className="text-xs break-words">{l.nfs_stage_id ? refsQ.isFetching ? "…" : refsQ.data?.nfs[l.nfs_stage_id] ?? "—" : "—"}</TableCell><TableCell data-label="Status"><Badge variant="outline" className="text-xs">{l.status}</Badge></TableCell>
             <TableCell data-label="Acerto" className="break-words text-xs">{l.acerto_id ? <Button variant="link" className="h-auto p-0 whitespace-normal text-left text-xs" onClick={() => { if (l.acerto_id) abrirAcerto(l.acerto_id); }}>{refsQ.data?.acertos[l.acerto_id] ?? "Abrir acerto"}</Button> : "—"}</TableCell>
-            <TableCell>{l.status === "lancado" && <Button variant="ghost" size="icon" disabled={!permitido} title="Cancelar lançamento" aria-label={`Cancelar lançamento ${l.descricao}`} onClick={() => { setCancelar(l); setMotivo(""); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</TableCell>
+            <TableCell>{l.status === "lancado" && <div className="flex flex-wrap items-center gap-1"><Button variant="outline" size="sm" className="h-auto whitespace-normal text-xs" disabled={!permitido} onClick={() => setAbater(l)}>Abater em título</Button><Button variant="ghost" size="icon" disabled={!permitido} title="Cancelar lançamento" aria-label={`Cancelar lançamento ${l.descricao}`} onClick={() => { setCancelar(l); setMotivo(""); }}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>}</TableCell>
           </TableRow>)}
         </TableBody></Table>
       </div>}
     </section>}
     <AcordoDialog aberto={dialog} fechar={() => setDialog(false)} parceiroId={parceiroId} acordo={editar} />
+    <AbaterTituloAcordoDialog parceiroId={parceiroId} lancamento={abater} fechar={() => setAbater(null)} />
     {selecionado && <LancamentoAcordoDialog aberto={lancar} fechar={() => setLancar(false)} parceiroId={parceiroId} acordo={selecionado} />}
     <Dialog open={!!cancelar} onOpenChange={v => { if (!v && !cancelarM.isPending) setCancelar(null); }}><DialogContent><DialogHeader><DialogTitle>Cancelar lançamento</DialogTitle><DialogDescription>{cancelar?.descricao} · {formatBRL(cancelar?.valor)}</DialogDescription></DialogHeader><Label htmlFor="cancelar-acordo-motivo">Motivo</Label><Textarea id="cancelar-acordo-motivo" value={motivo} onChange={e => setMotivo(e.target.value)} /><DialogFooter><Button variant="outline" disabled={cancelarM.isPending} onClick={() => setCancelar(null)}>Voltar</Button><Button variant="destructive" disabled={!motivo.trim() || !permitido || cancelarM.isPending} onClick={() => cancelarM.mutate()}>{cancelarM.isPending && <Loader2 className="h-4 w-4 animate-spin" />}Cancelar lançamento</Button></DialogFooter></DialogContent></Dialog>
     <style>{`@media(max-width:640px){table:has(.consignado-acordo-linha),table:has(.consignado-acordo-linha) tbody{display:block}table:has(.consignado-acordo-linha) thead{display:none}.consignado-acordo-linha{display:grid;grid-template-columns:1fr 1fr;padding:8px}.consignado-acordo-linha td{display:block;text-align:left}.consignado-acordo-linha td:before{content:attr(data-label);display:block;font-size:10px;opacity:.7}.consignado-acordo-linha td:nth-child(3){grid-column:1/-1}}`}</style>
