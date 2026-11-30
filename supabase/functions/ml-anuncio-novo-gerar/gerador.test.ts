@@ -37,7 +37,7 @@ Deno.test("01001 mantém os atributos aprovados e usa preço do site e foto da v
   assertEquals(ls.length, 2);
   const v = (cab: string, l = ls[0]) => l.valores.get(aba.colunas.find((c) => c.cabecalho === cab)!.col);
   assertEquals(ls[0].bloqueios, []);
-  assertEquals(v("Título"), "Vela Frost Glow Rosa Nº 1 - 5cm - 1un - Fetély");
+  assertEquals(v("Título"), "Vela Frost Glow Nº 1, cor Plain Pink, 5 cm (1un.)");
   assertEquals(v("Código universal de produto"), "0631911275043");
   assertEquals(v("SKU"), "VNRSL.FG.5.1");
   assertEquals(v("Formato de venda"), "Unidade"); assertEquals(v("Material"), "Cera"); assertEquals(v("Forma"), "Número");

@@ -102122,6 +102122,7 @@ export type Database = {
           multiplos: number
           ncm: string | null
           nome_comercial: string | null
+          nome_comercial_ml: string | null
           nome_completo: string | null
           nome_operacional: string | null
           numero_vela: number | null
@@ -102178,6 +102179,7 @@ export type Database = {
           multiplos?: number
           ncm?: string | null
           nome_comercial?: string | null
+          nome_comercial_ml?: string | null
           nome_completo?: string | null
           nome_operacional?: string | null
           numero_vela?: number | null
@@ -102234,6 +102236,7 @@ export type Database = {
           multiplos?: number
           ncm?: string | null
           nome_comercial?: string | null
+          nome_comercial_ml?: string | null
           nome_completo?: string | null
           nome_operacional?: string | null
           numero_vela?: number | null

@@ -12,6 +12,16 @@ export function normalizarCodigo(v: unknown): string {
   return /^\d{1,5}$/.test(s) ? s.padStart(5, "0") : s;
 }
 export function vazio(v: unknown) { return v == null || (typeof v === "string" && !v.trim()); }
+export function slugCabecalhoCatalogo(v: unknown): string {
+  const texto = String(v ?? '').trim();
+  const n = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s*[-–—]\s*/g, ' ').replace(/\s+/g, ' ');
+  return n.startsWith('nome comercial meli') ? 'nome_comercial_ml' : texto;
+}
+export function analisarNomeMeli(base: unknown, planilha: unknown, sistema: unknown, linha: number) {
+  const n = Array.from(String(planilha ?? '').trim()).length;
+  const celula = analisarCelula(base, planilha, sistema, 'text');
+  return n > 60 ? { ...celula, tipo: 'erro' as const, erro: `Linha ${linha}: Nome comercial Meli tem ${n} caracteres (máximo 60); o valor não foi truncado.` } : celula;
+}
 export type ColunaProduto = { type?: string; format?: string };
 export function tiposColunasProduto(schema: { definitions?: Record<string, { properties?: Record<string, ColunaProduto> }> }): Record<string, string> {
   const propriedades = schema.definitions?.sncf_produtos?.properties;

@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { analisarCelula, compararCelula, validarSlugs, normalizarCodigo, normalizarValor, donoCampo, somenteLeitura, tiposColunasProduto } from "../../../supabase/functions/_shared/catalogo-planilha/comparacao";
+import { analisarCelula, analisarNomeMeli, slugCabecalhoCatalogo, compararCelula, validarSlugs, normalizarCodigo, normalizarValor, donoCampo, somenteLeitura, tiposColunasProduto } from "../../../supabase/functions/_shared/catalogo-planilha/comparacao";
 const cabecalhoOficial = "cod_cadastro, sku, ean, dun, inner_qtd, marca, fase, _fase_sncf, _ativo, canal_venda, departamento, categoria, linha, familia, grupo, tipo, colecao, sub_colecao, sub_colecao2, cor_nome, cor, estampa, tamanho_numero, tamanho_ref, is_vela_numerica, numero_vela, nome_comercial, nome_completo, nome_operacional, _tem_descricao, _tem_meta_descricao, multiplos, qtd_kit, material_descritivo, material, tipo_embalagem, peso_g, altura_cm, largura_cm, profundidade_cm, ncm, cest, origem_fisc, origem_prod, grupo_tributario_bling".split(", ");
 const fichaOficial = cabecalhoOficial.filter(c => !c.startsWith("_") && c !== "grupo_tributario_bling").map(campo => ({ campo, importavel_planilha: true }));
 describe("catálogo diário — comparação de três vias", () => {
+  it('cabeçalho Meli opcional reconhece prefixo sem caixa ou acento nas duas versões', () => {
+    expect(slugCabecalhoCatalogo(' NÓME COMERCIAL MÉLI (60 caracteres) ')).toBe('nome_comercial_ml');
+    expect(slugCabecalhoCatalogo('Nome Comercial - Meli (60 caracteres)')).toBe('nome_comercial_ml');
+    expect(slugCabecalhoCatalogo('nome_comercial_ml')).toBe('nome_comercial_ml');
+    expect(() => validarSlugs(['cod_cadastro', 'nome_comercial'], fichaOficial)).not.toThrow();
+    expect(() => validarSlugs(['cod_cadastro', slugCabecalhoCatalogo('Nome comercial Meli (60 caracteres)')], [...fichaOficial, { campo: 'nome_comercial_ml', importavel_planilha: true }])).not.toThrow();
+  });
+  it('Meli com 61 é erro da linha, nunca truncado; 60 é alteração de Produto', () => {
+    const r = analisarNomeMeli(null, 'x'.repeat(61), null, 9);
+    expect(r.tipo).toBe('erro'); expect(r.valor_planilha).toBe('x'.repeat(61)); expect(r.erro).toContain('Linha 9');
+    expect(analisarNomeMeli(null, 'x'.repeat(60), null, 9).tipo).toBe('mudanca');
+    expect(donoCampo({ campo: 'nome_comercial_ml', onde_resolver: 'FOP' })).toBe('produto');
+  });
+  it('Meli vazio preserva o texto atual como os demais textos', () => {
+    expect(analisarNomeMeli('Nome atual', '', 'Nome atual', 9).tipo).toBeNull();
+  });
   it.each([["boolean", " talvez ", false], ["numeric", "seis", 6]])("erro %s fica na célula e não interrompe outras válidas da linha", (tipo, bruto, sistema) => {
     const linha = [
       { campo: "invalido", base: sistema, planilha: bruto, sistema, tipo },

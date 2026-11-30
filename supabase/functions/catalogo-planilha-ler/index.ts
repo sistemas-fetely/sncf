@@ -11,7 +11,7 @@ import { camposDaLeitura, mapearLotes } from "../_shared/catalogo-planilha/leitu
 import { resolverLeituraConteudo } from "../_shared/catalogo-planilha/referencia.ts";
 import { ABA_CODIGOS, classificarPropostas, type Cartorio, type LinhaCatalogoNova, type LinhaCodigos } from "../_shared/catalogo-planilha/nascimento.ts";
 import { analisarCelulaLoja, type LojaDim } from "../_shared/catalogo-planilha/lojas.ts";
-import { analisarCelula, colunasNaoComparadas, linhaSoNascimento, donoCampo, normalizarCodigo, somenteLeitura, tiposColunasProduto, validarSlugs, vazio, type CampoCatalogo } from "../_shared/catalogo-planilha/comparacao.ts";
+import { analisarCelula, analisarNomeMeli, slugCabecalhoCatalogo, colunasNaoComparadas, linhaSoNascimento, donoCampo, normalizarCodigo, somenteLeitura, tiposColunasProduto, validarSlugs, vazio, type CampoCatalogo } from "../_shared/catalogo-planilha/comparacao.ts";
 
 const Body = z.object({ acao: z.enum(["ler", "testar"]).default("ler"), reprocessar: z.boolean().default(false), arquivo_teste: z.string().regex(/^testes\/[\w./-]+\.xlsx$/).optional(), aba: z.string().min(1).max(100).optional(), cenario_teste: z.record(z.record(z.unknown())).optional() }).strict();
 const ERRO_INTERROMPIDA = "Leitura interrompida antes de concluir (limite do servidor). Rode de novo.";
@@ -128,7 +128,14 @@ Deno.serve(async req => {
     const cabecalho = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null, range: { s: { r: 2, c: area.s.c }, e: { r: 2, c: area.e.c } } })[0] ?? [];
     let ultimaColuna = cabecalho.length - 1;
     while (ultimaColuna >= 0 && String(cabecalho[ultimaColuna] ?? "").trim() === "") ultimaColuna--;
-    const slugs = cabecalho.slice(0, ultimaColuna + 1).map(v => String(v ?? "").trim());
+    const slugs = cabecalho.slice(0, ultimaColuna + 1).map(slugCabecalhoCatalogo);
+    // Human label may live in row 2 (legacy) or row 4 (v2), with machine slug in row 3.
+    for (let c = 0; c <= area.e.c - area.s.c; c++) {
+      for (const r of [1, 3]) {
+        const label = ws[XLSX.utils.encode_cell({ r, c: area.s.c + c })]?.v;
+        if (slugCabecalhoCatalogo(label) === 'nome_comercial_ml') slugs[c] = 'nome_comercial_ml';
+      }
+    }
     const donos = slugs.map((_, c) => ws[XLSX.utils.encode_cell({r: 0, c: area.s.c + c})]?.v);
     // v2: the "Códigos e EAN" sheet owns the code↔EAN pair and the inner; without it the v1 behaviour stays intact.
     const wsCodigos = wb.Sheets[ABA_CODIGOS];
@@ -193,7 +200,7 @@ Deno.serve(async req => {
         const sistema = fake && "sistema" in fake ? fake.sistema : produto[campo.campo];
         const base = fake && "base" in fake ? fake.base : bases.has(key) ? bases.get(key) : sistema;
         const tipoColuna = tiposProduto[campo.campo] ?? "text";
-        const celula = analisarCelula(base, linha.valores[campo.campo], sistema, tipoColuna);
+        const celula = campo.campo === 'nome_comercial_ml' ? analisarNomeMeli(base, linha.valores[campo.campo], sistema, linha.linha) : analisarCelula(base, linha.valores[campo.campo], sistema, tipoColuna);
         if (celula.tipo === "erro") {
           mudancas.push({ cod_cadastro: linha.cod, campo: campo.campo, dono: donoCampo(campo), ...celula });
           continue;

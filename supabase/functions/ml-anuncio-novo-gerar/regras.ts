@@ -2,6 +2,8 @@
 // ml_atributo_map / vw_ml_ficha_produto; aqui só as regras que a view não resolve (título, fotos, preço,
 // descrição, embalagem, tipo de anúncio) e a decisão de bloqueio. Nunca inventa valor.
 import type { AbaModelo, Valor } from "./modelo.ts";
+import { tituloIndividual, tamanhoTitulo } from './titulos.ts';
+export { tituloPadrao } from './titulos.ts';
 
 export const TITULO_MAX = 60;
 export const FOTOS_MAX = 10;
@@ -15,7 +17,7 @@ export interface Midia { tipo: string; vinculo: string | null; principal: boolea
 export interface Medida { largura_cm: number | null; altura_cm: number | null; comprimento_cm: number | null; peso_kg: number | null }
 export interface Produto {
   cod_cadastro: string; sku: string; grupo: string | null; tipo: string | null; categoria_path: string;
-  nome_comercial: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
+  nome_comercial: string | null; nome_comercial_ml?: string | null; cor_nome?: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
   largura_cm: number | null; altura_cm: number | null; profundidade_cm: number | null; peso_g: number | null;
   valores: Record<string, string | null>; canais: Record<string, number | null>; preco_manual: number | null;
   midias: Midia[]; medida_ref: Medida | null;
@@ -50,13 +52,6 @@ export function casarColuna(cabecalho: string, categoria: string, mapa: Atributo
 export function abaDaCategoria(abas: AbaModelo[], categoria: string): AbaModelo | null {
   const c = norm(categoria);
   return abas.find((a) => norm(a.categoria) === c) ?? (!categoria.includes(">") ? abas.find((a) => norm(a.categoria).endsWith(c)) ?? null : null);
-}
-
-export function tituloPadrao(p: Produto, agruparPorCor = false): string {
-  const num = /N[ºo°]\s*\d+/i.exec(p.nome_comercial ?? "")?.[0]?.replace(/\s+/, " ") ?? "";
-  const partes = [p.grupo, p.colecao, agruparPorCor ? null : p.cor, num].filter((x) => x && String(x).trim()).join(" ");
-  const tam = (p.tamanho_numero ?? "").replace(/\s+/g, "");
-  return [partes, tam, p.qtd_kit ? `${p.qtd_kit}un` : "", "Fetély"].filter(Boolean).join(" - ");
 }
 
 export function descricaoPadrao(p: Produto): string {
@@ -94,7 +89,7 @@ export interface Edicao { titulo?: string | null; descricao?: string | null }
 
 /** Monta as linhas (uma por tipo de anúncio) de um produto numa aba. Bloqueio = motivo legível, nunca valor inventado. */
 export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos: TipoAnuncio[], ed: Edicao = {}): Linha[] {
-  const titulo = (ed.titulo ?? tituloPadrao(p)).trim();
+  const titulo = (ed.titulo ?? tituloIndividual(p).titulo).trim();
   const descricao = (ed.descricao ?? descricaoPadrao(p)).trim();
   const fotos = fotosDoProduto(p.midias);
   const emb = embalagem(p);
@@ -103,7 +98,7 @@ export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos
     const valores = new Map<string, Valor>();
     const bloqueios: string[] = [];
     if (!titulo) bloqueios.push("título vazio");
-    if (titulo.length > TITULO_MAX) bloqueios.push(`título com ${titulo.length} caracteres (máx. ${TITULO_MAX})`);
+    if (tamanhoTitulo(titulo) > TITULO_MAX) bloqueios.push(`título com ${tamanhoTitulo(titulo)} caracteres (máx. ${TITULO_MAX})`);
     if (!fotos.length) bloqueios.push("sem foto da variante");
     if (preco == null) bloqueios.push(`sem preço ${tipo.texto}`);
     if (!emb) bloqueios.push("sem dimensões de embalagem");
