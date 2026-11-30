@@ -29394,6 +29394,7 @@ export type Database = {
           centro_id: string
           ciclo_dias: number | null
           ciclo_tipo: string
+          conta_recebimento_id: string | null
           criado_em: string
           criado_por: string | null
           dia_acerto: number | null
@@ -29418,6 +29419,7 @@ export type Database = {
           centro_id: string
           ciclo_dias?: number | null
           ciclo_tipo?: string
+          conta_recebimento_id?: string | null
           criado_em?: string
           criado_por?: string | null
           dia_acerto?: number | null
@@ -29442,6 +29444,7 @@ export type Database = {
           centro_id?: string
           ciclo_dias?: number | null
           ciclo_tipo?: string
+          conta_recebimento_id?: string | null
           criado_em?: string
           criado_por?: string | null
           dia_acerto?: number | null
@@ -29495,6 +29498,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_nf_fetely_orfa"
             referencedColumns: ["origem_centro_id"]
+          },
+          {
+            foreignKeyName: "consignado_contrato_conta_recebimento_id_fkey"
+            columns: ["conta_recebimento_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_contrato_conta_recebimento_id_fkey"
+            columns: ["conta_recebimento_id"]
+            isOneToOne: false
+            referencedRelation: "vw_conta_saldo_vigente"
+            referencedColumns: ["conta_bancaria_id"]
           },
           {
             foreignKeyName: "consignado_contrato_modelo_fkey"
@@ -69530,6 +69547,7 @@ export type Database = {
           cidade: string | null
           cnpj: string | null
           consignado_cadencia_dias: number | null
+          consignado_conta_recebimento_id: string | null
           consignado_dia_acerto: number | null
           consignado_dia_fechamento: number | null
           consignado_instrumento: string | null
@@ -69601,6 +69619,7 @@ export type Database = {
           cidade?: string | null
           cnpj?: string | null
           consignado_cadencia_dias?: number | null
+          consignado_conta_recebimento_id?: string | null
           consignado_dia_acerto?: number | null
           consignado_dia_fechamento?: number | null
           consignado_instrumento?: string | null
@@ -69672,6 +69691,7 @@ export type Database = {
           cidade?: string | null
           cnpj?: string | null
           consignado_cadencia_dias?: number | null
+          consignado_conta_recebimento_id?: string | null
           consignado_dia_acerto?: number | null
           consignado_dia_fechamento?: number | null
           consignado_instrumento?: string | null
@@ -69761,6 +69781,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_dimensionamento_areas"
             referencedColumns: ["centro_custo_id"]
+          },
+          {
+            foreignKeyName: "parceiros_comerciais_consignado_conta_recebimento_id_fkey"
+            columns: ["consignado_conta_recebimento_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parceiros_comerciais_consignado_conta_recebimento_id_fkey"
+            columns: ["consignado_conta_recebimento_id"]
+            isOneToOne: false
+            referencedRelation: "vw_conta_saldo_vigente"
+            referencedColumns: ["conta_bancaria_id"]
           },
           {
             foreignKeyName: "parceiros_comerciais_consignado_modelo_fk"
@@ -203993,20 +204027,36 @@ export type Database = {
         Args: { p_parceiro_id: string; p_stage_id: string }
         Returns: Json
       }
-      _fn_comissao_documento_gravar: {
-        Args: {
-          p_arquivo_path: string
-          p_data_emissao: string
-          p_extrato_id: string
-          p_numero: string
-          p_origem: string
-          p_tipo: string
-          p_user: string
-          p_valor: number
-          p_vendedor_id: string
-        }
-        Returns: Json
-      }
+      _fn_comissao_documento_gravar:
+        | {
+            Args: {
+              p_arquivo_path: string
+              p_data_emissao: string
+              p_extrato_id: string
+              p_numero: string
+              p_origem: string
+              p_tipo: string
+              p_user: string
+              p_valor: number
+              p_vendedor_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_arquivo_path: string
+              p_data_emissao: string
+              p_extrato_id: string
+              p_nfs_stage_id: string
+              p_numero: string
+              p_origem: string
+              p_tipo: string
+              p_user: string
+              p_valor: number
+              p_vendedor_id: string
+            }
+            Returns: Json
+          }
       _gerar_pix_provisao_core: {
         Args: { p_provisao_id: string }
         Returns: Json
@@ -206280,6 +206330,10 @@ export type Database = {
         }
         Returns: Json
       }
+      fn_comissao_emitente_chave: {
+        Args: { p_arquivo_path: string }
+        Returns: string
+      }
       fn_comissao_estimar: {
         Args: { p_desconto_pct?: number; p_itens: Json }
         Returns: Json
@@ -206338,6 +206392,10 @@ export type Database = {
       }
       fn_comissao_gerar_cpr: { Args: { p_extrato_id: string }; Returns: Json }
       fn_comissao_liberar_pendentes: { Args: never; Returns: Json }
+      fn_comissao_resolver_contraparte: {
+        Args: { p_documento_id: string }
+        Returns: Json
+      }
       fn_comissao_responder_contestacao: {
         Args: {
           p_contestacao_id: string
@@ -206467,6 +206525,7 @@ export type Database = {
           p_centro_codigo: string
           p_ciclo_dias?: number
           p_ciclo_tipo?: string
+          p_conta_recebimento_id?: string
           p_dia_acerto?: number
           p_dia_corte_relatorio?: number
           p_dia_repasse: number
