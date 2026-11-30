@@ -9,12 +9,12 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { escreverModelo, lerModelo, nomeArquivoAnuncioNovo, type AbaModelo, type Valor } from "./modelo.ts";
-import { abaDaCategoria, corVariacao, descricaoPadrao, montarLinhas, tituloPadrao, type Atributo, type Produto, type TipoAnuncio, type Midia } from "./regras.ts";
+import { abaDaCategoria, corVariacao, descricaoPadrao, montarLinhas, type Atributo, type Produto, type TipoAnuncio, type Midia } from "./regras.ts";
 import { reservasPermitidas, selecionarFotos, type MidiaCompartilhada, type ParFoto } from './fotos.ts';
 import { variacoesPorFamilia } from './variacoes.ts';
 import { familiasPorTitulo, ordenarCores, chaveFamilia } from "./familias.ts";
 import { carregarElegiveis, auditoriaReset, type Elegivel } from './elegibilidade.ts';
-import { titulosDosProdutos } from './titulos.ts';
+import { titulosDosProdutos, identidadeFamilia } from './titulos.ts';
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const Body = z.object({
@@ -71,7 +71,7 @@ async function carregar(sb: Sb, abas: AbaModelo[], reset: boolean) {
   const eleg = elegibilidade.elegiveis;
   const skus = eleg.map((f) => f.sku);
   const [prods, precos, manuais, midias, paresAtivos] = await Promise.all([
-    emBlocos<ProdutoBase>(skus, (b) => sb.from("sncf_produtos").select("sku,cod_cadastro,grupo,tipo,nome_comercial,nome_comercial_ml,colecao,linha,cor,cor_nome,estampa,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g").eq("ativo", true).in("sku", b), "sncf_produtos"),
+    emBlocos<ProdutoBase>(skus, (b) => sb.from("sncf_produtos").select("sku,cod_cadastro,grupo,tipo,nome_operacional,nome_comercial,nome_comercial_ml,colecao,linha,cor,cor_nome,estampa,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g").eq("ativo", true).in("sku", b), "sncf_produtos"),
     emBlocos<{ sku: string; canais: Record<string, number | null> }>(skus, (b) => sb.from("vw_preco_canal").select("sku,canais").in("sku", b), "vw_preco_canal"),
     emBlocos<{ sku: string; preco: number | null }>(skus, (b) => sb.from("produto_loja").select("sku,preco").eq("loja", "ml").in("sku", b), "produto_loja"),
     todos<MidiaCompartilhada>(() => sb.from('produto_midia').select('id,cod_cadastro,tipo,vinculo,principal,ordem,url_fonte,url_original,hash_sha256,shopify_product_id,largura_px,ativo,canais').eq('ativo', true).eq('tipo', 'foto'), 'id'),
@@ -97,14 +97,14 @@ async function carregar(sb: Sb, abas: AbaModelo[], reset: boolean) {
   const anunciadosSkus = [...new Set(espelho.map(a => a.sku))];
   const [fichas, bases] = await Promise.all([
     emBlocos<{ sku: string; categoria_path: string; valores: Record<string, string | null> }>(anunciadosSkus, b => sb.from('vw_ml_ficha_produto').select('sku,categoria_path,valores').in('sku', b), 'fichas anunciadas'),
-    emBlocos<ProdutoBase>(anunciadosSkus, b => sb.from('sncf_produtos').select('sku,grupo,colecao,cor,nome_comercial,qtd_kit,tamanho_numero').eq('ativo', true).in('sku', b), 'produtos anunciados'),
+    emBlocos<ProdutoBase>(anunciadosSkus, b => sb.from('sncf_produtos').select('sku,grupo,colecao,cor,cor_nome,estampa,nome_operacional,nome_comercial,nome_comercial_ml,qtd_kit,tamanho_numero').eq('ativo', true).in('sku', b), 'produtos anunciados'),
   ]);
   const basesSku = new Map(bases.map(p => [p.sku, p]));
   const anunciadas = fichas.flatMap(f => {
     const p = basesSku.get(f.sku), aba = abaDaCategoria(abas, f.categoria_path ?? '');
     if (!p || !aba) return [];
     return espelho.filter(a => a.sku === f.sku).map(a => ({ sku: f.sku, aba: aba.nome, categoria_path: f.categoria_path,
-      titulo: tituloPadrao(p as Produto, true), titulo_anuncio: a.titulo, cor_variacao: corVariacao(f, mapa), precos: {} }));
+      titulo: identidadeFamilia(p as Produto), titulo_anuncio: a.titulo, cor_variacao: corVariacao(f, mapa), precos: {} }));
   });
   return { mapa, tipos, produtos, anunciadas, normalTotal: elegibilidade.normalTotal, coresMl: new Map(coresMl.map(c => [c.cor_sncf, c.cor_ml])) };
 }
@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
     if (!tipos.length) return json({ ok: false, erro: "Nenhum tipo de anúncio válido escolhido." }, 400);
     const individuais = titulosDosProdutos(produtos, false), agrupados = titulosDosProdutos(produtos, true);
     const camposVariacao = (p: Produto) => ({ cor_nome: corVariacao(p, mapa), estampa: p.estampa ?? null, cor_ajustada: p.cor ? coresMl.get(p.cor) ?? p.cor : null });
-    const chaveBase = (p: Produto) => JSON.stringify([p.categoria_path, tituloPadrao(p, true)]);
+    const chaveBase = (p: Produto) => JSON.stringify([p.categoria_path, identidadeFamilia(p)]);
     const edicoesFamilia = new Map<string, string>();
     if (parsed.data.agrupar_por_cor && acao === 'gerar') {
       const porSku = new Map(produtos.map(p => [p.sku, p]));
@@ -160,8 +160,8 @@ Deno.serve(async (req) => {
         const variacao = variacoes.get(p.sku);
         const ls = montarLinhas(p, aba, mapa, tipos, { titulo: parsed.data.agrupar_por_cor ? agrupado.titulo : individual.titulo, titulo_bloqueio: parsed.data.agrupar_por_cor ? agrupado.bloqueio : individual.bloqueio, variacao: variacao?.valor });
         const fotos = selecionarFotos(p);
-        return { sku: p.sku, cod_cadastro: p.cod_cadastro, nome_comercial: p.nome_comercial, categoria_path: p.categoria_path, aba: aba.nome,
-          titulo: individual.titulo, titulo_origem: individual.origem, titulo_sem_cor: agrupado.titulo, titulo_familia_base: tituloPadrao(p, true), titulo_familia_origem: agrupado.origem, titulo_familia_aviso: agrupado.aviso, ...camposVariacao(p), cor_variacao: variacao?.valor ?? null, variacao_fonte: variacao?.fonte ?? 'cor_nome', foto_url: fotos.urls[0] ?? null, foto_origem: fotos.origem,
+        return { sku: p.sku, cod_cadastro: p.cod_cadastro, nome_comercial: p.nome_comercial, nome_operacional: p.nome_operacional ?? null, categoria_path: p.categoria_path, aba: aba.nome,
+          titulo: individual.titulo, titulo_origem: individual.origem, titulo_sem_cor: agrupado.titulo, titulo_familia_base: identidadeFamilia(p), titulo_familia_origem: agrupado.origem, titulo_familia_aviso: agrupado.aviso, ...camposVariacao(p), cor_variacao: variacao?.valor ?? null, variacao_fonte: variacao?.fonte ?? 'cor_nome', foto_url: fotos.urls[0] ?? null, foto_origem: fotos.origem,
           descricao: descricaoPadrao(p), fotos: fotos.urls.length,
           precos: Object.fromEntries(ls.map((l) => [l.tipo.slug, l.preco])), bloqueios: [...new Set(ls.flatMap((l) => l.bloqueios))] };
       }).sort((a, b) => a.cod_cadastro.localeCompare(b.cod_cadastro));

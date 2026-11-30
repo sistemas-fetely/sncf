@@ -5,10 +5,10 @@ export { chaveFamilia, familiasPorTitulo, ordenarCores, coresAnunciadasFora } fr
 export { variacoesPorFamilia, type FonteVariacao } from '../../../supabase/functions/ml-anuncio-novo-gerar/variacoes';
 import { bloqueioTitulo, tamanhoTitulo } from '../../../supabase/functions/ml-anuncio-novo-gerar/titulos';
 export { tamanhoTitulo };
-export const ehBloqueioTitulo = (b: string) => b.startsWith('título') || b.startsWith('nome comercial com') || b.startsWith('nomes comerciais diferentes');
-export function csvBloqueadosTitulo(linhas: { cod_cadastro: string; nome_comercial: string | null }[]): string {
+export const ehBloqueioTitulo = (b: string) => b.startsWith('título') || b.startsWith('nome com') || b.startsWith('nome comercial com') || b.startsWith('nomes comerciais diferentes');
+export function csvBloqueadosTitulo(linhas: { cod_cadastro: string; nome_operacional: string | null }[]): string {
   const escapar = (s: string) => `"${s.replace(/"/g, '""')}"`;
-  return '\uFEFF' + ['código;nome comercial atual;nº de caracteres;sugestão', ...linhas.map(l => [l.cod_cadastro, l.nome_comercial ?? '', String(tamanhoTitulo(l.nome_comercial ?? '')), ''].map(escapar).join(';'))].join('\r\n');
+  return '\uFEFF' + ['código;nome operacional atual;nº de caracteres;sugestão', ...linhas.map(l => [l.cod_cadastro, l.nome_operacional ?? '', String(tamanhoTitulo(l.nome_operacional ?? '')), ''].map(escapar).join(';'))].join('\r\n');
 }
 
 /** Bloqueios do servidor, trocando os de título pelo título atual e os de preço pelos tipos escolhidos. */

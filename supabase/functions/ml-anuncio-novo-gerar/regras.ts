@@ -5,7 +5,6 @@ import type { AbaModelo, Valor } from "./modelo.ts";
 import { tituloIndividual, bloqueioTitulo } from './titulos.ts';
 import { selecionarFotos } from './fotos.ts';
 export { fotosDoProduto, FOTOS_MAX, FOTO_LARGURA_MIN } from './fotos.ts';
-export { tituloPadrao } from './titulos.ts';
 
 export const TITULO_MAX = 60;
 const FISCAL = /\b(ncm|cest|cfop|origem fiscal|origem da mercadoria)\b/i;
@@ -17,7 +16,7 @@ export interface Midia { tipo: string; vinculo: string | null; principal: boolea
 export interface Medida { largura_cm: number | null; altura_cm: number | null; comprimento_cm: number | null; peso_kg: number | null }
 export interface Produto {
   cod_cadastro: string; sku: string; grupo: string | null; tipo: string | null; categoria_path: string;
-  nome_comercial: string | null; nome_comercial_ml?: string | null; cor_nome?: string | null; estampa?: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
+  nome_comercial: string | null; nome_operacional?: string | null; nome_comercial_ml?: string | null; cor_nome?: string | null; estampa?: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
   largura_cm: number | null; altura_cm: number | null; profundidade_cm: number | null; peso_g: number | null;
   valores: Record<string, string | null>; canais: Record<string, number | null>; preco_manual: number | null;
   midias: Midia[]; medida_ref: Medida | null; foto_produto_permitida?: boolean; fotos_produto_exclusivas?: string[];

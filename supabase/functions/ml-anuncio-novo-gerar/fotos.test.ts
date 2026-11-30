@@ -6,7 +6,7 @@ import type { AbaModelo } from './modelo.ts';
 const foto = (vinculo = 'produto', url = 'https://img.teste/produto.jpg'): Midia => ({ tipo: 'foto', vinculo, url_fonte: url, principal: false, ordem: 1, largura_px: 800, ativo: true, canais: ['ml'] });
 const produto = (cod = '02046', colecao = 'Fairytale', cor = 'Verde Agua'): Produto => ({
   sku: cod, cod_cadastro: cod, grupo: 'Bandeja', tipo: 'Retangular', categoria_path: 'Bandejas',
-  nome_comercial: `Bandeja Retangular ${colecao}, 30 cm (4un.)`, colecao, linha: 'Célébrée', cor, cor_nome: cor,
+  nome_comercial: 'Nome comercial não usado no título', nome_operacional: `Bandeja Retangular ${colecao}, 30 cm (4un.)`, colecao, linha: 'Célébrée', cor, cor_nome: cor,
   qtd_kit: 4, tamanho_numero: '30 cm', largura_cm: 30, altura_cm: 2, profundidade_cm: 20, peso_g: 60,
   valores: {}, canais: { classico: 10 }, preco_manual: null, midias: [foto()], medida_ref: null,
 });
@@ -99,11 +99,11 @@ Deno.test('foto: reserva respeita imagem, canal ML, 500px, limite 10 e capa prim
   assertEquals(selecionarFotos({ midias: [{ ...foto(), canais: null, largura_px: 500 }], foto_produto_permitida: true }).origem, 'produto');
 });
 Deno.test('01474 conserva três exclusivas e descarta só a quarta compartilhada com 01499', () => {
-  const p = { ...produto('01474'), nome_comercial: 'x'.repeat(77), midias: [1,2,3,4].map(i => foto('produto', `https://img.teste/p${i}.jpg`)) };
+  const p = { ...produto('01474'), nome_operacional: 'x'.repeat(77), midias: [1,2,3,4].map(i => foto('produto', `https://img.teste/p${i}.jpg`)) };
   const outro = { ...produto('01499'), midias: [foto('produto', 'https://img.teste/p4.jpg')] };
   const [r] = resolver([p], [outro]);
   assertEquals(selecionarFotos(r), { urls: [1,2,3].map(i => `https://img.teste/p${i}.jpg`), origem: 'produto' });
   const aba = { nome: 'Bandejas', categoria: 'Bandejas', colunas: [] } as unknown as AbaModelo;
-  assertEquals(montarLinhas(r, aba, [], [{ slug: 'classico', texto: 'Clássico' }])[0].bloqueios, ["nome comercial com 77 caracteres (máx. 60) — preencha o 'Nome comercial Meli' na planilha do catálogo"]);
+  assertEquals(montarLinhas(r, aba, [], [{ slug: 'classico', texto: 'Clássico' }])[0].bloqueios, ["nome com 77 caracteres (máx. 60) — preencha o 'Nome comercial Meli' na planilha do catálogo"]);
   assertEquals(montarLinhas(r, aba, [], [{ slug: 'classico', texto: 'Clássico' }], { titulo: 'Nome editado' })[0].bloqueios, []);
 });
