@@ -49,6 +49,7 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
   const [diaCorte, setDiaCorte] = useState("");
   const [diaAcerto, setDiaAcerto] = useState("");
   const [instrumento, setInstrumento] = useState<string>("");
+  const [contaRecebimento, setContaRecebimento] = useState("");
   const [prazoBase, setPrazoBase] = useState<"nf" | "dia_acerto">("nf");
   const [prazoNf, setPrazoNf] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -70,6 +71,17 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
       const { data, error } = await sb.from("centro_distribuicao").select("id, codigo, nome").eq("ativo", true).order("nome");
       if (error) throw error;
       return ((data ?? []) as { id: string; codigo: string; nome: string }[]).filter(c => c.codigo !== "XPM-SC" && c.codigo !== "SITE-SP");
+    },
+  });
+
+  const contasQ = useQuery({
+    queryKey: ["consignado-contas-recebimento"],
+    enabled: aberto,
+    queryFn: async () => {
+      const { data, error } = await sb.from("contas_bancarias")
+        .select("id, nome_exibicao, banco_codigo").eq("ativo", true).order("nome_exibicao");
+      if (error) throw error;
+      return (data ?? []) as { id: string; nome_exibicao: string; banco_codigo: string | null }[];
     },
   });
 
@@ -109,7 +121,7 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
   useEffect(() => {
     if (!aberto) return;
     setParceiro(null); setBusca(""); setModelo(""); setCentro(""); setInicio(hojeISO()); setMeses("12");
-    setRenova(true); setPct(""); setDia(""); setExposicaoMaxima(""); setObs(""); setInstrumento(""); setPrazoNf("");
+    setRenova(true); setPct(""); setDia(""); setExposicaoMaxima(""); setObs(""); setInstrumento(""); setContaRecebimento(""); setPrazoNf("");
     setCicloTipo("mensal"); setCicloDias(""); setDiaCorte(""); setDiaAcerto(""); setPrazoBase("nf"); setSalvando(false);
   }, [aberto]);
 
@@ -134,6 +146,7 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
       setDiaCorte(c.dia_corte_relatorio != null ? String(c.dia_corte_relatorio) : "");
       setDiaAcerto(c.dia_acerto != null ? String(c.dia_acerto) : "");
       setInstrumento(c.instrumento ?? "");
+      setContaRecebimento(c.conta_recebimento_id ?? "");
       setPrazoBase(c.prazo_base === "dia_acerto" ? "dia_acerto" : "nf");
       setPrazoNf(c.prazo_pagamento_dias != null ? String(c.prazo_pagamento_dias) : "");
     }
@@ -164,6 +177,7 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
     const nPrazoNf = prazoBase === "nf" ? int(prazoNf) : null;
     if (nPrazoNf != null && (!Number.isInteger(nPrazoNf) || nPrazoNf <= 0)) return toast.error("Prazo após a NF deve ser um número inteiro de dias maior que zero.");
     if (nExposicaoMaxima != null && (!Number.isFinite(nExposicaoMaxima) || nExposicaoMaxima < 0)) return toast.error("Exposição máxima deve ser um valor válido maior ou igual a zero.");
+    if (instrumento === "pix" && !contaRecebimento) return toast.error("Escolha a conta de recebimento para PIX.");
     setSalvando(true);
     try {
       const { data, error } = await sb.rpc("fn_consignado_contrato_salvar", {
@@ -184,6 +198,7 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
         p_prazo_pagamento_dias: nPrazoNf,
         p_prazo_base: prazoBase,
         p_instrumento: instrumento || null,
+        p_conta_recebimento_id: instrumento === "pix" ? contaRecebimento || null : null,
       });
       if (error) throw error;
       if (data?.ok === false) throw new Error(data?.erro ?? "O banco recusou o contrato.");
@@ -197,7 +212,8 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
   }
 
   const modeloSel = modelosQ.data?.find(m => m.codigo === modelo);
-  const erroCarga = modelosQ.error || centrosQ.error || parceiroFixoQ.error;
+  const erroCarga = modelosQ.error || centrosQ.error || parceiroFixoQ.error || contasQ.error;
+  const contaSel = contasQ.data?.find(c => c.id === contaRecebimento);
 
   return (
     <Dialog open={aberto} onOpenChange={o => { if (!o) onFechar(); }}>
@@ -306,7 +322,7 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="padrao">Padrão (boleto)</SelectItem>
-                    <SelectItem value="pix">PIX (link Safra)</SelectItem>
+                    <SelectItem value="pix">PIX</SelectItem>
                     <SelectItem value="boleto">Boleto</SelectItem>
                   </SelectContent>
                 </Select>
@@ -322,6 +338,21 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
                 </Select>
               </div>
             </div>
+            {["pix", "transferencia", "deposito"].includes(instrumento) && (
+              <div className="space-y-1">
+                <Label htmlFor="conta-recebimento">Conta de recebimento{instrumento === "pix" ? " *" : ""}</Label>
+                <Select value={contaRecebimento || "escolher"} onValueChange={v => setContaRecebimento(v === "escolher" ? "" : v)} disabled={contasQ.isLoading}>
+                  <SelectTrigger id="conta-recebimento"><SelectValue placeholder="— escolher —" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="escolher">— escolher —</SelectItem>
+                    {(contasQ.data ?? []).map(c => <SelectItem key={c.id} value={c.id}>{c.nome_exibicao}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {contaSel && <p className="text-xs text-muted-foreground">{contaSel.banco_codigo === "422"
+                  ? "Gera link PIX Safra na confirmação do acerto"
+                  : "PIX na chave da conta; sem link — concilia pelo extrato"}</p>}
+              </div>
+            )}
             {prazoBase === "nf" && (
               <div className="space-y-1">
                 <Label>Prazo (dias)</Label>
