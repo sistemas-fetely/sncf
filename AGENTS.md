@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- Replenishment freight accepts every successful Correios quote, forwards service codes unchanged and displays the returned delivery date; hook tests guard failed quotes from selection so no client fallback replaces API eligibility.
 - Agreement PIX uses title-bound Safra links and title settlement; page-scoped live-link enrichment keeps collection rows free of per-title requests.
 - ML photo selection lives in tested `fotos.ts`: fallback filters individual exclusive media, independent of family size or shared parent; tested `variacoes.ts` picks one variation source per complete effective-title family before selection, shared by UI and generation so deselection cannot change its source.
 - ML titles resolve in tested `titulos.ts` for preview/generation/counts, using operational-name-minus-variation family identity; catalog header aliases and length validation stay in shared comparison, with FOP-owned writes and optional mirror payload preserving older senders.

@@ -43,10 +43,9 @@ export function useFretesReposicaoSp(itens: ItemReposicao[], destino: string, vo
           throw new Error(msg);
         }
         if (data?.ok !== true) throw new Error(data?.erro ?? "Falha na cotação.");
-        for (const c of (data.cotacoes ?? []) as { servico: string; codigo: string | null; preco: number | null; prazo_dias: number | null; erro: string | null }[]) {
-          if (!["SEDEX", "PAC"].includes(c.servico.toUpperCase())) continue;
+        for (const c of (data.cotacoes ?? []) as { servico: string; codigo: string | null; preco: number | null; prazo_dias: number | null; erro: string | null; expresso?: boolean; data_prevista?: string | null; modo?: string }[]) {
           if (c.erro || c.preco == null) { avisos.push(`Correios ${c.servico}: ${c.erro ?? "sem valor"}`); continue; }
-          opcoes.push({ chave: `correios-${c.servico}`, nome: `Correios · ${c.servico}`, transportadoraId: api.data.transportadora_id, valor: c.preco, prazo: c.prazo_dias, servico: c.servico, codigo: c.codigo });
+          opcoes.push({ chave: `correios-${c.servico}`, nome: `Correios · ${c.servico}`, transportadoraId: api.data.transportadora_id, valor: c.preco, prazo: c.prazo_dias, servico: c.servico, codigo: c.codigo, expresso: c.expresso, dataPrevista: c.data_prevista, modo: c.modo });
         }
       } catch (e) { avisos.push(`Correios: ${formatError(e)}`); }
     }

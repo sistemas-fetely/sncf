@@ -16,7 +16,7 @@ export function lerCargaReposicao(state: unknown): CargaReposicao | null {
   const itens = carga.itens.filter((i): i is ItemReposicao => !!i && typeof i.sku === "string" && typeof i.nome === "string" && Number.isInteger(i.quantidade) && i.quantidade > 0);
   return itens.length === carga.itens.length && itens.length > 0 ? { itens, aba: carga.aba as AbaReposicao } : null;
 }
-export type FreteReposicao = { chave: string; nome: string; transportadoraId: string; valor: number; prazo: number | null; servico?: string; codigo?: string | null };
+export type FreteReposicao = { chave: string; nome: string; transportadoraId: string; valor: number; prazo: number | null; servico?: string; codigo?: string | null; expresso?: boolean; dataPrevista?: string | null; modo?: string };
 export function escolherFrete(opcoes: FreteReposicao[], aba: AbaReposicao) {
   return [...opcoes].sort((a, b) => aba === "urgente" ? (a.prazo ?? Infinity) - (b.prazo ?? Infinity) || a.valor - b.valor : a.valor - b.valor || (a.prazo ?? Infinity) - (b.prazo ?? Infinity))[0] ?? null;
 }

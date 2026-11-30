@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { formatBRL } from "@/lib/format-currency";
 import { formatError } from "@/lib/format-error";
 import { cn } from "@/lib/utils";
+import { Zap } from "lucide-react";
 
 type CaixaSugerida = { codigo: string; comprimento_cm: number; largura_cm: number; altura_cm: number; volume_util_l: number };
 type PreparoCotacao = { peso_g: number | null; peso_incompleto: boolean | null; itens_hash: string | null; volume_l: number | null; volume_incompleto: boolean | null; caixa: CaixaSugerida | null };
@@ -53,7 +54,7 @@ export function ComoVaiReposicao({ itens, destino, aba, onEscolher }: { itens: I
       : null}
     {q.isFetching && <p className="text-sm text-muted-foreground">Cotando…</p>}
     {q.error && <p role="alert" className="text-sm text-destructive">{formatError(q.error)}</p>}
-    <div className="grid gap-2 md:grid-cols-3">{(q.data?.opcoes ?? []).map(o => <Button key={o.chave} type="button" variant="outline" aria-pressed={ativo === o.chave} disabled={q.isFetching} className={cn("h-auto p-3 block text-left whitespace-normal bg-card", ativo === o.chave && "border-primary ring-1 ring-primary")} onClick={() => { setEscolha(o.chave); onEscolher(o); }}><div className="font-medium">{o.nome}</div><div className="text-lg tabular-nums">{formatBRL(o.valor)}</div><div className="text-xs text-muted-foreground">{o.prazo == null ? "Prazo indisponível" : `${o.prazo} dias`} · {formatBRL(kits > 0 ? o.valor / kits : 0)}/kit</div></Button>)}</div>
+    <div className="grid gap-2 md:grid-cols-3">{(q.data?.opcoes ?? []).map(o => <Button key={o.chave} type="button" variant="outline" aria-pressed={ativo === o.chave} disabled={q.isFetching} className={cn("h-auto p-3 block text-left whitespace-normal bg-card", ativo === o.chave && "border-primary ring-1 ring-primary")} onClick={() => { setEscolha(o.chave); onEscolher(o); }}><div className="flex items-center gap-1.5 font-medium">{o.expresso && <Zap aria-label="Expresso" className="h-4 w-4 shrink-0 text-primary" />}<span>{o.nome}</span></div><div className="text-lg tabular-nums">{formatBRL(o.valor)}</div><div className="flex flex-wrap gap-x-1 text-xs text-muted-foreground"><span>{o.prazo == null ? "Prazo indisponível" : `${o.prazo} dias`}</span>{o.dataPrevista && <span>· Previsão {o.dataPrevista.slice(8, 10)}/{o.dataPrevista.slice(5, 7)}</span>}<span>· {formatBRL(kits > 0 ? o.valor / kits : 0)}/kit</span></div></Button>)}</div>
     {(q.data?.avisos ?? []).map(a => <p key={a} className="text-xs text-warning">{a}</p>)}
   </section>;
 }
