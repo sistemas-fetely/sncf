@@ -43,8 +43,13 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
   const [dia, setDia] = useState("");
   const [exposicaoMaxima, setExposicaoMaxima] = useState("");
   const [obs, setObs] = useState("");
-  // Cobrança do acerto (modelo 2): vazio = comportamento padrão (boleto / dia de acerto)
+  // Ciclo e cobrança do acerto (todos os modelos)
+  const [cicloTipo, setCicloTipo] = useState<"mensal" | "dias">("mensal");
+  const [cicloDias, setCicloDias] = useState("");
+  const [diaCorte, setDiaCorte] = useState("");
+  const [diaAcerto, setDiaAcerto] = useState("");
   const [instrumento, setInstrumento] = useState<string>("");
+  const [prazoBase, setPrazoBase] = useState<"nf" | "dia_acerto">("nf");
   const [prazoNf, setPrazoNf] = useState("");
   const [salvando, setSalvando] = useState(false);
 
@@ -72,7 +77,7 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
     queryKey: ["consignado-contrato-dialog", parceiroId],
     enabled: aberto && !!parceiroId,
     queryFn: async () => {
-      const { data: p, error: e1 } = await sb.from("parceiros_comerciais").select("id, razao_social, nome_fantasia, cnpj, consignado_instrumento, consignado_prazo_dias_nf").eq("id", parceiroId).maybeSingle();
+      const { data: p, error: e1 } = await sb.from("parceiros_comerciais").select("id, razao_social, nome_fantasia, cnpj").eq("id", parceiroId).maybeSingle();
       if (e1) throw e1;
       const { data: c, error: e2 } = await sb.from("consignado_contrato").select("*").eq("parceiro_id", parceiroId).eq("ativo", true).maybeSingle();
       if (e2) throw e2;
@@ -104,7 +109,8 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
   useEffect(() => {
     if (!aberto) return;
     setParceiro(null); setBusca(""); setModelo(""); setCentro(""); setInicio(hojeISO()); setMeses("12");
-    setRenova(true); setPct(""); setDia(""); setExposicaoMaxima(""); setObs(""); setInstrumento(""); setPrazoNf(""); setSalvando(false);
+    setRenova(true); setPct(""); setDia(""); setExposicaoMaxima(""); setObs(""); setInstrumento(""); setPrazoNf("");
+    setCicloTipo("mensal"); setCicloDias(""); setDiaCorte(""); setDiaAcerto(""); setPrazoBase("nf"); setSalvando(false);
   }, [aberto]);
 
   // preenche com contrato ativo
@@ -112,9 +118,6 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
     const d = parceiroFixoQ.data;
     if (!aberto || !d) return;
     setParceiro(d.parceiro);
-    const pc: any = d.parceiro;
-    setInstrumento(pc?.consignado_instrumento ?? "");
-    setPrazoNf(pc?.consignado_prazo_dias_nf != null ? String(pc.consignado_prazo_dias_nf) : "");
     const c = d.contrato;
     if (c) {
       setModelo(c.modelo ?? "");
@@ -126,22 +129,39 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
       setDia(c.dia_repasse != null ? String(c.dia_repasse) : "");
       setExposicaoMaxima(c.exposicao_maxima != null ? String(c.exposicao_maxima) : "");
       setObs(c.observacao ?? "");
+      setCicloTipo(c.ciclo_tipo === "dias" ? "dias" : "mensal");
+      setCicloDias(c.ciclo_dias != null ? String(c.ciclo_dias) : "");
+      setDiaCorte(c.dia_corte_relatorio != null ? String(c.dia_corte_relatorio) : "");
+      setDiaAcerto(c.dia_acerto != null ? String(c.dia_acerto) : "");
+      setInstrumento(c.instrumento ?? "");
+      setPrazoBase(c.prazo_base === "dia_acerto" ? "dia_acerto" : "nf");
+      setPrazoNf(c.prazo_pagamento_dias != null ? String(c.prazo_pagamento_dias) : "");
     }
   }, [aberto, parceiroFixoQ.data]);
 
   async function salvar() {
     const nMeses = Number(meses);
-    const nPct = pct.trim() === "" ? null : Number(pct.replace(",", "."));
-    const nDia = dia.trim() === "" ? null : Number(dia);
+    const vendaFora = modelo === "venda_fora";
+    const nPct = !vendaFora || pct.trim() === "" ? null : Number(pct.replace(",", "."));
+    const nDia = !vendaFora || dia.trim() === "" ? null : Number(dia);
+    const int = (v: string) => (v.trim() === "" ? null : Number(v));
+    const nCicloDias = cicloTipo === "dias" ? int(cicloDias) : null;
+    const nDiaAcerto = cicloTipo === "mensal" ? int(diaAcerto) : null;
+    const nDiaCorte = int(diaCorte);
     const nExposicaoMaxima = exposicaoMaxima.trim() === "" ? null : Number(exposicaoMaxima.replace(",", "."));
     if (!parceiro) return toast.error("Escolha o parceiro.");
     if (!modelo) return toast.error("Escolha o modelo.");
     if (!centro) return toast.error("Escolha o centro do parceiro.");
     if (!inicio) return toast.error("Informe o início da vigência.");
     if (!Number.isInteger(nMeses) || nMeses <= 0) return toast.error("Duração deve ser um número inteiro de meses maior que zero.");
+    if (vendaFora && nPct == null) return toast.error("% retido pelo parceiro é obrigatório no modelo venda fora.");
     if (nPct != null && (isNaN(nPct) || nPct < 0 || nPct > 99.999)) return toast.error("% retido deve estar entre 0 e 99,999.");
     if (nDia != null && (!Number.isInteger(nDia) || nDia < 1 || nDia > 31)) return toast.error("Dia do repasse deve ser entre 1 e 31.");
-    const nPrazoNf = prazoNf.trim() === "" ? null : Number(prazoNf);
+    const dia131 = (n: number | null) => n != null && Number.isInteger(n) && n >= 1 && n <= 31;
+    if (cicloTipo === "mensal" && !dia131(nDiaAcerto)) return toast.error("Dia do acerto é obrigatório (1 a 31) no ciclo mensal.");
+    if (cicloTipo === "dias" && (nCicloDias == null || !Number.isInteger(nCicloDias) || nCicloDias <= 0)) return toast.error("Dias do ciclo é obrigatório (inteiro maior que zero).");
+    if (nDiaCorte != null && !dia131(nDiaCorte)) return toast.error("Dia de corte do relatório deve ser entre 1 e 31.");
+    const nPrazoNf = prazoBase === "nf" ? int(prazoNf) : null;
     if (nPrazoNf != null && (!Number.isInteger(nPrazoNf) || nPrazoNf <= 0)) return toast.error("Prazo após a NF deve ser um número inteiro de dias maior que zero.");
     if (nExposicaoMaxima != null && (!Number.isFinite(nExposicaoMaxima) || nExposicaoMaxima < 0)) return toast.error("Exposição máxima deve ser um valor válido maior ou igual a zero.");
     setSalvando(true);
@@ -157,17 +177,16 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
         p_dia_repasse: nDia,
         p_exposicao_maxima: nExposicaoMaxima,
         p_observacao: obs.trim() || null,
+        p_ciclo_tipo: cicloTipo,
+        p_ciclo_dias: nCicloDias,
+        p_dia_corte_relatorio: nDiaCorte,
+        p_dia_acerto: nDiaAcerto,
+        p_prazo_pagamento_dias: nPrazoNf,
+        p_prazo_base: prazoBase,
+        p_instrumento: instrumento || null,
       });
       if (error) throw error;
       if (data?.ok === false) throw new Error(data?.erro ?? "O banco recusou o contrato.");
-      if (modelo === "consignacao_fiscal") {
-        const { error: eCob } = await sb.rpc("fn_consignado_cobranca_salvar", {
-          p_parceiro_id: parceiro.id,
-          p_instrumento: instrumento || null,
-          p_prazo_dias_nf: nPrazoNf,
-        });
-        if (eCob) throw new Error(`Contrato salvo, mas a cobrança do acerto não: ${eCob.message}`);
-      }
       toast.success(`Contrato salvo: ${data?.parceiro ?? parceiro.razao_social} · ${data?.centro ?? centro}`);
       onSalvo();
     } catch (e) {
@@ -241,19 +260,48 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
 
           <div className="flex items-center gap-2"><Switch checked={renova} onCheckedChange={setRenova} id="renova" /><Label htmlFor="renova">Renovação automática</Label></div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label>% retido pelo parceiro sobre a venda</Label>
-              <Input inputMode="decimal" value={pct} onChange={e => setPct(e.target.value)} placeholder="0" />
-              <p className="text-xs text-muted-foreground">Tudo o que o parceiro retém na venda: aluguel, comissões e sistema</p>
+          {modelo === "venda_fora" && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>% retido pelo parceiro sobre a venda *</Label>
+                <Input inputMode="decimal" value={pct} onChange={e => setPct(e.target.value)} placeholder="0" />
+                <p className="text-xs text-muted-foreground">Tudo o que o parceiro retém na venda: aluguel, comissões e sistema</p>
+              </div>
+              <div className="space-y-1"><Label>Dia do repasse</Label><Input type="number" min={1} max={31} value={dia} onChange={e => setDia(e.target.value)} /></div>
             </div>
-            <div className="space-y-1"><Label>Dia do repasse</Label><Input type="number" min={1} max={31} value={dia} onChange={e => setDia(e.target.value)} /></div>
+          )}
+
+          <div className="space-y-3 rounded border p-3">
+            <div className="text-sm font-medium">Ciclo do acerto</div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>Ciclo</Label>
+                <Select value={cicloTipo} onValueChange={v => setCicloTipo(v as "mensal" | "dias")}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="mensal">Mensal</SelectItem>
+                    <SelectItem value="dias">A cada N dias</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {cicloTipo === "mensal" ? (
+                <div className="space-y-1"><Label>Dia do acerto *</Label><Input type="number" min={1} max={31} step={1} value={diaAcerto} onChange={e => setDiaAcerto(e.target.value)} /></div>
+              ) : (
+                <div className="space-y-1"><Label>Dias do ciclo *</Label><Input type="number" min={1} step={1} value={cicloDias} onChange={e => setCicloDias(e.target.value)} /></div>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label>Dia de corte do relatório do parceiro</Label>
+              <Input type="number" min={1} max={31} step={1} value={diaCorte} onChange={e => setDiaCorte(e.target.value)} />
+              <p className="text-xs text-muted-foreground">Quando o parceiro fecha e envia o relatório de vendas</p>
+            </div>
           </div>
 
-          {modelo === "consignacao_fiscal" && (
-            <div className="space-y-3 rounded border p-3">
+          <div className="space-y-3 rounded border p-3">
+            <div className="text-sm font-medium">Cobrança do acerto</div>
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label>Instrumento de cobrança</Label>
+                <Label>Instrumento</Label>
                 <Select value={instrumento || "padrao"} onValueChange={v => setInstrumento(v === "padrao" ? "" : v)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -264,12 +312,24 @@ export function ContratoConsignadoDialog({ aberto, onFechar, parceiroId, onSalvo
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label>Prazo (dias após NF de venda)</Label>
-                <Input type="number" min={1} step={1} value={prazoNf} onChange={e => setPrazoNf(e.target.value)} placeholder="Usa o dia de acerto" />
-                <p className="text-xs text-muted-foreground">Vencimento do acerto = emissão da NF de venda + estes dias. Vazio mantém o dia de acerto.</p>
+                <Label>Base do prazo</Label>
+                <Select value={prazoBase} onValueChange={v => setPrazoBase(v as "nf" | "dia_acerto")}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="nf">Após emissão da NF de venda</SelectItem>
+                    <SelectItem value="dia_acerto">No dia do acerto</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
-          )}
+            {prazoBase === "nf" && (
+              <div className="space-y-1">
+                <Label>Prazo (dias)</Label>
+                <Input type="number" min={1} step={1} value={prazoNf} onChange={e => setPrazoNf(e.target.value)} />
+                <p className="text-xs text-muted-foreground">Vencimento = emissão da NF de venda + estes dias</p>
+              </div>
+            )}
+          </div>
 
           <div className={cn("space-y-1 rounded border p-3", modelo === "venda_fora" && "border-warning/60 bg-warning/5")}>
             <Label htmlFor="exposicao-maxima">Exposição máxima na loja (R$, a custo){modelo === "venda_fora" ? " *" : ""}</Label>
