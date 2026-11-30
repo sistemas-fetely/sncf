@@ -15449,20 +15449,6 @@ export type Database = {
             foreignKeyName: "bling_produto_sync_fila_sku_fkey"
             columns: ["sku"]
             isOneToOne: true
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bling_produto_sync_fila_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: true
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "bling_produto_sync_fila_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: true
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -15485,20 +15471,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: true
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "bling_produto_sync_fila_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: true
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bling_produto_sync_fila_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: true
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -45495,20 +45467,6 @@ export type Database = {
             foreignKeyName: "fornecedor_produto_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fornecedor_produto_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "fornecedor_produto_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -45531,20 +45489,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "fornecedor_produto_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fornecedor_produto_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -51205,20 +51149,6 @@ export type Database = {
             foreignKeyName: "importacao_invoice_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_invoice_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_invoice_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -51241,20 +51171,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_invoice_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_invoice_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -51790,20 +51706,6 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -51826,20 +51728,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -53057,20 +52945,6 @@ export type Database = {
             foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -53093,20 +52967,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -54021,20 +53881,6 @@ export type Database = {
             foreignKeyName: "importacao_romaneio_stage_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_romaneio_stage_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_romaneio_stage_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -54057,20 +53903,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_romaneio_stage_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_romaneio_stage_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -88480,20 +88312,6 @@ export type Database = {
             foreignKeyName: "produto_agrupamento_sku_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "produto_agrupamento_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "produto_agrupamento_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -88516,20 +88334,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "produto_agrupamento_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "produto_agrupamento_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -89700,20 +89504,6 @@ export type Database = {
             foreignKeyName: "produto_kit_componente_componente_sku_fkey"
             columns: ["componente_sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
-            columns: ["componente_sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
-            columns: ["componente_sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -89736,20 +89526,6 @@ export type Database = {
             columns: ["componente_sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
-            columns: ["componente_sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
-            columns: ["componente_sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -90212,20 +89988,6 @@ export type Database = {
             foreignKeyName: "produto_loja_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "produto_loja_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "produto_loja_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -90248,20 +90010,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "produto_loja_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "produto_loja_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -94555,20 +94303,6 @@ export type Database = {
             foreignKeyName: "regularizacao_item_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regularizacao_item_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "regularizacao_item_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -94591,20 +94325,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "regularizacao_item_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regularizacao_item_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -95891,20 +95611,6 @@ export type Database = {
             foreignKeyName: "regularizacao_retorno_item_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regularizacao_retorno_item_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "regularizacao_retorno_item_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -95927,20 +95633,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "regularizacao_retorno_item_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "regularizacao_retorno_item_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -101407,20 +101099,6 @@ export type Database = {
             foreignKeyName: "sku_depara_sku_canonico_fkey"
             columns: ["sku_canonico"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sku_depara_sku_canonico_fkey"
-            columns: ["sku_canonico"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "sku_depara_sku_canonico_fkey"
-            columns: ["sku_canonico"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -101443,20 +101121,6 @@ export type Database = {
             columns: ["sku_canonico"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "sku_depara_sku_canonico_fkey"
-            columns: ["sku_canonico"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "sku_depara_sku_canonico_fkey"
-            columns: ["sku_canonico"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -126751,20 +126415,6 @@ export type Database = {
             foreignKeyName: "xpm_termo_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "xpm_termo_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "xpm_termo_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -126787,20 +126437,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "xpm_termo_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "xpm_termo_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -139369,20 +139005,6 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -139405,20 +139027,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -157436,20 +157044,6 @@ export type Database = {
             foreignKeyName: "fornecedor_produto_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fornecedor_produto_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "fornecedor_produto_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -157472,20 +157066,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "fornecedor_produto_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fornecedor_produto_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -160953,20 +160533,6 @@ export type Database = {
             foreignKeyName: "importacao_invoice_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_invoice_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_invoice_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -160989,20 +160555,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_invoice_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_invoice_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -161450,20 +161002,6 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -161486,20 +161024,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -161827,20 +161351,6 @@ export type Database = {
             foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -161863,20 +161373,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -167958,14 +167454,14 @@ export type Database = {
           },
           {
             foreignKeyName: "nfs_stage_plano_contas_id_fkey"
-            columns: ["categoria_id"]
+            columns: ["plano_contas_id"]
             isOneToOne: false
             referencedRelation: "plano_contas"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nfs_stage_plano_contas_id_fkey"
-            columns: ["plano_contas_id"]
+            columns: ["categoria_id"]
             isOneToOne: false
             referencedRelation: "plano_contas"
             referencedColumns: ["id"]
@@ -172714,14 +172210,14 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "pedidos_estagio_fkey"
-            columns: ["estagio"]
+            columns: ["filho_estagio"]
             isOneToOne: false
             referencedRelation: "pedido_estagio"
             referencedColumns: ["codigo"]
           },
           {
             foreignKeyName: "pedidos_estagio_fkey"
-            columns: ["filho_estagio"]
+            columns: ["estagio"]
             isOneToOne: false
             referencedRelation: "pedido_estagio"
             referencedColumns: ["codigo"]
@@ -182561,20 +182057,6 @@ export type Database = {
             foreignKeyName: "produto_kit_componente_componente_sku_fkey"
             columns: ["componente_sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
-            columns: ["componente_sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
-            columns: ["componente_sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -182597,20 +182079,6 @@ export type Database = {
             columns: ["componente_sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
-            columns: ["componente_sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
-            columns: ["componente_sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -202132,20 +201600,6 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["codigo_material"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["codigo_material"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["codigo_material"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -202168,20 +201622,6 @@ export type Database = {
             columns: ["codigo_material"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["codigo_material"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["codigo_material"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -203246,20 +202686,6 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_ml_sem_anuncio"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
             referencedRelation: "vw_fop_status_estoque"
             referencedColumns: ["sku"]
           },
@@ -203282,20 +202708,6 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_ml_ficha_produto"
-            referencedColumns: ["sku"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "importacao_linha_sku_fkey"
-            columns: ["sku"]
-            isOneToOne: false
-            referencedRelation: "vw_ml_sem_anuncio"
             referencedColumns: ["sku"]
           },
           {
@@ -207671,6 +207083,20 @@ export type Database = {
       }
       fn_migra_lote: { Args: { p_limite?: number }; Returns: number }
       fn_ml_anuncio_novo_conferir: { Args: never; Returns: number }
+      fn_ml_produtos_elegiveis: {
+        Args: { p_reset?: boolean }
+        Returns: {
+          categoria_path: string
+          cod_cadastro: string
+          desde: string
+          exige_acao_nossa: boolean
+          id: string
+          nome_comercial: string
+          preco_varejo: number
+          sku: string
+          valores: Json
+        }[]
+      }
       fn_monitor_banco_snapshot: { Args: never; Returns: undefined }
       fn_monitor_chamada_registrar: {
         Args: { p_ctx: Json; p_funcao: string; p_t0: string }

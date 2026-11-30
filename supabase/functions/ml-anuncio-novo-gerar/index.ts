@@ -3,6 +3,7 @@
 //   com categoria, fora kits) com título/preço/fotos/bloqueios. acao=gerar: recalcula tudo no servidor, recusa
 //   linha bloqueada, preenche o mesmo modelo (linhas 1–8 intactas) e grava a trilha ml_anuncio_novo_geracao.
 // Uso único: o hash do modelo é UNIQUE na trilha — um modelo baixado gera uma vez.
+// ignorar_anuncios_existentes (default false): reset do catálogo ignora os espelhos apenas na elegibilidade.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
@@ -10,6 +11,7 @@ import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { escreverModelo, lerModelo, nomeArquivoAnuncioNovo, type AbaModelo, type Valor } from "./modelo.ts";
 import { abaDaCategoria, corVariacao, descricaoPadrao, fotosDoProduto, montarLinhas, tituloPadrao, type Atributo, type Produto, type TipoAnuncio } from "./regras.ts";
 import { familiasPorTitulo, ordenarCores, chaveFamilia } from "./familias.ts";
+import { carregarElegiveis, auditoriaReset, type Elegivel } from './elegibilidade.ts';
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const Body = z.object({
@@ -17,6 +19,7 @@ const Body = z.object({
   arquivo_base64: z.string().min(10).max(30_000_000),
   arquivo_nome: z.string().min(1).max(200),
   agrupar_por_cor: z.boolean().default(true),
+  ignorar_anuncios_existentes: z.boolean().default(false),
   tipos: z.array(z.string().min(1).max(60)).min(1).max(5).optional(),
   itens: z.array(z.object({ sku: z.string().min(1).max(80), titulo: z.string().max(200).nullish(), descricao: z.string().max(5000).nullish() })).max(3000).optional(),
 });
@@ -46,22 +49,22 @@ async function emBlocos<T>(chaves: string[], q: (b: string[]) => Sb, rotulo: str
   return out;
 }
 
-async function carregar(sb: Sb, abas: AbaModelo[]) {
-  // vw_ml_sem_anuncio é o único critério de elegibilidade, compartilhado com Destinos › Mercado Livre.
-  const [mapa, canais, elegiveis, refs, anunciosBling, anunciosMl, fichasMl] = await Promise.all([
+async function carregar(sb: Sb, abas: AbaModelo[], reset: boolean) {
+  // A lista normal e o reset compartilham a RPC que também alimenta vw_ml_sem_anuncio.
+  const [mapa, canais, elegibilidade, refs, anunciosBling, anunciosMl, fichasMl] = await Promise.all([
     todos<Atributo>(() => sb.from("ml_atributo_map").select("categoria_path,coluna,fonte,valor,ordem").eq("ativo", true), "coluna"),
     todos<{ slug: string; rotulo: string }>(() => sb.from("fop_preco_canal_parametro").select("slug,rotulo,ordem").eq("ativo", true).like("slug", "ml\\_%"), "ordem"),
-    todos<{ sku: string; cod_cadastro: string; categoria_path: string; valores: Record<string, string | null> }>(() => sb.from("vw_ml_sem_anuncio").select("sku,cod_cadastro,categoria_path,valores"), "sku"),
+    carregarElegiveis(reset, modo => todos<Elegivel>(() => sb.rpc('fn_ml_produtos_elegiveis', { p_reset: modo }).select('sku,cod_cadastro,categoria_path,valores'), 'sku'), categoria => !!abaDaCategoria(abas, categoria)),
     todos<{ grupo: string; largura_cm: number; altura_cm: number; comprimento_cm: number; peso_kg: number }>(() => sb.from("xpm_medida_referencia").select("grupo,largura_cm,altura_cm,comprimento_cm,peso_kg"), "grupo"),
-    todos<{ sku: string; titulo: string | null }>(() => sb.from('bling_anuncio').select('id,sku,titulo').is('sumiu_em', null).not('sku', 'is', null), 'id'),
-    todos<{ sku: string; titulo: string | null }>(() => sb.from('ml_anuncio_planilha').select('mlb,sku,titulo').not('sku', 'is', null), 'mlb'),
-    todos<{ sku: string; titulo: string | null }>(() => sb.from('ml_ficha_planilha').select('mlb,sku,titulo').not('sku', 'is', null), 'mlb'),
+    reset ? [] : todos<{ sku: string; titulo: string | null }>(() => sb.from('bling_anuncio').select('id,sku,titulo').is('sumiu_em', null).not('sku', 'is', null), 'id'),
+    reset ? [] : todos<{ sku: string; titulo: string | null }>(() => sb.from('ml_anuncio_planilha').select('mlb,sku,titulo').not('sku', 'is', null), 'mlb'),
+    reset ? [] : todos<{ sku: string; titulo: string | null }>(() => sb.from('ml_ficha_planilha').select('mlb,sku,titulo').not('sku', 'is', null), 'mlb'),
   ]);
   if (!canais.length) throw new Error("Nenhum canal ML ativo em fop_preco_canal_parametro (ml_*).");
   // Tipo de anúncio = rótulo do canal sem o prefixo do marketplace ("ML Clássico" → "Clássico").
   const tipos: TipoAnuncio[] = canais.map((c) => ({ slug: c.slug, texto: c.rotulo.replace(/^ML\s+/i, "").trim() }));
   // A categoria precisa estar no modelo enviado; o restante da elegibilidade já veio resolvido pela view.
-  const eleg = elegiveis.filter((f) => abaDaCategoria(abas, f.categoria_path));
+  const eleg = elegibilidade.elegiveis;
   const skus = eleg.map((f) => f.sku), cods = [...new Set(eleg.map((f) => f.cod_cadastro).filter(Boolean))];
   const [prods, precos, manuais, midias] = await Promise.all([
     emBlocos<ProdutoBase>(skus, (b) => sb.from("sncf_produtos").select("sku,cod_cadastro,grupo,tipo,nome_comercial,colecao,linha,cor,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g").eq("ativo", true).in("sku", b), "sncf_produtos"),
@@ -96,7 +99,7 @@ async function carregar(sb: Sb, abas: AbaModelo[]) {
     return espelho.filter(a => a.sku === f.sku).map(a => ({ sku: f.sku, aba: aba.nome, categoria_path: f.categoria_path,
       titulo: tituloPadrao(p as Produto, true), titulo_anuncio: a.titulo, cor_variacao: corVariacao(f, mapa), precos: {} }));
   });
-  return { mapa, tipos, produtos, anunciadas };
+  return { mapa, tipos, produtos, anunciadas, normalTotal: elegibilidade.normalTotal };
 }
 
 Deno.serve(async (req) => {
@@ -117,7 +120,8 @@ Deno.serve(async (req) => {
     if (!abas.length) return json({ ok: false, erro: "O arquivo não tem nenhuma aba de categoria (linha 1 com o caminho e linha 3 com o cabeçalho)." }, 400);
     const { data: usado, error: eu } = await sb.from("ml_anuncio_novo_geracao").select("id,gerado_em").eq("modelo_hash", hash).maybeSingle();
     if (eu) throw new Error(`ml_anuncio_novo_geracao: ${eu.message}`);
-    const { mapa, tipos: todosTipos, produtos, anunciadas } = await carregar(sb, abas);
+    const reset = parsed.data.ignorar_anuncios_existentes;
+    const { mapa, tipos: todosTipos, produtos, anunciadas, normalTotal } = await carregar(sb, abas, reset);
     const escolhidos = parsed.data.tipos;
     const tipos = escolhidos ? todosTipos.filter((t) => escolhidos.includes(t.slug)) : todosTipos;
     if (!tipos.length) return json({ ok: false, erro: "Nenhum tipo de anúncio válido escolhido." }, 400);
@@ -132,7 +136,7 @@ Deno.serve(async (req) => {
           descricao: descricaoPadrao(p), fotos: fotosDoProduto(p.midias).length,
           precos: Object.fromEntries(ls.map((l) => [l.tipo.slug, l.preco])), bloqueios: [...new Set(ls.flatMap((l) => l.bloqueios))] };
       }).sort((a, b) => a.cod_cadastro.localeCompare(b.cod_cadastro));
-      return json({ ok: true, modelo_usado_em: usado?.gerado_em ?? null, tipos: todosTipos, abas: abas.map((a) => ({ nome: a.nome, categoria: a.categoria, colunas: a.colunas.length })), linhas, anunciadas });
+      return json({ ok: true, modo_reset: reset, elegiveis_normal: normalTotal, modelo_usado_em: usado?.gerado_em ?? null, tipos: todosTipos, abas: abas.map((a) => ({ nome: a.nome, categoria: a.categoria, colunas: a.colunas.length })), linhas, anunciadas });
     }
 
     if (usado) return json({ ok: false, erro: "Este modelo já foi usado — baixe um novo no ML e suba de novo." }, 409);
@@ -140,6 +144,7 @@ Deno.serve(async (req) => {
     const porSku = new Map(produtos.map((p) => [p.sku, p]));
     const porAba = new Map<string, Map<string, Valor>[]>();
     const trilha: Record<string, unknown>[] = [];
+    const auditoria = auditoriaReset(reset, perm.userId, new Date().toISOString());
     const recusas: string[] = [];
     if (new Set(itens.map(it => it.sku)).size !== itens.length) return json({ ok: false, erro: 'SKU repetido na seleção.' }, 400);
     const selecao = itens.map(it => {
@@ -161,7 +166,7 @@ Deno.serve(async (req) => {
       if (bl.length) { recusas.push(`${it.sku}: ${bl.join("; ")}`); continue; }
       for (const l of [...ls].sort((a, b) => a.tipo.texto.localeCompare(b.tipo.texto, 'pt-BR'))) {
         porAba.set(aba.nome, [...(porAba.get(aba.nome) ?? []), l.valores]);
-        trilha.push({ cod_cadastro: p.cod_cadastro, sku: p.sku, categoria_path: p.categoria_path, aba: aba.nome, titulo: it.titulo,
+        trilha.push({ ...auditoria, cod_cadastro: p.cod_cadastro, sku: p.sku, categoria_path: p.categoria_path, aba: aba.nome, titulo: it.titulo,
           familia: parsed.data.agrupar_por_cor ? chaveFamilia(it) : null, tipo_anuncio: l.tipo.texto, canal: l.tipo.slug, preco: l.preco, linha: 8 + (porAba.get(aba.nome)?.length ?? 0) });
       }
     }

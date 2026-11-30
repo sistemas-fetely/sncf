@@ -14,6 +14,7 @@ import { CodProduto } from '@/components/produto/CodProduto';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -28,7 +29,7 @@ import { TITULO_MAX_ML, bloqueiosDaLinha, motivoBloqueioAnuncioNovo, chaveFamili
 
 interface Tipo { slug: string; texto: string }
 interface LinhaPrevia { sku: string; cod_cadastro: string; nome_comercial: string | null; categoria_path: string; aba: string; titulo: string; titulo_sem_cor: string; cor_variacao: string | null; foto_url: string | null; descricao: string; fotos: number; precos: Record<string, number | null>; bloqueios: string[] }
-interface Previa { modelo_usado_em: string | null; tipos: Tipo[]; abas: { nome: string; categoria: string }[]; linhas: LinhaPrevia[]; anunciadas: { sku: string; aba: string; categoria_path: string; titulo: string; titulo_anuncio: string | null; cor_variacao: string | null; precos: Record<string, number | null> }[] }
+interface Previa { modo_reset: boolean; elegiveis_normal: number; modelo_usado_em: string | null; tipos: Tipo[]; abas: { nome: string; categoria: string }[]; linhas: LinhaPrevia[]; anunciadas: { sku: string; aba: string; categoria_path: string; titulo: string; titulo_anuncio: string | null; cor_variacao: string | null; precos: Record<string, number | null> }[] }
 
 async function chamar(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('ml-anuncio-novo-gerar', { body });
@@ -48,6 +49,8 @@ export function AnunciarEmMassaMl() {
   const [arquivo, setArquivo] = useState<{ nome: string; base64: string } | null>(null);
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [agrupar, setAgrupar] = useState(true);
+  const [reset, setReset] = useState(false);
+  const [confirmarReset, setConfirmarReset] = useState(false);
   const [titulosFamilia, setTitulosFamilia] = useState<Record<string, string>>({});
   const [expandidas, setExpandidas] = useState<Set<string>>(new Set());
   const [tipoSel, setTipoSel] = useState('todos');
@@ -65,15 +68,16 @@ export function AnunciarEmMassaMl() {
   });
 
   const ler = useMutation({
-    mutationFn: async (f: File) => {
+    mutationFn: async ({ f, arq, modo }: { f?: File; arq?: { nome: string; base64: string }; modo: boolean }) => {
       setErro(null); setEtapa('Enviando arquivo…');
-      const base64 = await paraBase64(f);
+      const fonte = f ? { nome: f.name, base64: await paraBase64(f) } : arq;
+      if (!fonte) throw new Error('Suba um modelo primeiro.');
       setEtapa('Lendo as abas do modelo…');
-      const d = await chamar({ acao: 'previa', arquivo_base64: base64, arquivo_nome: f.name }) as Previa;
+      const d = await chamar({ acao: 'previa', ignorar_anuncios_existentes: modo, arquivo_base64: fonte.base64, arquivo_nome: fonte.nome }) as Previa;
       setEtapa(`Montando a prévia (${d.linhas?.length ?? 0} produtos)…`);
-      return { arq: { nome: f.name, base64 }, d: d as Previa };
+      return { arq: fonte, d, modo };
     },
-    onSuccess: ({ arq, d }) => { setEtapa(null); setArquivo(arq); setPrevia(d); setMarcados(new Set()); setEdicoes({}); setTitulosFamilia({}); setExpandidas(new Set()); },
+    onSuccess: ({ arq, d, modo }) => { setEtapa(null); setReset(modo); setArquivo(arq); setPrevia(d); setMarcados(new Set()); setEdicoes({}); setTitulosFamilia({}); setExpandidas(new Set()); },
     onError: e => { setEtapa(null); setErro(`Falha ao ler o modelo: ${formatError(e)}`); toast.error(formatError(e)); },
   });
   const tiposEscolhidos = useMemo(() => (previa?.tipos ?? []).filter(t => tipoSel === 'todos' || t.slug === tipoSel), [previa, tipoSel]);
@@ -93,7 +97,7 @@ export function AnunciarEmMassaMl() {
     mutationFn: async () => {
       setErro(null); setEtapa('Gerando…');
       if (!arquivo) throw new Error('Suba um modelo primeiro.');
-      const d = await chamar({ acao: 'gerar', agrupar_por_cor: agrupar, arquivo_base64: arquivo.base64, arquivo_nome: arquivo.nome, tipos: tiposEscolhidos.map(t => t.slug),
+      const d = await chamar({ acao: 'gerar', agrupar_por_cor: agrupar, ignorar_anuncios_existentes: reset, arquivo_base64: arquivo.base64, arquivo_nome: arquivo.nome, tipos: tiposEscolhidos.map(t => t.slug),
         itens: marcadasLinhas.map(l => ({ sku: l.sku, titulo: l.tituloAtual, descricao: l.descricaoAtual })) });
       setEtapa('Baixando…');
       const bin = atob(d.arquivo_base64); const u = new Uint8Array(bin.length);
@@ -112,6 +116,10 @@ export function AnunciarEmMassaMl() {
     onError: e => { setEtapa(null); setErro(`Falha ao gerar a planilha: ${formatError(e)}`); toast.error(formatError(e)); },
   });
   const ocupado = ler.isPending || gerar.isPending;
+  const mudarReset = (modo: boolean) => {
+    if (arquivo) ler.mutate({ arq: arquivo, modo });
+    else setReset(modo);
+  };
 
   const alternar = (skus: string[], marcar: boolean) => setMarcados(m => { const n = new Set(m); for (const sku of skus) { if (marcar) n.add(sku); else n.delete(sku); } return n; });
   const linhaCor = (l: typeof visiveis[number]) => <TableRow key={l.sku}>
@@ -131,17 +139,24 @@ export function AnunciarEmMassaMl() {
       <span className="text-xs text-muted-foreground">Baixe no ML o modelo "Anunciar em massa" com as categorias e suba aqui.</span>
       <label className="ml-auto inline-flex">
         <input type="file" accept=".xlsx" className="sr-only" aria-label="Subir modelo do Mercado Livre" disabled={ocupado}
-          onChange={e => { const f = e.target.files?.[0]; if (f) ler.mutate(f); e.target.value = ''; }} />
+          onChange={e => { const f = e.target.files?.[0]; if (f) ler.mutate({ f, modo: reset }); e.target.value = ''; }} />
         <span className={cn('inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm', ocupado && 'pointer-events-none opacity-60')}><Upload className="h-4 w-4" />{ler.isPending ? 'Lendo modelo…' : 'Subir modelo do ML'}</span>
       </label>
     </div>
+    <div className="flex flex-wrap items-center gap-4 text-xs">
+      <label className="flex items-center gap-2"><Switch aria-label="Agrupar por cor" checked={agrupar} disabled={ocupado} onCheckedChange={v => { setAgrupar(v); setMarcados(new Set()); }} />Agrupar por cor</label>
+      <label className="flex items-center gap-2"><Switch aria-label="Ignorar anúncios existentes (reset)" checked={reset} disabled={ocupado} onCheckedChange={v => { if (v) setConfirmarReset(true); else mudarReset(false); }} />Ignorar anúncios existentes (reset)</label>
+    </div>
+    <AlertDialog open={confirmarReset} onOpenChange={setConfirmarReset}><AlertDialogContent>
+      <AlertDialogHeader><AlertDialogTitle>Ignorar anúncios existentes (reset)?</AlertDialogTitle><AlertDialogDescription>Use só se você apagou os anúncios no Mercado Livre. O SNCF vai oferecer todos os produtos ativos com categoria, mesmo os que o Bling ainda mostra com anúncio.</AlertDialogDescription></AlertDialogHeader>
+      <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><Button onClick={() => { setConfirmarReset(false); mudarReset(true); }}>Confirmar modo reset</Button></AlertDialogFooter>
+    </AlertDialogContent></AlertDialog>
     <BarraEtapas etapa={etapa} erro={erro} />
     {ultimas.data?.[0] && <div className="text-xs text-muted-foreground">Última geração: {fmtDataHora(ultimas.data[0].gerado_em)} · {ultimas.data[0].arquivo_nome} · {ultimas.data[0].anunciado_em ? `anunciado em ${fmtDataHora(ultimas.data[0].anunciado_em)}` : 'aguardando o anúncio aparecer no espelho do Bling'}</div>}
     {previa && <>
       {previa.modelo_usado_em && <Alert><AlertDescription>Este modelo já foi usado em {fmtDataHora(previa.modelo_usado_em)} — baixe um novo no ML e suba de novo.</AlertDescription></Alert>}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span>{arquivo?.nome} · abas: {previa.abas.map(a => a.nome).join(', ')}</span>
-        <label className="flex items-center gap-2"><Switch aria-label="Agrupar por cor" checked={agrupar} disabled={ocupado} onCheckedChange={v => { setAgrupar(v); setMarcados(new Set()); }} />Agrupar por cor</label>
         <Select disabled={ocupado} value={tipoSel} onValueChange={setTipoSel}>
           <SelectTrigger className="h-8 w-[200px]" aria-label="Tipo de anúncio"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -149,7 +164,7 @@ export function AnunciarEmMassaMl() {
             {previa.tipos.map(t => <SelectItem key={t.slug} value={t.slug}>Só {t.texto}</SelectItem>)}
           </SelectContent>
         </Select>
-        <span className="text-muted-foreground">{linhas.length} elegíveis · {liberadas.length} ok · {linhas.length - liberadas.length} bloqueados · {marcados.size} marcados</span>
+        <span className="text-muted-foreground">{linhas.length} elegíveis{previa.modo_reset && ` (modo reset: ${linhas.length - previa.elegiveis_normal} a mais que a lista normal)`} · {liberadas.length} ok · {linhas.length - liberadas.length} bloqueados · {marcados.size} marcados</span>
         <Tooltip><TooltipTrigger asChild><span tabIndex={motivo ? 0 : -1} className="ml-auto">
           <Button size="sm" disabled={!!motivo || ocupado} onClick={() => gerar.mutate()}><Download className="h-4 w-4" />{gerar.isPending ? 'Gerando…' : `Gerar planilha (${marcadasLinhas.length * tiposEscolhidos.length} anúncios)`}</Button>
         </span></TooltipTrigger>{motivo && <TooltipContent>{motivo}</TooltipContent>}</Tooltip>
