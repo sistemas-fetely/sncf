@@ -1,6 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
-- Direct-NF generation/recovery/transmission lives in `_shared/nf-direta`, with default matrix recipient preserved for TRS and explicit partner/reference/expected-total criteria for settlement invoices; settlement uses the synthetic order's existing CAS registry and never writes the settlement's NF link, because sync owns fiscal linkage and titles.
+- Direct-NF generation/recovery/transmission lives in `_shared/nf-direta`, preserving TRS defaults and explicit settlement partner/reference/total criteria; settlement's tested decimal helper sums rounded line totals without rounding FIFO prices and logs settlement-total differences without blocking. Existing synthetic-order CAS stays shared; sync alone owns NF linkage and titles.
 - Replenishment freight accepts every successful Correios quote, forwards service codes unchanged and displays the returned delivery date; hook tests guard failed quotes from selection so no client fallback replaces API eligibility.
 - Agreement PIX uses title-bound Safra links and title settlement; page-scoped live-link enrichment keeps collection rows free of per-title requests.
 - ML photo selection lives in tested `fotos.ts`: fallback filters individual exclusive media, independent of family size or shared parent; tested `variacoes.ts` picks one variation source per complete effective-title family before selection, shared by UI and generation so deselection cannot change its source.

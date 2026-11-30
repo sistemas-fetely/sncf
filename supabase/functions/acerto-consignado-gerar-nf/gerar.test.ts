@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects, assertStringIncludes, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { dadosAcerto, payloadAcerto, criterioAcerto, recusaAcerto, centroDasRemessas, type Acerto } from "./gerar.ts";
+import { dadosAcerto, payloadAcerto, criterioAcerto, recusaAcerto, centroDasRemessas, alertaValorAcerto, valorEsperadoAcerto, type Acerto } from "./gerar.ts";
 import { gerarTrs, recuperarNfDireta, desdeRecuperacao, type Registro } from "../_shared/nf-direta/gerar.ts";
 import { transmitirTrs } from "../_shared/nf-direta/transmitir.ts";
 
@@ -41,10 +41,52 @@ Deno.test("recusa modelo não fiscal", () => assertStringIncludes(recusaAcerto({
 Deno.test("recusa acerto sem pedido sintético", () => assertStringIncludes(recusaAcerto({ ...acerto, pedido_sintetico_id: null }) ?? "", "sem pedido sintético"));
 Deno.test("NF vinculada recusa com o número real", () => assertEquals(recusaAcerto({ ...acerto, nf_id: "nf" }, "000920"), "Acerto já tem NF nº 000920"));
 Deno.test("origem fiscal ausente recusa antes de criar", () => { assertThrows(() => payloadAcerto(acerto, { ...entrada, itens: [{ ...entrada.itens[0], origem: NaN }] }, remessas), Error, "sem origem fiscal"); });
-Deno.test("conferência usa o total fechado do acerto, nunca soma bruta dos preços FIFO", () => {
-  const d = dadosAcerto({ ...acerto, valor_total: 1378.33 }, { ...entrada, itens: [{ ...entrada.itens[0], quantidade: 10, valor: 137.82411 }] }, remessas);
+Deno.test("payload preserva as quatro casas FIFO 22,9750 e 11,4317", () => {
+  const itens = [22.9750, 11.4317].map(valor => ({ ...entrada.itens[0], quantidade: 1, valor }));
+  assertEquals(payloadAcerto(acerto, { ...entrada, itens }, remessas).itens.map(i => i.valor), [22.9750, 11.4317]);
+});
+Deno.test("total esperado arredonda cada linha antes de somar, incluindo meio centavo", () => {
+  const itens = [22.9750, 11.4317, 1.005].map(valor => ({ ...entrada.itens[0], quantidade: 1, valor }));
+  assertEquals(valorEsperadoAcerto(itens), 35.42);
+});
+Deno.test("divergência maior que 0,02 gera alerta sem impedir payload ou substituir total NF-e", () => {
+  const a = { ...acerto, valor_total: 1378.33 };
+  const e = { ...entrada, itens: [{ ...entrada.itens[0], quantidade: 10, valor: 137.8241 }] };
+  const d = dadosAcerto(a, e, remessas);
+  assertEquals(d.valorEsperado, 1378.24);
+  assertEquals(payloadAcerto(a, e, remessas).itens[0].valor, 137.8241);
+  assertEquals(alertaValorAcerto(a, 1378.24) != null, true);
+});
+Deno.test("divergência até 0,02 não gera alerta, acima gera", () => {
+  assertEquals(alertaValorAcerto(acerto, 713.09), null);
+  assertEquals(alertaValorAcerto(acerto, 713.05), null);
+  assertEquals(alertaValorAcerto(acerto, 713.10) != null, true);
+  assertEquals(alertaValorAcerto(acerto, 713.04) != null, true);
+});
+Deno.test("recuperação usa o total das linhas mesmo quando o acerto diverge", async () => {
+  const d = dadosAcerto({ ...acerto, valor_total: 713.20 }, entrada, remessas);
+  assertEquals(criterioAcerto(d, criterio.desde).valorEsperado, 713.07);
+  assertEquals(await recuperarNfDireta({ get: async p => ({ data: p.startsWith("/nfe?") ? [{ id: 920 }] : nf }) }, criterioAcerto(d, criterio.desde), semEspera), { achou: 920 });
+});
+Deno.test("total 1.378,33 em geração, recuperação e transmissão, nunca a soma crua 1.378,24", async () => {
+  // Fixture aritmética: 18 meios centavos explicam os R$0,09 de diferença.
+  const itens = [...Array.from({ length: 18 }, () => ({ ...entrada.itens[0], quantidade: 1, valor: 22.9750 })), { ...entrada.itens[0], quantidade: 1, valor: 964.69 }];
+  const a = { ...acerto, numero: "ACE-202611-002", valor_total: 1378.33 };
+  const d = dadosAcerto(a, { ...entrada, itens }, remessas);
+  assertEquals(Math.round(itens.reduce((s, i) => s + i.quantidade * i.valor, 0) * 100) / 100, 1378.24);
   assertEquals(d.valorEsperado, 1378.33);
-  assertEquals(d.itens[0].valor, 137.82411);
+  const posts: string[] = [], eventos: string[] = [];
+  let enviada = false;
+  const bling = {
+    get: async (p: string) => ({ data: p.startsWith("/nfe?") ? [{ id: 920 }] : { ...nf, numeroPedidoLoja: `${a.numero}-R01`, valorNota: 1378.33, situacao: enviada ? 6 : 1 } }),
+    post: async (p: string) => { posts.push(p); enviada = p.endsWith("/enviar"); return { data: { id: 920 } }; },
+  };
+  const r = await gerarTrs(d, true, { bling, registrar: async () => {}, evento: async e => { eventos.push(e); }, esperar: semEspera });
+  assertEquals(r.alertas, []);
+  const t = await transmitirTrs({ ...r, erro: null, automatico: true, naturezaId: d.naturezaId, valorEsperado: d.valorEsperado }, { bling, reservar: async () => true, registrar: async () => {}, evento: async e => { eventos.push(e); } });
+  assertEquals(t.status, "transmitida");
+  assertEquals(posts, ["/nfe/920/enviar"]);
+  assertEquals(eventos.some(e => e.includes("diverge")), false);
 });
 Deno.test("destinatário sem CNPJ recusa antes de criar", () => { assertThrows(() => dadosAcerto(acerto, { ...entrada, contato: { id: 456, numeroDocumento: "" } }, remessas), Error, "CNPJ"); });
 Deno.test("recupera por referência R01 mesmo sem observação", async () => {

@@ -7,7 +7,7 @@ import { resolverProdutoBling } from "../_shared/bling/resolver-produto.ts";
 import { origensFiscaisCadastro } from "../_shared/bling/origem-fiscal.ts";
 import { gerarTrs, payloadTrs, type Registro, type DadosTrs } from "../_shared/nf-direta/gerar.ts";
 import { transmitirTrs, valorConferido, marcadorEnvio } from "../_shared/nf-direta/transmitir.ts";
-import { recusaAcerto, centroDasRemessas, dadosAcerto, type Acerto, type Remessa } from "./gerar.ts";
+import { recusaAcerto, centroDasRemessas, dadosAcerto, alertaValorAcerto, type Acerto, type Remessa } from "./gerar.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const msg = (e: unknown) => e instanceof Error ? e.message : e && typeof e === "object" && "message" in e ? String(e.message) : String(e);
@@ -84,15 +84,19 @@ Deno.serve(async req => {
     }
     const dados = dadosAcerto(acerto, { naturezaId, lojaId: Number(cd.loja_bling_id), contato: { id: Number(parceiro.bling_id), numeroDocumento: parceiro.cnpj }, itens: resolvidos }, remessas);
     payloadTrs(dados); // Validação integral antes do claim e de qualquer POST de NF.
+    const valorEsperado = dados.valorEsperado;
+    if (valorEsperado == null) throw new Error("Total NF-e por linha não calculado.");
     const bling = makeBlingClient(db, cfg, await ensureFreshToken(db, cfg));
     const evento = async (descricao: string) => {
       const { error } = await db.from("pedido_eventos").insert({ pedido_id: pedidoId, tipo_evento: "bling_enviado", descricao, operador_id: gate.userId, automatico: !gate.userId, ator_tipo: gate.userId ? "humano" : "sistema", ator_origem: "acerto-consignado-gerar-nf", metadata: { acerto_id: acerto.id, acerto_numero: acerto.numero } });
       if (error) throw error;
     };
+    const alerta = alertaValorAcerto(acerto, valorEsperado);
+    if (alerta) await evento(alerta);
     const transmitir = async (registro: Registro) => {
       if (dim.transmite_automatico !== true) return { ok: true, ...registro, idempotente: true };
       let erroEsperado = registro.erro;
-      return transmitirTrs({ ...registro, automatico: true, naturezaId, valorEsperado: acerto.valor_total }, {
+      return transmitirTrs({ ...registro, automatico: true, naturezaId, valorEsperado }, {
         bling, evento,
         reservar: async marcador => {
           let q = db.from("trs_nf_direta").update({ erro: marcador, atualizado_em: new Date().toISOString() }).eq("pedido_id", pedidoId).eq("bling_nfe_id", registro.bling_nfe_id).eq("status", "rascunho");
@@ -114,7 +118,7 @@ Deno.serve(async req => {
     };
     if (anterior?.bling_nfe_id) {
       const nf = (await bling.get(`/nfe/${anterior.bling_nfe_id}`))?.data;
-      if (!nf || Number(nf.naturezaOperacao?.id) !== naturezaId || !valorConferido(nf.valorNota, acerto.valor_total)) return json({ ok: false, erro: "Natureza ou valor da NF existente diverge do acerto — conferir no Bling, sem criar nem transmitir outra NF." }, 409);
+      if (!nf || Number(nf.naturezaOperacao?.id) !== naturezaId || !valorConferido(nf.valorNota, valorEsperado)) return json({ ok: false, erro: "Natureza ou valor da NF existente diverge do total NF-e por linha do pedido sintético — conferir no Bling, sem criar nem transmitir outra NF." }, 409);
       if (Number(nf.loja?.id) !== dados.lojaId || Number(nf.contato?.id) !== dados.contato.id || String(nf.contato?.numeroDocumento ?? "").replace(/\D/g, "") !== dados.contato.numeroDocumento || (String(nf.numeroPedidoLoja ?? "") !== dados.referencia && !String(nf.observacoes ?? "").includes(acerto.numero))) return json({ ok: false, erro: "Loja, destinatário ou referência da NF existente não correspondem ao acerto — confira no Bling, sem criar nem transmitir outra NF." }, 409);
       let registro: Registro = anterior;
       if (!anterior.natureza_conferida || (["gerando", "erro"].includes(anterior.status) && !anterior.erro?.includes(marcadorEnvio(anterior.bling_nfe_id)))) {
