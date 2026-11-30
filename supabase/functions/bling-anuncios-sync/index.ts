@@ -6,6 +6,7 @@ import { BLING_BASE, blingHeaders, ensureFreshToken, refreshAccessToken } from "
 import { gateCronOuSessao } from "../_shared/gate-cron.ts";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { centavos, precisaDetalhe, resolverProduto, type Mapas } from "./resolver.ts";
+import { deduplicarAnuncios } from "./lote.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const dorme = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -78,15 +79,19 @@ Deno.serve(async (req) => {
       if (r.cod_cadastro) mapas.sncf.set(String(r.cod_cadastro).toUpperCase(), p);
     }
 
-    // listagem
+    // listagem: a paginação pode se sobrepor durante uma importação grande no Bling.
     const q = `idLoja=${idLoja}&tipoIntegracao=MercadoLivre`;
-    const lista: any[] = [];
+    const listaBruta: any[] = [];
+    let listagemCompleta = false;
     for (let pagina = 1; pagina <= 100; pagina++) {
       const b = await get(`/anuncios?${q}&pagina=${pagina}&limite=100`);
       const arr = Array.isArray(b?.data) ? b.data : [];
-      lista.push(...arr);
-      if (arr.length < 100) break;
+      listaBruta.push(...arr);
+      if (arr.length < 100) { listagemCompleta = true; break; }
     }
+    // Uma só linha por chave do ON CONFLICT, antes do detalhe e dos dois grupos de upsert.
+    const dedupe = deduplicarAnuncios(listaBruta);
+    const lista = dedupe.itens;
 
     let novos = 0, alterados = 0, detalhados = 0, pendentesDetalhe = 0;
     const agora = new Date().toISOString();
@@ -128,8 +133,9 @@ Deno.serve(async (req) => {
       }
     }
     const vistos = new Set(linhas.map((l) => l.id));
-    const sumidos = [...espelho.values()].filter((e) => !e.sumiu_em && !vistos.has(Number(e.id))).map((e) => e.id);
-    if (sumidos.length) {
+    const candidatosSumidos = [...espelho.values()].filter((e) => !e.sumiu_em && !vistos.has(Number(e.id))).map((e) => e.id);
+    const sumidos = listagemCompleta ? candidatosSumidos : [];
+    if (listagemCompleta && sumidos.length) {
       const { error } = await sb.from("bling_anuncio").update({ sumiu_em: agora, atualizado_em: agora }).in("id", sumidos);
       if (error) throw new Error(`marcar sumidos: ${error.message}`);
     }
@@ -138,9 +144,17 @@ Deno.serve(async (req) => {
     const conferencia_anuncio_novo = eConf ? `erro: ${eConf.message}` : "ok";
     const motivos: Record<string, number> = {};
     for (const l of linhas) { const e = espelho.get(l.id); if (!e) continue; if (centavos(e.preco) !== l.preco) motivos.preco = (motivos.preco ?? 0) + 1; if (e.situacao !== l.situacao) motivos.situacao = (motivos.situacao ?? 0) + 1; if (e.titulo !== l.titulo) motivos.titulo = (motivos.titulo ?? 0) + 1; }
-    const detalhes = { conferencia_anuncio_novo, motivos_alteracao: motivos, chaves_listagem: Object.keys(lista[0] ?? {}), completo, detalhados, pendentes_detalhe: pendentesDetalhe, ms: Date.now() - t0 };
-    await fechar({ total_lidos: lista.length, total_novos: novos, total_alterados: alterados, total_sumidos: sumidos.length, detalhes });
-    return json({ ok: true, execucao_id: exec.id, loja_bling_id: idLoja, total_lidos: lista.length, total_novos: novos, total_alterados: alterados, total_sumidos: sumidos.length, ...detalhes });
+    const detalhes = {
+      conferencia_anuncio_novo, motivos_alteracao: motivos, chaves_listagem: Object.keys(lista[0] ?? {}), completo,
+      detalhados, pendentes_detalhe: pendentesDetalhe, listagem_completa: listagemCompleta,
+      total_unicos: lista.length, duplicados_descartados: dedupe.duplicadosDescartados,
+      amostra_chaves_duplicadas: dedupe.amostraChavesDuplicadas,
+      sumidos_adiados_listagem_incompleta: listagemCompleta ? 0 : candidatosSumidos.length,
+      skus_distintos_lidos: new Set(linhas.map((l) => l.sku).filter(Boolean)).size,
+      ms: Date.now() - t0,
+    };
+    await fechar({ total_lidos: listaBruta.length, total_novos: novos, total_alterados: alterados, total_sumidos: sumidos.length, detalhes });
+    return json({ ok: true, execucao_id: exec.id, loja_bling_id: idLoja, total_lidos: listaBruta.length, total_novos: novos, total_alterados: alterados, total_sumidos: sumidos.length, ...detalhes });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     await fechar({ erro: msg, detalhes: { completo, ms: Date.now() - t0 } });
