@@ -517,7 +517,17 @@ function LinhaTitulo({
         <ValorSaldo saldo={saldo} valorFace={t.valor_efetivo} />
       </TableCell>
       <TableCell>
-        <BadgeInstrumento eixo={t.eixo_instrumento} />
+        {t.tipo_pagamento === "pix" && t.link_pix_safra ? (
+          <div className="flex items-center gap-1">
+            <Badge variant="outline" className="text-xs">Link PIX Safra</Badge>
+            <Button size="icon" variant="ghost" className="h-7 w-7" title="Copiar link PIX Safra" aria-label="Copiar link PIX Safra" onClick={async (e) => {
+              e.stopPropagation();
+              if (!t.link_pix_safra) return;
+              try { await navigator.clipboard.writeText(t.link_pix_safra); sonnerToast.success("Link copiado. Envie o link ao cliente"); }
+              catch { sonnerToast.error("Não foi possível copiar o link"); }
+            }}><Copy className="h-3.5 w-3.5" /></Button>
+          </div>
+        ) : <BadgeInstrumento eixo={t.eixo_instrumento} />}
       </TableCell>
       <TableCell>
         <div className="flex flex-wrap items-center gap-1">
@@ -1573,10 +1583,10 @@ export default function TitulosTab() {
                   </dl>
                 </section>
 
-                {detalhe.tipo_pagamento === "cartao" && detalhe.status_real === "aberto" && (
+                {(detalhe.tipo_pagamento === "cartao" || detalhe.tipo_pagamento === "pix") && detalhe.status_real === "aberto" && (
                   <section>
-                    <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Link de cartão</h4>
-                    <CartaoTituloBloco tituloId={detalhe.id} />
+                    <h4 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">{detalhe.tipo_pagamento === "pix" ? "Link PIX Safra" : "Link de cartão"}</h4>
+                    <CartaoTituloBloco tituloId={detalhe.id} tipo={detalhe.tipo_pagamento} />
                   </section>
                 )}
 

@@ -5,7 +5,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { substituirTrilhaSafra } from "../_shared/safrapay-trilha.ts";
-import { provaPixLink, alertaPreAutorizacao, estadoAguardandoLink } from "./pix-link.ts";
+import { provaPixLink, alertaPreAutorizacao, estadoAguardandoLink, baixarTituloPixLink } from "./pix-link.ts";
 
 // BUG 23/11/2026: front chama com region: SaEast1, que envia o header x-region;
 // sem ele no Allow-Headers o preflight falha no navegador.
@@ -395,10 +395,27 @@ Deno.serve(async (req) => {
         // Pedido PIX → link só com Pix: confirma a linha de portão com a prova PIX.
         const { data: atual } = await sb.from("pagamento_link").select("status").eq("id", l.id).maybeSingle();
         if (atual?.status === "pago") { resumo.detalhes.push({ pedido_id: l.pedido_id, resultado: "já pago" }); continue; }
-        if (!l.provisao_id) throw new Error("Link PIX sem provisão de portão — confirmar manualmente.");
         const ref = provaPixLink(Array.isArray(sc?.charges) ? sc.charges : []);
         if (!ref) throw new Error("PIX pago no link sem endToEndId/transactionId — confirmar manualmente.");
         const valorPago = paga.valorCentavos != null ? paga.valorCentavos / 100 : Number(l.valor);
+        if (l.titulo_id) {
+          try {
+            await baixarTituloPixLink(sb, l, paga, valorPago, ref);
+          } catch (e) {
+            const erro = e instanceof Error ? e.message : String(e);
+            const { error: eGravar } = await sb.from("pagamento_link").update({ ...base, erro, charge_id: paga.id, nsu: ref, valor_pago: valorPago, pago_em: paga.data }).eq("id", l.id);
+            if (eGravar) throw new Error(`Gravar erro da baixa: ${eGravar.message} · ${erro}`);
+            resumo.erros++; resumo.detalhes.push({ pedido_id: l.pedido_id, titulo_id: l.titulo_id, erro });
+            continue;
+          }
+          const { error: eUpT } = await sb.from("pagamento_link").update({
+            ...base, status: "pago", erro: null, charge_id: paga.id, nsu: ref, valor_pago: valorPago, pago_em: paga.data,
+          }).eq("id", l.id);
+          if (eUpT) throw new Error(`Gravar pagamento: ${eUpT.message}`);
+          resumo.pagos++; resumo.detalhes.push({ pedido_id: l.pedido_id, titulo_id: l.titulo_id, resultado: "título PIX pago (link)" });
+          continue;
+        }
+        if (!l.provisao_id) throw new Error("Link PIX sem provisão de portão — confirmar manualmente.");
         const { error: eRpc } = await sb.rpc("confirmar_pagamento_linha", {
           p_provisao_id: l.provisao_id,
           p_prova_tipo: "pix_txid",

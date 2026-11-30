@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- Agreement PIX uses title-bound Safra links and title settlement; page-scoped live-link enrichment keeps collection rows free of per-title requests.
 - ML photo selection lives in tested `fotos.ts`: fallback filters individual exclusive media, independent of family size or shared parent; tested `variacoes.ts` picks one variation source per complete effective-title family before selection, shared by UI and generation so deselection cannot change its source.
 - ML titles resolve in tested `titulos.ts` for preview/generation/counts, using operational-name-minus-variation family identity; catalog header aliases and length validation stay in shared comparison, with FOP-owned writes and optional mirror payload preserving older senders.
 - ML new-listing eligibility is owned by invoker `fn_ml_produtos_elegiveis(reset)` and its normal-view wrapper; reset audit stays in existing generation JSON so ignoring stale mirrors never writes to them.

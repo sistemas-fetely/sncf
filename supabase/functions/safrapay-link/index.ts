@@ -10,6 +10,7 @@ import { corsHeaders as corsBase } from "npm:@supabase/supabase-js@2/cors";
 // o corsHeaders padrão não o aceita e o preflight falha no navegador.
 const corsHeaders = { ...corsBase, "Access-Control-Allow-Headers": `${corsBase["Access-Control-Allow-Headers"] ?? "authorization, x-client-info, apikey, content-type"}, x-region` };
 import { registrarTrilhaSafra, substituirTrilhaSafra } from "../_shared/safrapay-trilha.ts";
+import { opcoesLinkTitulo, reaproveitarLinkTitulo, meiosLinkTitulo } from "./titulo.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -99,16 +100,18 @@ function fimDoDiaBRT(data: string): Date {
 
 async function gerarLinkTitulo(ctx: {
   sb: any; cfg: any; amb: string; apiBase: string; portal: string; segredo: string; merchantId: string;
-  userId: string | null; tituloId: string; maxParcelas: number; forcarNovo: boolean;
+  userId: string | null; tituloId: string; maxParcelas: unknown; forcarNovo: boolean;
 }): Promise<Response> {
-  const { sb, cfg, amb, apiBase, portal, segredo, merchantId, userId, tituloId, maxParcelas, forcarNovo } = ctx;
+  const { sb, cfg, amb, apiBase, portal, segredo, merchantId, userId, tituloId, forcarNovo } = ctx;
   const { data: tit, error: eT } = await sb.from("titulo_a_receber")
     .select("id, numero_titulo, pedido_id, parceiro_id, status, tipo_pagamento, valor_atual, data_vencimento_atual")
     .eq("id", tituloId).maybeSingle();
   if (eT) return json({ ok: false, erro: `Ler título: ${eT.message}` }, 500);
   if (!tit) return json({ ok: false, erro: "Título não encontrado." }, 404);
   if (tit.status !== "aberto") return json({ ok: false, erro: `Título não está aberto (status ${tit.status}).` }, 409);
-  if (tit.tipo_pagamento !== "cartao") return json({ ok: false, erro: `Título não é de cartão (${tit.tipo_pagamento}).` }, 409);
+  const opcoes = opcoesLinkTitulo(tit.tipo_pagamento, cfg.pix_no_link, ctx.maxParcelas);
+  if (opcoes.erro) return json({ ok: false, erro: opcoes.erro, ...(opcoes.desligado ? { desligado: true } : {}) }, opcoes.status);
+  const { ehPix, maxParcelas, meio, meioPedido, tipos } = opcoes;
   const valor = Math.round(Number(tit.valor_atual ?? 0) * 100) / 100;
   const amount = Math.round(valor * 100);
   if (!(amount > 0)) return json({ ok: false, erro: "Título sem valor a cobrar." }, 409);
@@ -126,8 +129,8 @@ async function gerarLinkTitulo(ctx: {
   const anteriores: any[] = [];
   for (const l of vig ?? []) {
     const valido = l.status === "aberto" && l.expira_em && new Date(l.expira_em).getTime() > agora;
-    if (valido && !forcarNovo && Number(l.max_parcelas) === maxParcelas && Number(l.valor) === valor) {
-      return json({ ok: true, url: l.url, expira_em: l.expira_em, max_parcelas: l.max_parcelas, pagamento_link_id: l.id, reaproveitado: true });
+    if (valido && reaproveitarLinkTitulo(l, meio, maxParcelas, valor, forcarNovo, agora)) {
+      return json({ ok: true, url: l.url, expira_em: l.expira_em, max_parcelas: l.max_parcelas, meio: meioPedido, pagamento_link_id: l.id, reaproveitado: true });
     }
     if (l.status === "criando" && !forcarNovo && new Date(l.criado_em).getTime() > agora - 2 * 60_000) {
       return json({ ok: false, erro: "Já há um link sendo criado para este título. Tente em instantes." }, 409);
@@ -167,7 +170,7 @@ async function gerarLinkTitulo(ctx: {
     const rT = await fetch(`${apiBase}/v2/paymentlink/paymentTypes`, { headers: h });
     const cT = await lerCorpo(rT);
     if (!rT.ok) return await falhar(`Consultar tipos de pagamento: ${msgApi(cT, rT.status)}`);
-    if (!temCredito(cT)) return await falhar("Tipo Credit não disponível para este estabelecimento");
+    if (!ehPix && !temCredito(cT)) return await falhar("Tipo Credit não disponível para este estabelecimento");
 
     // Nunca dois links pagáveis para o mesmo título.
     for (const ant of anteriores) {
@@ -190,9 +193,10 @@ async function gerarLinkTitulo(ctx: {
 
     const { data: linhaNova, error: eIns } = await sb.from("pagamento_link").insert({
       criado_por: userId, pedido_id: tit.pedido_id, provisao_id: null, titulo_id: tituloId, gateway: "safrapay", ambiente: amb,
-      valor, max_parcelas: maxParcelas, expira_em: expira.toISOString(), status: "criando", meio: "cartao_link",
+      valor, max_parcelas: maxParcelas, expira_em: expira.toISOString(), status: "criando", meio,
     }).select("id").single();
     if (eIns) return await falhar(`Registrar link: ${eIns.message}`, 409);
+    if (!linhaNova) return await falhar("Registrar link: nenhum registro retornado", 500);
     linha = linhaNova;
 
     const customer = montarCustomer(parceiro, pedido, avisos);
@@ -201,7 +205,7 @@ async function gerarLinkTitulo(ctx: {
       method: "POST", headers: h,
       body: JSON.stringify({
         amount, description: `Fetely · ${codigo}`, orderCode: codigo, expiration: expira.toISOString(),
-        maxInstallmentNumber: maxParcelas, paymentSupportedTypes: ["Credit"], ...(customer ? { customer } : {}),
+        maxInstallmentNumber: maxParcelas, paymentSupportedTypes: tipos, ...(customer ? { customer } : {}),
       }),
     });
     const c = await lerCorpo(r);
@@ -210,14 +214,39 @@ async function gerarLinkTitulo(ctx: {
     const rel = d?.smartCheckoutUrl;
     if (!r.ok || c?.success === false || !linkId || !rel) return await falhar(`Criar link: ${msgApi(c, r.status)}`);
 
+    // PIX de título também confere os meios efetivos: nunca entregar um link só de cartão.
+    let meiosEfetivos: string[] | null = null;
+    if (ehPix) {
+      meiosEfetivos = meiosLinkTitulo(d);
+      if (!meiosEfetivos) {
+        const rDet = await fetch(`${apiBase}/v2/smartcheckout/${encodeURIComponent(String(linkId))}/detail`, { headers: h });
+        const cDet = await lerCorpo(rDet);
+        meiosEfetivos = meiosLinkTitulo(cDet?.smartCheckout ?? cDet?.data?.smartCheckout ?? cDet?.data ?? cDet);
+        if (!rDet.ok || !meiosEfetivos) return await falhar(`Conferir meios do link: ${msgApi(cDet, rDet.status)}`);
+      }
+      if (!meiosEfetivos.some((nome) => nome.toLowerCase() === "pix")) {
+        let notaCancel = "";
+        if (merchantId) {
+          const rC = await fetch(`${apiBase}/v2/smartcheckout/${encodeURIComponent(String(linkId))}`, {
+            method: "DELETE", headers: { Authorization: `Bearer ${accessToken}`, MerchantId: merchantId },
+          });
+          if (!rC.ok) {
+            const cC = await lerCorpo(rC);
+            if (!deleteToleravel(rC.status, cC)) notaCancel = ` · falha ao cancelar o link no Safra: ${msgApi(cC, rC.status)}`;
+          }
+        } else notaCancel = " · merchant_id ausente — o link não pôde ser cancelado no Safra";
+        return await falhar(`Safrapay não habilitou Pix neste link (aceitou: ${meiosEfetivos.join(", ")})${notaCancel}`);
+      }
+    }
+
     const urlFinal = /^https?:\/\//.test(String(rel)) ? String(rel) : `${portal}${String(rel).startsWith("/") ? "" : "/"}${rel}`;
     const expiraFinal = d?.expiration ? new Date(d.expiration).toISOString() : expira.toISOString();
     const { error: eUp } = await sb.from("pagamento_link").update({
       status: "aberto", gateway_link_id: String(linkId), url: urlFinal, expira_em: expiraFinal, max_parcelas: maxParcelas, erro: null,
-      resposta_criacao: { id: linkId, smartCheckoutUrl: rel, expiration: d?.expiration ?? null, status: d?.status ?? null, meio_pedido: "cartao", origem: "titulo", avisos },
-    }).eq("id", linha!.id);
+      resposta_criacao: { id: linkId, smartCheckoutUrl: rel, expiration: d?.expiration ?? null, status: d?.status ?? null, meio_pedido: meioPedido, origem: "titulo", ...(ehPix ? { paymentSupportedTypes: meiosEfetivos } : {}), avisos },
+    }).eq("id", linhaNova.id);
     if (eUp) return json({ ok: false, erro: `Link criado na Safrapay mas não gravado: ${eUp.message}` }, 500);
-    return json({ ok: true, url: urlFinal, expira_em: expiraFinal, max_parcelas: maxParcelas, valor, meio: "cartao", pagamento_link_id: linha!.id, titulo_id: tituloId, avisos });
+    return json({ ok: true, url: urlFinal, expira_em: expiraFinal, max_parcelas: maxParcelas, valor, meio: meioPedido, pagamento_link_id: linhaNova.id, titulo_id: tituloId, avisos });
   } catch (e) {
     return await falhar(e instanceof Error ? e.message : String(e));
   }
@@ -262,7 +291,7 @@ Deno.serve(async (req) => {
   if (tituloId !== null && !/^[0-9a-f-]{36}$/i.test(tituloId)) return json({ ok: false, erro: "titulo_id inválido." }, 400);
   if (tituloId === null && !/^[0-9a-f-]{36}$/i.test(pedidoId)) return json({ ok: false, erro: "pedido_id inválido." }, 400);
   let parcelasEscolhidas: number | null = null;
-  if (body?.max_parcelas !== undefined && body?.max_parcelas !== null) {
+  if (tituloId === null && body?.max_parcelas !== undefined && body?.max_parcelas !== null) {
     const n = Number(body.max_parcelas);
     if (!Number.isInteger(n) || n < 1 || n > 12) return json({ ok: false, erro: "max_parcelas deve ser inteiro entre 1 e 12." }, 400);
     parcelasEscolhidas = n;
@@ -279,11 +308,10 @@ Deno.serve(async (req) => {
   if (!apiBase || !portal || !segredo) return json({ ok: false, erro: `Configuração Safrapay incompleta para ${amb}.` }, 500);
   const merchantId = String(cfg[`merchant_id_${amb}`] ?? "").trim();
 
-  // 21/10/2026 (Flavio): link de um TÍTULO (renegociação por cartão). Caminho próprio — o fluxo do pedido abaixo não muda.
+  // Link de um TÍTULO (renegociação por cartão ou PIX). Caminho próprio — o fluxo do pedido abaixo não muda.
   if (tituloId) {
     if (!slugsPermitidos.has("acao.cobranca_gerar_link")) return json({ ok: false, erro: "Sem permissão para gerar link de pagamento (acao.cobranca_gerar_link)" }, 403);
-    if (parcelasEscolhidas === null) return json({ ok: false, erro: "max_parcelas é obrigatório para link de título." }, 400);
-    return await gerarLinkTitulo({ sb, cfg, amb, apiBase, portal, segredo, merchantId, userId, tituloId, maxParcelas: parcelasEscolhidas, forcarNovo });
+    return await gerarLinkTitulo({ sb, cfg, amb, apiBase, portal, segredo, merchantId, userId, tituloId, maxParcelas: body?.max_parcelas, forcarNovo });
   }
 
   const { data: pedido, error: eP } = await sb

@@ -63,9 +63,11 @@ export interface RenegociarResultado {
   boletoABaixar?: boolean;
   /** 21/10/2026 (Flavio): títulos de cartão (troca ou parcelas cartão do parcelamento) e seus links SafraPay. */
   cartoes?: CartaoResultado[];
+  pix?: CartaoResultado[];
 }
 
 export interface CartaoResultado {
+  tipo?: "cartao" | "pix";
   tituloId: string; principal: number; juros: number; total: number; maxParcelas: number; jurosPor: JurosPor;
   vencimento?: string | null;
   link?: { url: string; expira_em: string | null } | null; erroLink?: string | null;
@@ -74,6 +76,7 @@ export interface CartaoResultado {
 export function LinkCartaoBloco({ c, onRetentar, retentando }: {
   c: CartaoResultado; onRetentar: () => void; retentando: boolean;
 }) {
+  const ehPix = c.tipo === "pix";
   const copiar = async () => {
     if (!c.link) return;
     try { await navigator.clipboard.writeText(c.link.url); toast.success("Link de pagamento copiado."); }
@@ -82,10 +85,10 @@ export function LinkCartaoBloco({ c, onRetentar, retentando }: {
   return (
     <div className="rounded-md border p-3 space-y-3">
       <div>
-        <p className="text-sm font-medium">Cartão · link SafraPay · até {c.maxParcelas}x{c.vencimento && <> · vence {formatDateBR(c.vencimento)}</>}</p>
+        <p className="text-sm font-medium">{ehPix ? "PIX · link Safra" : `Cartão · link SafraPay · até ${c.maxParcelas}x`}{c.vencimento && <> · vence {formatDateBR(c.vencimento)}</>}</p>
         <p className="text-xs text-muted-foreground">
-          Principal {formatBRL(c.principal)} + Juros {formatBRL(c.juros)} = Total <b>{formatBRL(c.total)}</b>
-          {c.jurosPor === "fetely" && " · juros por conta da Fetely"}
+          {ehPix ? formatBRL(c.total) : <>Principal {formatBRL(c.principal)} + Juros {formatBRL(c.juros)} = Total <b>{formatBRL(c.total)}</b></>}
+          {!ehPix && c.jurosPor === "fetely" && " · juros por conta da Fetely"}
         </p>
         {c.link?.expira_em && <p className="text-xs text-muted-foreground">Link vale até {new Date(c.link.expira_em).toLocaleString("pt-BR")}</p>}
       </div>
@@ -102,7 +105,7 @@ export function LinkCartaoBloco({ c, onRetentar, retentando }: {
       ) : (
         <Alert className="border-destructive/40 bg-destructive/10">
           <AlertDescription className="text-xs text-destructive space-y-2">
-            <p>O título de cartão foi criado, mas o link não foi gerado: {c.erroLink ?? "erro desconhecido"}</p>
+            <p>O título de {ehPix ? "PIX" : "cartão"} foi criado, mas o link não foi gerado: {c.erroLink ?? "erro desconhecido"}</p>
             <Button size="sm" variant="outline" disabled={retentando} onClick={onRetentar}>
               {retentando ? "Gerando…" : "Gerar link novamente"}
             </Button>
@@ -158,31 +161,6 @@ function motivoProrrogarBloqueado(titulo: TituloCobranca): string | null {
   }
   return "Boleto em processo no banco. Aguarde o retorno antes de alterar.";
 }
-
-function InstrumentoPixBloco({ inst }: { inst: InstrumentoRenegociado }) {
-  return (
-    <div className="rounded-md border p-3 space-y-3">
-      <div>
-        <p className="text-sm font-medium">
-          {inst.titulo ?? "—"}
-          {inst.valor != null && <> · {formatBRL(inst.valor)}</>}
-        </p>
-        {inst.vencimento && (
-          <p className="text-xs text-muted-foreground">
-            Vence {formatDateBR(inst.vencimento)}
-          </p>
-        )}
-      </div>
-
-      {(inst.beneficiario || inst.banco) && (
-        <p className="text-xs text-muted-foreground">
-          {[inst.beneficiario, inst.banco].filter(Boolean).join(" · ")}
-        </p>
-      )}
-    </div>
-  );
-}
-
 
 export function RenegociarTituloDialog({ titulo, etapa, open, onClose }: Props) {
   const invalidarRecebivel = useInvalidarRecebivel();
@@ -276,9 +254,9 @@ export function RenegociarTituloDialog({ titulo, etapa, open, onClose }: Props) 
   const semEmail = precisaEmail && clienteQ.isSuccess && !clienteQ.data;
   const emailValido = EMAIL_RE.test(emailNovo.trim());
 
-  const gerarLinkTitulo = async (tituloId: string, maxParcelas: number) => {
+  const gerarLinkTitulo = async (tituloId: string, maxParcelas?: number) => {
     try {
-      const r = await chamarEdge<{ url: string; expira_em: string | null }>("safrapay-link", { titulo_id: tituloId, max_parcelas: maxParcelas });
+      const r = await chamarEdge<{ url: string; expira_em: string | null }>("safrapay-link", { titulo_id: tituloId, ...(maxParcelas === undefined ? {} : { max_parcelas: maxParcelas }) });
       return { link: { url: r.url, expira_em: r.expira_em ?? null }, erroLink: null };
     } catch (e) {
       return { link: null, erroLink: rawMessage(e) };
@@ -394,7 +372,6 @@ export function RenegociarTituloDialog({ titulo, etapa, open, onClose }: Props) 
       if (error) throw new Error(error.message);
       if (data && data.ok === false) throw new Error(data.erro ?? "Erro ao renegociar.");
       const cs = (data?.cartoes ?? []) as Array<{ titulo_id: string; principal: number; juros_cartao: number; total_link: number; max_parcelas: number; juros_por: JurosPor; vencimento: string | null }>;
-      if (cs.length === 0) return data;
       const cartoes: CartaoResultado[] = [];
       for (const c of cs) {
         const l = await gerarLinkTitulo(String(c.titulo_id), Number(c.max_parcelas));
@@ -403,7 +380,12 @@ export function RenegociarTituloDialog({ titulo, etapa, open, onClose }: Props) 
           maxParcelas: Number(c.max_parcelas), jurosPor: c.juros_por, vencimento: c.vencimento, ...l,
         });
       }
-      return { ...data, cartoes };
+      const pix: CartaoResultado[] = [];
+      for (const p of (data?.pix ?? []) as Array<{ titulo_id: string; valor: number; vencimento: string | null }>) {
+        const l = await gerarLinkTitulo(String(p.titulo_id));
+        pix.push({ tipo: "pix", tituloId: String(p.titulo_id), principal: Number(p.valor), juros: 0, total: Number(p.valor), maxParcelas: 1, jurosPor: "fetely", vencimento: p.vencimento, ...l });
+      }
+      return { ...data, cartoes, pix };
     },
     onSuccess: async (data) => {
       await registrarAcaoRegua();
@@ -412,10 +394,10 @@ export function RenegociarTituloDialog({ titulo, etapa, open, onClose }: Props) 
 
       const instrumentos = (res?.instrumentos ?? []).filter((i) => i?.payload);
 
-      if (res?.cartoes?.length) {
+      if (res?.cartoes?.length || res?.pix?.length) {
         setResultado({ ...res, instrumentos, boletoABaixar: boletoVivo });
-        if (res.cartoes.some((c) => c.erroLink)) toast.error(`Renegociado — acordo ${res?.numero_acordo ?? "—"}, mas há link de cartão não gerado.`);
-        else toast.success(`Renegociado — acordo ${res?.numero_acordo ?? "—"}. Envie ${instrumentos.length ? "o PIX e o link" : "o link"} ao cliente.`);
+        if ([...(res.cartoes ?? []), ...(res.pix ?? [])].some((c) => c.erroLink)) toast.error(`Renegociado — acordo ${res?.numero_acordo ?? "—"}, mas há link não gerado.`);
+        else toast.success(`Renegociado — acordo ${res?.numero_acordo ?? "—"}. Envie o link ao cliente.`);
         return;
       }
 
@@ -536,8 +518,16 @@ export function RenegociarTituloDialog({ titulo, etapa, open, onClose }: Props) 
               }} />
             ))}
 
-            {(resultado.instrumentos ?? []).map((inst, i) => (
-              <InstrumentoPixBloco key={inst.token ?? inst.txid ?? i} inst={inst} />
+            {(resultado.pix ?? []).map((c) => (
+              <LinkCartaoBloco key={c.tituloId} c={c} retentando={retentando} onRetentar={async () => {
+                setRetentando(true);
+                const l = await gerarLinkTitulo(c.tituloId);
+                setRetentando(false);
+                if (l.erroLink) toast.error(l.erroLink);
+                else toast.success("Envie o link ao cliente");
+                await invalidarRecebivel();
+                setResultado((r) => r && { ...r, pix: (r.pix ?? []).map((x) => x.tituloId === c.tituloId ? { ...x, ...l } : x) });
+              }} />
             ))}
           </div>
 
@@ -756,7 +746,7 @@ export function RenegociarTituloDialog({ titulo, etapa, open, onClose }: Props) 
                     )}
                     {((modalidade === 3 && novoInstrumento === "pix") || (modalidade === 2 && parcelas.some((p) => p.meio === "pix"))) && (
                       <span className="block mt-1">
-                        O QR PIX será gerado e aparecerá aqui para você enviar ao cliente.
+                        O link PIX Safra será gerado e aparecerá aqui para você enviar ao cliente.
                       </span>
                     )}
                   </AlertDescription>

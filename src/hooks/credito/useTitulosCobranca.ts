@@ -10,6 +10,7 @@ import type {
   EixoInstrumento,
 } from "@/lib/financeiro/eixos-estado";
 import { OPCOES_QUERY_RECEBIVEL } from "@/hooks/recebivel/useInvalidarRecebivel";
+import { linksPixVivosPorTitulo, type LinkPixTitulo } from "@/lib/financeiro/link-pix-titulo";
 
 export type StatusGestao =
   | "a_vencer"
@@ -40,6 +41,7 @@ export type SubestadoAtraso =
   | null;
 
 export interface TituloCobranca {
+  link_pix_safra?: string | null;
   /**
    * FONTE-UNICA-DO-BOLETO (02/09/2026): boleto VIGENTE, vindo de
    * `vw_titulo_boleto_vigente`. Vence `boleto_status`/`linha_digitavel` para
@@ -203,9 +205,20 @@ export function useTitulosCobranca(params?: Omit<ParamsLista, "relacao">): { dat
       return new Map((data ?? []).map(v => [v.titulo_id, v as unknown as BoletoVigente]));
     },
   });
+  const pixIds = linhas.filter(l => l.tipo_pagamento === "pix").map(l => l.id);
+  const linksPix = useQuery({ queryKey: ["lista", "vw_titulos_cobranca_lista", "links-pix", pixIds], enabled: !!params && pixIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("pagamento_link")
+        .select("titulo_id, url, meio, status, expira_em").in("titulo_id", pixIds)
+        .eq("meio", "pix_link").eq("status", "aberto").gt("expira_em", new Date().toISOString())
+        .order("criado_em", { ascending: false });
+      if (error) throw new Error(`Falha ao ler links PIX dos títulos: ${error.message}`);
+      return linksPixVivosPorTitulo((data ?? []) as LinkPixTitulo[]);
+    },
+  });
   if (!params) return completa;
-  return { ...lista, isLoading: lista.isLoading || (ids.length > 0 && vigentes.isLoading),
-    isError: lista.isError || vigentes.isError, error: lista.error ?? vigentes.error,
-    data: lista.data ? { ...lista.data, linhas: linhas.map(l => ({ ...l, boleto_vigente: vigentes.data?.get(l.id) ?? null })) } : undefined,
+  return { ...lista, isLoading: lista.isLoading || (ids.length > 0 && vigentes.isLoading) || (pixIds.length > 0 && linksPix.isLoading),
+    isError: lista.isError || vigentes.isError || linksPix.isError, error: lista.error ?? vigentes.error ?? linksPix.error,
+    data: lista.data ? { ...lista.data, linhas: linhas.map(l => ({ ...l, boleto_vigente: vigentes.data?.get(l.id) ?? null, link_pix_safra: linksPix.data?.get(l.id) ?? null })) } : undefined,
   };
 }
