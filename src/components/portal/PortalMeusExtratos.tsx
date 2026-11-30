@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { mmAaaa, saldosAnterioresDoExtrato } from "@/pages/Comercial/representantes/extratoMensal";
+import { extratoComissaoPago } from "@/pages/Comercial/comissoes/pagamento";
 import { chamarPortal, enviarDocumentoPortal, fmtBRL, fmtCompetencia, fmtData } from "@/lib/portal/api";
 
 const TOMADOR = "FETELY COMERCIO IMPORTACAO E EXPORTACAO LTDA";
@@ -47,7 +48,7 @@ function Copiar({ texto, rotulo }: { texto: string; rotulo: string }) {
 
 function situacaoDocumento(e: any): { txt: string; cls: string } {
   const st = e?.documento?.status ?? null;
-  if (e.pago) return { txt: `Pago em ${fmtData(e.pago_em)}`, cls: "text-success" };
+  if (extratoComissaoPago(e)) return { txt: e.pago_em ? `Pago em ${fmtData(e.pago_em)}` : "Pago", cls: "text-success" };
   if (!st) return { txt: "Aguardando sua nota fiscal", cls: "text-warning" };
   if (st === "divergente") return { txt: "Nota em análise (valor diferente)", cls: "text-warning" };
   if (st === "conferido") return { txt: "Nota conferida — pagamento programado", cls: "text-success" };

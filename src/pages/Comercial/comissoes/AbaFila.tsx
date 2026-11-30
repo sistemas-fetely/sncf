@@ -17,6 +17,7 @@ import { DecidirDialog } from "../representantes/AbaCicloMensal";
 import type { LinhaCiclo } from "../representantes/cicloMensal";
 import { filtrarOrdenarFila, resumoFila, type LinhaFilaComissao } from "./fila";
 import { fmtBRL, fmtCompetencia, fmtData } from "./fmt";
+import { extratoComissaoPago } from "./pagamento";
 
 const ContaPagarDetalheDrawer = lazy(() => import("@/components/financeiro/ContaPagarDetalheDrawer"));
 const RESPONSAVEIS = [{ codigo: "representante", rotulo: "Representante" }, { codigo: "adm", rotulo: "ADM" }, { codigo: "financeiro", rotulo: "Financeiro" }] as const;
@@ -96,7 +97,7 @@ export function AbaFila() {
   const alvo = (q.data ?? []).find(l => l.extrato_id === estado.extrato);
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-2">
-      <Button variant={!estado.resp ? "secondary" : "ghost"} size="sm" aria-pressed={!estado.resp} onClick={() => setEstado({ resp: "" })}>Todos <span className="tabular-nums">{q.data?.length ?? 0}</span></Button>
+      <Button variant={!estado.resp ? "secondary" : "ghost"} size="sm" aria-pressed={!estado.resp} onClick={() => setEstado({ resp: "" })}>Todos <span className="tabular-nums">{Object.values(resumo.porResponsavel).reduce((total, n) => total + n, 0)}</span></Button>
       {RESPONSAVEIS.map(r => <Button key={r.codigo} size="sm" variant={estado.resp === r.codigo ? "secondary" : "outline"} aria-pressed={estado.resp === r.codigo} onClick={() => setEstado({ resp: estado.resp === r.codigo ? "" : r.codigo })}>{r.rotulo}<span className="tabular-nums">{resumo.porResponsavel[r.codigo]}</span></Button>)}
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm md:ml-auto"><span>A pagar <strong className="tabular-nums">{fmtBRL(resumo.aPagar)}</strong></span><span>Vencido <strong className="tabular-nums text-destructive">{fmtBRL(resumo.vencido)}</strong></span></div>
       <Button variant="ghost" size="icon" aria-label="Atualizar fila" disabled={q.isFetching} onClick={() => void q.refetch()}><RefreshCw className={cn("h-4 w-4", q.isFetching && "animate-spin")} /></Button>
@@ -123,9 +124,9 @@ export function AbaFila() {
     <Dialog open={!!estado.extrato} onOpenChange={aberto => { if (!aberto) setEstado({ extrato: "" }); }}>
       <DialogContent><DialogHeader><DialogTitle>Extrato de comissão</DialogTitle><DialogDescription>{alvo?.representante ?? detalhe.data?.representante} · {fmtCompetencia(alvo?.competencia_apuracao ?? detalhe.data?.competencia_apuracao)}</DialogDescription></DialogHeader>
         {detalhe.isError ? <p role="alert" className="text-sm text-destructive">{formatError(detalhe.error)}</p> : detalhe.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : detalhe.data && <div className="space-y-3 text-sm">
-          <div className="flex justify-between"><strong>{fmtBRL(detalhe.data.valor_total)}</strong><span>Pagar até {fmtData(detalhe.data.pagar_ate)}</span></div>
+          <div className="flex justify-between"><strong>{fmtBRL(detalhe.data.valor_total)}</strong><span>{extratoComissaoPago(detalhe.data) ? (detalhe.data.pago_em ? `Pago em ${fmtData(detalhe.data.pago_em)}` : "Pago") : `Pagar até ${fmtData(detalhe.data.pagar_ate)}`}</span></div>
           <p>{detalhe.data.pendencia}</p><dl className="grid grid-cols-2 gap-2"><dt>E-mail enviado</dt><dd>{fmtData(detalhe.data.enviado_em)}</dd><dt>Documento</dt><dd>{detalhe.data.documento_numero ? `${detalhe.data.documento_numero} · ${detalhe.data.documento_status}` : "Não recebido"}</dd><dt>Valor do documento</dt><dd>{detalhe.data.documento_valor == null ? "—" : fmtBRL(detalhe.data.documento_valor)}</dd><dt>Contraparte</dt><dd>{detalhe.data.tem_contraparte ? "Vinculada" : "Não vinculada"}</dd><dt>Título</dt><dd>{detalhe.data.cpr_status ?? "Não gerado"}</dd></dl>
-          <Button variant="outline" disabled={!representante.podeVer} onClick={() => { const d = detalhe.data; if (d) abrirDetalhe(nav, location, `/comercial/representantes/${d.vendedor_id}?aba=extrato&competencia=${d.competencia ?? ""}`, { foco: d.extrato_id, label: "Comissões" }); }}><FileText className="h-4 w-4" />Abrir extrato completo</Button>
+          <Button variant="outline" disabled={!representante.podeVer} onClick={() => { const d = detalhe.data; if (d) abrirDetalhe(nav, location, `/comercial/representantes/${d.vendedor_id}?aba=extrato&competencia=${d.competencia?.slice(0, 7) ?? ""}`, { foco: d.extrato_id, label: "Comissões" }); }}><FileText className="h-4 w-4" />Abrir extrato completo</Button>
         </div>}
       </DialogContent>
     </Dialog>

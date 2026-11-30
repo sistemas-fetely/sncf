@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { hojeISO } from "@/lib/data";
 import { formatError } from "@/lib/format-error";
 import { fmtBRL, fmtCompetencia, fmtData } from "../comissoes/fmt";
+import { extratoComissaoPago } from "../comissoes/pagamento";
 import { lerTudo, type Linha } from "./dados";
 import { agendaRecebiveis, ajustesDoExtrato, baseDaLiberacao, liberacoesEmExtratos, pagamentosDoExtrato, parcelaAReceber, vendasDoMes, totaisVendas, taxaDaNota, rotuloTaxas, saldosAnterioresDoExtrato, mmAaaa, somarMeses, competenciaApurada } from "./extratoMensal";
 import type { ExtratoFechadoDoRepresentante } from "./extratoCompetencias";
@@ -47,6 +48,8 @@ function DocumentoMensal({ competencia, representante, extrato, extratos, parcel
   competencia: string; representante: Linha; extrato?: ExtratoFechadoDoRepresentante; extratos: Linha[]; parcelas: Linha[]; complementos: Linha[]; pagamentos: Linha[]; kpis: Linha[]; anteriores: Linha[]; pagamentoExtrato?: Linha;
 }) {
   const saldos = saldosAnterioresDoExtrato(Array.isArray(extrato?.detalhe) ? extrato.detalhe : []);
+  const pago = extratoComissaoPago(pagamentoExtrato);
+  const situacaoPagamento = pago ? (pagamentoExtrato?.pago_em ? `Pago em ${fmtData(pagamentoExtrato.pago_em)}` : "Pago") : `Pagamento até ${fmtData(extrato?.pagar_ate ?? datasDaCompetencia(competencia).pagar_ate)}`;
   const transportadoPara = extrato?.transportado_para_extrato_id
     ? extratos.find(e => e.id === extrato.transportado_para_extrato_id)?.competencia_apuracao ?? null : null;
   const fechadaSemExtrato = !extrato && competenciaFechada(competencia);
@@ -70,11 +73,11 @@ function DocumentoMensal({ competencia, representante, extrato, extratos, parcel
       <div>
         <div className="font-display text-[20pt] font-medium leading-none text-gold">FETÉLY</div>
         <h1 className="mt-3 text-[22pt] font-medium leading-tight">{representante.representante}</h1>
-        <p className="mt-1 text-[9pt] text-muted-foreground">Extrato de comissão · Competência {mmAaaa(extrato?.competencia_apuracao ?? competenciaApurada(competencia))} · Pagamento até {fmtData(extrato?.pagar_ate ?? datasDaCompetencia(competencia).pagar_ate)}</p>
+        <p className="mt-1 text-[9pt] text-muted-foreground">Extrato de comissão · Competência {mmAaaa(extrato?.competencia_apuracao ?? competenciaApurada(competencia))} · {situacaoPagamento}</p>
       </div>
       <div className="text-right">
         <div className="text-[8pt] text-muted-foreground">Comissão a receber em {mesNome(competencia)}</div>
-        {extrato ? <><div className="mt-1 text-[26pt] font-medium tabular-nums leading-tight">{fmtBRL(numero(extrato.valor_total))}</div><div className="text-[9pt]">até {fmtData(extrato.pagar_ate)}</div></>
+        {extrato ? <><div className="mt-1 text-[26pt] font-medium tabular-nums leading-tight">{fmtBRL(numero(extrato.valor_total))}</div><div className="text-[9pt]">{pago ? situacaoPagamento : `até ${fmtData(extrato.pagar_ate)}`}</div></>
           : fechadaSemExtrato ? <div className="mt-1 text-[26pt] font-medium tabular-nums leading-tight">{fmtBRL(0)}</div>
           : <div className="mt-1 text-[9pt] text-muted-foreground">Prévia · fechamento em {dataDoFechamento(competencia)}</div>}
         <p className="mt-1 text-[8pt] text-muted-foreground">Títulos liquidados em {mesNome(mesVendas)}</p>
@@ -104,7 +107,7 @@ function DocumentoMensal({ competencia, representante, extrato, extratos, parcel
     </div>}
     {extrato && linhasPagas.length > 0 && <section className="bloco-mensal mt-6">
       <h2 className="text-[11pt] font-medium">Comissão a receber em {mesNome(competencia)} — títulos liquidados em {mesNome(mesVendas)}</h2>
-      <p className="mt-1 text-[8pt] text-muted-foreground">{pagamentoExtrato?.pago_em ? `Pago pela Fetély em ${fmtData(pagamentoExtrato.pago_em)}` : `Pagamento até ${fmtData(extrato.pagar_ate)}`}</p>
+      <p className="mt-1 text-[8pt] text-muted-foreground">{situacaoPagamento}</p>
       <table className="tabela-mensal mt-2 w-full table-fixed border-collapse text-[8pt]">
         <colgroup><col className="w-[24%]"/><col className="w-[12%]"/><col className="w-[12%]"/><col className="w-[12%]"/><col className="w-[15%]"/><col className="w-[11%]"/><col className="w-[14%]"/></colgroup>
         <thead><tr><th>Cliente</th><th>Pedido</th><th>Parcela</th><th>Liquidado em</th><th className="text-right">Base</th><th className="text-right">Taxa</th><th className="text-right">Comissão</th></tr></thead>

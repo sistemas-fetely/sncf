@@ -21,6 +21,7 @@ import { formatError } from "@/lib/format-error";
 import { InfoMetrica } from "@/components/metricas/InfoMetrica";
 
 import { fmtBRL, fmtCompetencia, fmtData, fmtPct } from "../comissoes/fmt";
+import { extratoComissaoPago } from "../comissoes/pagamento";
 import { lerTudo, fmtInt, SITUACAO, type Linha } from "./dados";
 import { BadgeApto, Dica, prontidao } from "./RepresentantesPainel";
 import {
@@ -329,7 +330,9 @@ function Pagamentos({ pags }: { pags: Linha[] }) {
                 ))}
               </TableCell>
               <TableCell>{fmtData(p.pagar_ate)}</TableCell>
-              <TableCell>{p.transportado_para_extrato_id
+              <TableCell>{extratoComissaoPago(p)
+                ? <Badge variant="outline" className="bg-success/15 text-success border-success/30">{p.pago_em ? `Pago em ${fmtData(p.pago_em)}` : "Pago"}</Badge>
+                : p.transportado_para_extrato_id
                 ? <Badge variant="outline" className="bg-muted text-muted-foreground">Transportado para {mmAaaa(pags.find((x) => x.id === p.transportado_para_extrato_id)?.competencia_apuracao)}</Badge>
                 : p.cpr_id
                 ? <Badge variant="outline" className="bg-success/15 text-success border-success/30">Gerado</Badge>
@@ -361,7 +364,14 @@ export default function RepresentanteFicha() {
   });
   const pq = useQuery({
     queryKey: ["representante-pagamentos", vendedorId],
-    queryFn: () => lerTudo("comissao_extrato", (x) => x.eq("vendedor_id", vendedorId), { col: "competencia", asc: false }),
+    queryFn: async () => {
+      const [extratos, ciclos] = await Promise.all([
+        lerTudo("comissao_extrato", (x) => x.eq("vendedor_id", vendedorId), { col: "competencia", asc: false }),
+        lerTudo("vw_comissao_extrato_ciclo", (x) => x.eq("vendedor_id", vendedorId), { col: "competencia", asc: false }),
+      ]);
+      const porExtrato = new Map(ciclos.map(c => [c.extrato_id, c]));
+      return extratos.map(e => ({ ...e, ...porExtrato.get(e.id) }));
+    },
   });
   const vq = useQuery({
     queryKey: ["vendedor-cadastro", vendedorId],
@@ -400,6 +410,7 @@ export default function RepresentanteFicha() {
   const opcoes = opcoesCompetencia(extratos);
   const competencia = sp.get("competencia") ?? opcoes[0] ?? "";
   const extratoSel = extratoDaCompetencia(extratos, competencia);
+  const pagamentoSelecionado = pags.find(p => p.id === extratoSel?.id);
   const seloCompetencia = extratoSel
     ? `Extrato fechado em ${fmtData(extratoSel.fechado_em)}`
     : competencia
@@ -423,6 +434,7 @@ export default function RepresentanteFicha() {
         <BadgeApto apto={!!k.apto_a_pagamento} />
         <div className="flex-1" />
         <span className="text-xs text-muted-foreground">{seloCompetencia}</span>
+        {extratoComissaoPago(pagamentoSelecionado) && <Badge variant="outline" className="bg-success/15 text-success border-success/30">{pagamentoSelecionado?.pago_em ? `Pago em ${fmtData(pagamentoSelecionado.pago_em)}` : "Pago"}</Badge>}
         <select
           aria-label="Competência do extrato"
           className="h-9 rounded-md border border-input bg-background px-2 text-sm"

@@ -24,6 +24,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { fmtBRL, fmtCompetencia, fmtData } from "../comissoes/fmt";
+import { extratoComissaoPago } from "../comissoes/pagamento";
 import { competenciaApurada, mmAaaa, saldosAnterioresDoExtrato } from "./extratoMensal";
 import {
   BUCKET_DOCUMENTO, ORDEM_ETAPA, ORIGEM_DOCUMENTO, TIPO_DOCUMENTO, competenciaCorrente, competenciasRecentes,
@@ -45,6 +46,7 @@ function num(v: unknown) {
 }
 
 function seloEtapa(l: LinhaCiclo) {
+  if (extratoComissaoPago(l)) return { txt: l.pago_em ? `Pago em ${fmtData(l.pago_em)}` : "Pago", cls: "bg-success/15 text-success border-success/30" };
   const e = l.etapa ?? "";
   if (e === "0_zerado") return { txt: "Zerado (estorno)", cls: "bg-muted text-muted-foreground border-border" };
   if (e === "1_fechado") return { txt: "Fechado", cls: "bg-muted text-foreground border-border" };
@@ -54,7 +56,6 @@ function seloEtapa(l: LinhaCiclo) {
   if (e === "4_documento_conferido") return { txt: "NF conferida", cls: "bg-success/15 text-success border-success/30" };
   if (e === "5_titulo_gerado") return { txt: "Título gerado", cls: "bg-success/15 text-success border-success/30" };
   if (e === "7_transportado") return { txt: `Transportado para ${mmAaaa(l.transportado_para_competencia_apuracao)}`, cls: "bg-muted text-muted-foreground border-border" };
-  if (e === "6_pago") return { txt: `Pago em ${fmtData(l.pago_em)}`, cls: "bg-success/15 text-success border-success/30" };
   return { txt: e || "—", cls: "bg-muted text-muted-foreground border-border" };
 }
 
@@ -417,7 +418,7 @@ export function AbaCicloMensal() {
       ["NF recebida", linhas.filter((l) => l.documento_id).length],
       ["NF conferida", linhas.filter((l) => ord(l) >= 4).length],
       ["Título gerado", linhas.filter((l) => l.cpr_id).length],
-      ["Pagos", linhas.filter((l) => l.pago_em).length],
+      ["Pagos", linhas.filter(extratoComissaoPago).length],
       ["Posições enviadas", `${posicoes.filter((p) => p.enviado_em).length} de ${posicoes.length}`],
     ] as const;
   }, [linhas, posicoes]);
