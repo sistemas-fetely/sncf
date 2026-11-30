@@ -33,6 +33,7 @@ import { useCentrosCusto } from "@/hooks/financeiro/useCentrosCusto";
 import { useCanaisVenda } from "@/hooks/financeiro/useCanaisVenda";
 import { useFormasPagamento } from "@/hooks/financeiro/useFormasPagamento";
 import { nomeExibicao } from "@/lib/parceiros/nome";
+import { emailsParceiro } from "@/lib/parceiros/emails";
 
 export type Parceiro = {
   id: string;
@@ -51,6 +52,7 @@ export type Parceiro = {
   uf: string | null;
   telefone: string | null;
   email: string | null;
+  email_comercial?: string | null;
   email_cobranca?: string | null;
   tipo: string | null;
   tipos: string[] | null;
@@ -140,6 +142,7 @@ export function ParceiroFormSheet({ open, onOpenChange, editing, categorias, onS
   const [uf, setUf] = useState("");
   const [telefone, setTelefone] = useState("");
   const [email, setEmail] = useState("");
+  const [emailComercial, setEmailComercial] = useState("");
   const [emailCobranca, setEmailCobranca] = useState("");
   const [canalVendaId, setCanalVendaId] = useState<string | null>(null);
   const [segmento, setSegmento] = useState("");
@@ -205,6 +208,7 @@ export function ParceiroFormSheet({ open, onOpenChange, editing, categorias, onS
       setUf(editing.uf || "");
       setTelefone(editing.telefone || "");
       setEmail(editing.email || "");
+      setEmailComercial(editing.email_comercial || "");
       setEmailCobranca(editing.email_cobranca || "");
       setCanalVendaId(editing.canal_venda_id ?? null);
       setSegmento(editing.segmento || "");
@@ -240,6 +244,7 @@ export function ParceiroFormSheet({ open, onOpenChange, editing, categorias, onS
       setUf("");
       setTelefone("");
       setEmail("");
+      setEmailComercial("");
       setEmailCobranca("");
       setCanalVendaId(null);
       setSegmento("");
@@ -344,8 +349,7 @@ export function ParceiroFormSheet({ open, onOpenChange, editing, categorias, onS
         cidade: cidade.trim() || null,
         uf: uf.trim() || null,
         telefone: telefone.trim() || null,
-        email: email.trim() || null,
-        email_cobranca: emailCobranca.trim() || null,
+        ...emailsParceiro(email, emailComercial, emailCobranca),
         canal_venda_id: canalVendaId,
         segmento: segmento.trim() || null,
         plano_contas_id: categoriaPadrao,
@@ -595,27 +599,25 @@ export function ParceiroFormSheet({ open, onOpenChange, editing, categorias, onS
           {/* Contato */}
           <div className="border-t pt-4">
             <p className="text-sm font-medium mb-3">Contato</p>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Telefone</Label>
-                <Input value={telefone} onChange={(e) => setTelefone(e.target.value)} />
-              </div>
-              <div>
-                <Label>Email</Label>
-                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
+            <div className="mb-3">
+              <Label htmlFor="parceiro-telefone">Telefone</Label>
+              <Input id="parceiro-telefone" value={telefone} onChange={(e) => setTelefone(e.target.value)} />
             </div>
-            <div className="mt-3">
-              <Label>E-mail de cobrança</Label>
-              <Input
-                type="email"
-                value={emailCobranca}
-                onChange={(e) => setEmailCobranca(e.target.value)}
-                placeholder="opcional"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                Se vazio, usa o e-mail principal.
-              </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <Label htmlFor="parceiro-email">E-mail</Label>
+                <Input id="parceiro-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="parceiro-email-comercial">E-mail comercial</Label>
+                <Input id="parceiro-email-comercial" type="email" value={emailComercial} onChange={(e) => setEmailComercial(e.target.value)} />
+                <p className="mt-1 text-xs text-muted-foreground">Pedidos, catálogo, comercial</p>
+              </div>
+              <div>
+                <Label htmlFor="parceiro-email-cobranca">E-mail de cobrança</Label>
+                <Input id="parceiro-email-cobranca" type="email" value={emailCobranca} onChange={(e) => setEmailCobranca(e.target.value)} />
+                <p className="mt-1 text-xs text-muted-foreground">Financeiro do parceiro — recebe NF e cobrança do acerto</p>
+              </div>
             </div>
           </div>
 

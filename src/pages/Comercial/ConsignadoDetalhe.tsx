@@ -52,6 +52,8 @@ import { MesAMesVendaFora, RecebiveisVendaFora } from "@/components/consignado/V
 import { NfRetornoAcertoBloco } from "@/components/consignado/NfRetornoAcertoBloco";
 import { urlTitulo } from "@/hooks/tarefas/useTitulosParaVinculo";
 import { chamarEdge } from "@/lib/pedidos/edgePagamento";
+import { selecionarAcertoDoCiclo } from "./consignado/acertoCiclo";
+import { AcertosTabela } from "./consignado/AcertosTabela";
 
 /**
  * MESA ÚNICA DO CONSIGNADO.
@@ -158,6 +160,7 @@ interface AcertoRow {
   periodo_fim: string | null;
   relatorio_path: string | null;
   titulo_acerto_id: string | null;
+  titulo_id: string | null;
   valor_abatimento: number | null;
 }
 
@@ -333,11 +336,11 @@ export default function ConsignadoDetalhe() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("parceiros_comerciais")
-        .select("id, razao_social, nome_fantasia, cnpj, consignado_modelo, consignado_cadencia_dias, consignado_dia_acerto, consignado_dia_fechamento")
+        .select("id, razao_social, nome_fantasia, cnpj, email, email_comercial, email_cobranca, consignado_modelo, consignado_cadencia_dias, consignado_dia_acerto, consignado_dia_fechamento")
         .eq("id", parceiroId)
         .maybeSingle();
       if (error) throw error;
-      return data as { id: string; razao_social: string; nome_fantasia: string | null; cnpj: string | null; consignado_modelo: string | null; consignado_cadencia_dias: number | null; consignado_dia_acerto: number | null; consignado_dia_fechamento: number | null } | null;
+      return data as { id: string; razao_social: string; nome_fantasia: string | null; cnpj: string | null; email: string | null; email_comercial: string | null; email_cobranca: string | null; consignado_modelo: string | null; consignado_cadencia_dias: number | null; consignado_dia_acerto: number | null; consignado_dia_fechamento: number | null } | null;
     },
   });
 
@@ -505,7 +508,7 @@ export default function ConsignadoDetalhe() {
     queryFn: async (): Promise<AcertoRow[]> => {
       const { data, error } = await (supabase as any)
         .from("consignado_acerto")
-        .select("id, numero, competencia, status, valor_total, pedido_sintetico_id, data_confirmacao, periodo_inicio, periodo_fim, relatorio_path, titulo_acerto_id, valor_abatimento, nf_retorno_stage_id, nf_id, consignado_modelo")
+        .select("id, numero, competencia, status, valor_total, pedido_sintetico_id, data_confirmacao, periodo_inicio, periodo_fim, relatorio_path, titulo_id, titulo_acerto_id, valor_abatimento, nf_retorno_stage_id, nf_id, consignado_modelo")
         .eq("parceiro_id", parceiroId)
         .order("competencia", { ascending: false, nullsFirst: false });
       if (error) throw error;
@@ -517,6 +520,7 @@ export default function ConsignadoDetalhe() {
     () => (acertosQ.data ?? []).find((a) => a.status === "rascunho") ?? null,
     [acertosQ.data],
   );
+  const acertoDoCiclo = useMemo(() => selecionarAcertoDoCiclo(acertosQ.data ?? []), [acertosQ.data]);
 
   // ── data de pagamento combinada (vencimento da parcela de acerto) ────────
   const diaAcertoParceiro = diaAcerto ?? parceiroQ.data?.consignado_dia_acerto ?? null;
@@ -1187,6 +1191,13 @@ export default function ConsignadoDetalhe() {
         }
       />
 
+      {parceiroQ.isError ? <ErroBloco error={parceiroQ.error} /> : <div className="grid gap-3 border-b border-border pb-3 md:grid-cols-3">
+        {([{ rotulo: "E-mail", valor: parceiroQ.data?.email }, { rotulo: "E-mail comercial", valor: parceiroQ.data?.email_comercial }, { rotulo: "E-mail de cobrança", valor: parceiroQ.data?.email_cobranca }]).map(contato => <div key={contato.rotulo} className="min-w-0 text-sm">
+          <p className="text-xs text-muted-foreground">{contato.rotulo}</p>
+          <div className="flex items-start gap-1"><span className="min-w-0 break-all">{contato.valor || "—"}</span>{contato.valor && <TooltipProvider><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label={`Copiar ${contato.rotulo}`} onClick={async () => { try { await navigator.clipboard.writeText(contato.valor ?? ""); toast.success("E-mail copiado."); } catch { toast.error("Não foi possível copiar o e-mail."); } }}><Copy className="h-3 w-3" /></Button></TooltipTrigger><TooltipContent>Copiar {contato.rotulo}</TooltipContent></Tooltip></TooltipProvider>}</div>
+        </div>)}
+      </div>}
+
       {ehVendaFora && modeloVendaForaQ.isError && <ErroBloco error={modeloVendaForaQ.error} />}
 
       {operacaoBloqueada && !ehVendaFora && (
@@ -1343,11 +1354,11 @@ export default function ConsignadoDetalhe() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">
-                  {rascunho ? `Acerto em rascunho — ${rascunho.numero ?? ""}` : "Abrir acerto do mês"}
+                  Acerto do ciclo{acertoDoCiclo?.numero ? ` — ${acertoDoCiclo.numero}` : ""}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {!rascunho && (
+                {!acertoDoCiclo && (
                   <div className="flex flex-wrap items-end gap-3">
                     <div className="space-y-1">
                       <Label htmlFor="competencia">Competência</Label>
@@ -1371,6 +1382,7 @@ export default function ConsignadoDetalhe() {
                     </p>
                   </div>
                 )}
+                {acertoDoCiclo?.status === "confirmado" && !acertoDoCiclo.nf_id && <NfVendaDoAcerto acerto={acertoDoCiclo} />}
     
                 {rascunho && (
                   <>
@@ -1566,7 +1578,7 @@ export default function ConsignadoDetalhe() {
                   </>
                 )}
     
-                {confirmacao && (
+                {confirmacao && acertoDoCiclo && (
                   <Alert className="border-success/50 bg-success/10">
                     <AlertTriangle className="h-4 w-4 text-success" />
                     <AlertDescription className="space-y-1 text-sm">
@@ -1595,17 +1607,9 @@ export default function ConsignadoDetalhe() {
               </CardContent>
             </Card>
     
-            {(acertosQ.data ?? []).filter(a => a.status === "confirmado" && a.consignado_modelo === "consignacao_fiscal").map(a => (
-              <Card key={a.id}>
-                <CardHeader className="pb-3"><CardTitle className="text-base">Acerto confirmado — {a.numero}</CardTitle></CardHeader>
-                <CardContent><NfVendaDoAcerto acerto={a} /></CardContent>
-              </Card>
-            ))}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Acertos anteriores</CardTitle>
-              </CardHeader>
-              <CardContent className="overflow-x-auto p-0">
+            <section className="space-y-3">
+              <h3 className="text-base font-medium">Acertos</h3>
+              <div className="border-y border-border bg-card">
                 {acertosQ.isError ? (
                   <ErroBloco error={acertosQ.error} />
                 ) : acertosQ.isLoading ? (
@@ -1613,54 +1617,10 @@ export default function ConsignadoDetalhe() {
                 ) : (acertosQ.data ?? []).length === 0 ? (
                   <p className="p-6 text-sm text-muted-foreground text-center">Nenhum acerto registrado.</p>
                 ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Número</TableHead>
-                        <TableHead>Competência</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Valor</TableHead>
-                        <TableHead>Pedido sintético</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(acertosQ.data ?? []).map((a) => (
-                        <TableRow key={a.id} className="cursor-pointer" onClick={() => setAcertoAbertoId(a.id)}>
-                          <TableCell className="text-xs font-mono underline">{a.numero ?? "—"}</TableCell>
-                          <TableCell className="text-xs">{formatDateBR(a.competencia)}</TableCell>
-                          <TableCell>
-                            <Badge variant={a.status === "rascunho" ? "outline" : "secondary"} className="text-[10px]">
-                              {a.status ?? "—"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right text-sm tabular-nums">
-                            {temAbatimentoAcerto(a) ? (
-                              <div className="flex flex-col items-end leading-tight">
-                                <span>{formatBRL(valorAPagarAcerto(a))}</span>
-                                <span className="text-xs text-muted-foreground line-through">{formatBRL(a.valor_total)}</span>
-                              </div>
-                            ) : (
-                              formatBRL(a.valor_total)
-                            )}
-                          </TableCell>
-                          <TableCell className="text-xs">
-                            {a.pedido_sintetico_id ? (
-                              <Link
-                                to={`/pedidos/${a.pedido_sintetico_id}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 underline"
-                              >
-                                abrir <ExternalLink className="h-3 w-3" />
-                              </Link>
-                            ) : "—"}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                  <AcertosTabela acertos={acertosQ.data ?? []} vivoId={acertoDoCiclo?.id} abrir={setAcertoAbertoId} />
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           </section>
           </>}
         </TabsContent>
