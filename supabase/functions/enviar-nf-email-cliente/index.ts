@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { sendResendEmail } from "../_shared/resend-send.ts";
+import { montarEmailNf, type AcertoEmail, type TituloEmail, type ContaEmail } from "./template.ts";
 
 // Mesmo trilho da NF XPM: porta de máquina, anexos do cache e Resend idempotente.
 const cors = {
@@ -14,10 +15,6 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   headers: { ...cors, "Content-Type": "application/json" },
 });
 const MAX_TENTATIVAS = 8;
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => {
-  const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-  return entities[char] ?? char;
-});
 const conferir = (error: { message: string } | null, contexto: string) => {
   if (error) throw new Error(`${contexto}: ${error.message}`);
 };
@@ -62,7 +59,7 @@ Deno.serve(async (req) => {
     }
 
     let q = sb.from("nf_email_cliente_fila")
-      .select("id, nf_id, pedido_id, destinatario, tentativas, enfileirado_em");
+      .select("id, nf_id, pedido_id, destinatario, cc, contexto, assunto, tentativas, enfileirado_em");
     if (typeof filaId === "string") q = q.eq("id", filaId);
     else q = q.in("status", ["pendente", "erro"]).lt("tentativas", MAX_TENTATIVAS).order("enfileirado_em").limit(20);
     const { data: itens, error: eFila } = await q;
@@ -75,7 +72,7 @@ Deno.serve(async (req) => {
       const agora = new Date().toISOString();
       try {
         const { data: nf, error: eNf } = await sb.from("nfs_emitidas")
-          .select("id, numero, serie, situacao, xml_storage_path, pdf_storage_path")
+          .select("id, numero, serie, situacao, emitente_cnpj, xml_storage_path, pdf_storage_path")
           .eq("id", item.nf_id).single();
         conferir(eNf, "ler NF");
         if (!nf) throw new Error("ler NF: não encontrada");
@@ -107,6 +104,34 @@ Deno.serve(async (req) => {
         conferir(eCliente, "ler cliente");
         if (!cliente) throw new Error("Cliente não encontrado.");
 
+        let acerto: AcertoEmail | undefined;
+        let titulo: TituloEmail | null = null;
+        let conta: ContaEmail | null = null;
+        if (item.contexto === "acerto_consignado") {
+          const { data, error } = await sb.from("consignado_acerto")
+            .select("numero, competencia, periodo_inicio, periodo_fim, valor_total, titulo_id, parceiro_id")
+            .eq("pedido_sintetico_id", item.pedido_id).single();
+          conferir(error, "ler acerto consignado");
+          if (!data) throw new Error("Acerto consignado não encontrado.");
+          acerto = data;
+          if (data.titulo_id) {
+            const { data: t, error: eTitulo } = await sb.from("titulo_a_receber")
+              .select("valor_bruto, data_vencimento_atual, tipo_pagamento, link_pagamento, pix_txid, linha_digitavel")
+              .eq("id", data.titulo_id).single();
+            conferir(eTitulo, "ler título do acerto");
+            titulo = t;
+          }
+          const { data: contrato, error: eContrato } = await sb.from("consignado_contrato")
+            .select("conta_recebimento_id").eq("parceiro_id", data.parceiro_id).eq("ativo", true).maybeSingle();
+          conferir(eContrato, "ler contrato consignado");
+          if (contrato?.conta_recebimento_id) {
+            const { data: c, error: eConta } = await sb.from("contas_bancarias")
+              .select("nome_exibicao, banco, numero_conta").eq("id", contrato.conta_recebimento_id).single();
+            conferir(eConta, "ler conta de recebimento");
+            conta = c;
+          }
+        }
+
         if (!nf.xml_storage_path || !nf.pdf_storage_path) throw new Error("NF sem XML ou PDF guardado no storage.");
         const { data: xmlBlob, error: eXml } = await sb.storage.from("contabil").download(nf.xml_storage_path);
         if (eXml || !xmlBlob) throw new Error(`baixar XML: ${eXml?.message ?? "vazio"}`);
@@ -124,16 +149,14 @@ Deno.serve(async (req) => {
         if (eKey || !apiKey) throw new Error(`RESEND_API_KEY ausente no vault${eKey ? `: ${eKey.message}` : ""}`);
         const numero = String(nf.numero ?? "").trim() || "s/n";
         const pedidoRef = String(pedido.id_externo);
-        const primeiroNome = String(cliente.razao_social ?? "").trim().split(/\s+/)[0];
-        const saudacao = primeiroNome ? `Olá, ${primeiroNome}!` : "Olá!";
-        const assunto = `Fetély - Sua nota fiscal - Pedido ${pedidoRef}`;
-        const frase = `Obrigado pela sua compra na Fetély. Segue em anexo a nota fiscal nº ${numero} (PDF e XML), referente ao pedido ${pedidoRef}.`;
-        const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;line-height:1.5">` +
-          `<p>${escapeHtml(saudacao)}</p><p>${escapeHtml(frase)}</p>` +
-          `<p style="color:#777;font-size:12px">Mensagem automática — Fetély.</p></div>`;
+        const corpo = montarEmailNf({
+          contexto: item.contexto, assunto: item.assunto, numeroNf: numero, pedidoRef,
+          cliente: cliente.razao_social, emitenteCnpj: nf.emitente_cnpj, acerto, titulo, conta,
+        });
+        const { assunto, html, text } = corpo;
         const resp = await sendResendEmail({
           apiKey: String(apiKey), to: email, subject: assunto, html,
-          text: `${saudacao}\n\n${frase}\n\nMensagem automática — Fetély.`,
+          text, cc: item.cc?.length ? item.cc : undefined,
           idempotencyKey: `nf-email-cliente-${item.id}`,
           attachments: [
             { filename: `NF_${numero}.pdf`, content: encodeBase64(pdfBytes) },
@@ -150,7 +173,7 @@ Deno.serve(async (req) => {
         const { error: ePed } = await sb.from("pedidos").update({ nf_email_enviado_em: enviadoEm }).eq("id", item.pedido_id);
         conferir(ePed, "registrar envio no pedido");
         const { error: eLog } = await sb.from("email_send_log").insert({
-          message_id: resp.id, template_name: "nf-cliente-balcao", recipient_email: email, status: "sent",
+          message_id: resp.id, template_name: corpo.template, recipient_email: email, status: "sent",
           metadata: { fila_id: item.id, nf_id: nf.id, nf_numero: numero, pedido: pedidoRef },
         });
         conferir(eLog, "email_send_log");
