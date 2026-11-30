@@ -54,6 +54,9 @@ import { urlTitulo } from "@/hooks/tarefas/useTitulosParaVinculo";
 import { chamarEdge } from "@/lib/pedidos/edgePagamento";
 import { selecionarAcertoDoCiclo } from "./consignado/acertoCiclo";
 import { AcertosTabela } from "./consignado/AcertosTabela";
+import { AcordosConsignado } from "@/components/consignado/AcordosConsignado";
+import { ExtratoUnicoConsignado } from "@/components/consignado/ExtratoUnicoConsignado";
+import { ResumoAcordosAcerto } from "@/components/consignado/ResumoAcordosAcerto";
 
 /**
  * MESA ÚNICA DO CONSIGNADO.
@@ -78,18 +81,6 @@ interface LimiteRow {
   uso_pct: number | null;
   cobertura: number | null;
   dias_estoque_mais_antigo: number | null;
-}
-
-interface ExtratoRow {
-  parceiro_id: string;
-  data: string | null;
-  tipo: string | null;
-  descricao: string | null;
-  valor: number | null;
-  ref: string | null;
-  pedido_ref: string | null;
-  nao_classificado: boolean | null;
-  saldo_corrido: number | null;
 }
 
 interface DuplicidadeRow {
@@ -162,6 +153,7 @@ interface AcertoRow {
   titulo_acerto_id: string | null;
   titulo_id: string | null;
   valor_abatimento: number | null;
+  valor_abatimento_acordo: number | null;
 }
 
 interface AcertoItemRow {
@@ -422,20 +414,6 @@ export default function ConsignadoDetalhe() {
   const ehConsignacaoFiscal = modelo === "consignacao_fiscal";
   const diaAcerto = cc?.dia_acerto ?? limite?.dia_acerto ?? null;
 
-  const extratoQ = useQuery({
-    queryKey: ["consignado-extrato", parceiroId],
-    enabled: !!parceiroId,
-    queryFn: async (): Promise<ExtratoRow[]> => {
-      const { data, error } = await (supabase as any)
-        .from("vw_conta_corrente_extrato_cliente")
-        .select("*")
-        .eq("parceiro_id", parceiroId)
-        .order("data", { ascending: false, nullsFirst: false });
-      if (error) throw error;
-      return (data ?? []) as ExtratoRow[];
-    },
-  });
-
   const nDuplicidades = Number(cc?.n_docs_duplicidade_suspeita ?? 0);
   const valorDuplicidade = Number(cc?.documentado_em_duplicidade_suspeita ?? 0);
 
@@ -508,7 +486,7 @@ export default function ConsignadoDetalhe() {
     queryFn: async (): Promise<AcertoRow[]> => {
       const { data, error } = await (supabase as any)
         .from("consignado_acerto")
-        .select("id, numero, competencia, status, valor_total, pedido_sintetico_id, data_confirmacao, periodo_inicio, periodo_fim, relatorio_path, titulo_id, titulo_acerto_id, valor_abatimento, nf_retorno_stage_id, nf_id, consignado_modelo")
+        .select("id, numero, competencia, status, valor_total, pedido_sintetico_id, data_confirmacao, periodo_inicio, periodo_fim, relatorio_path, titulo_id, titulo_acerto_id, valor_abatimento, valor_abatimento_acordo, nf_retorno_stage_id, nf_id, consignado_modelo")
         .eq("parceiro_id", parceiroId)
         .order("competencia", { ascending: false, nullsFirst: false });
       if (error) throw error;
@@ -1033,8 +1011,8 @@ export default function ConsignadoDetalhe() {
       ? `acerto a cada ${parceiroQ.data.consignado_cadencia_dias} dias`
       : "cadência não definida");
   const secoes = ehConsignacaoFiscal
-    ? ["visao", "ciclo", "remessas", "estoque", "retorno"]
-    : ["visao", "ciclo", "remessas", "estoque"];
+    ? ["visao", "ciclo", "acordos", "remessas", "estoque", "retorno"]
+    : ["visao", "ciclo", "acordos", "remessas", "estoque"];
   const secaoParam = searchParams.get("secao") ?? "visao";
   const secao = secoes.includes(secaoParam) ? secaoParam : "visao";
   const mudarSecao = (valor: string) => {
@@ -1072,13 +1050,6 @@ export default function ConsignadoDetalhe() {
   const totalEstoqueReal = estoqueRealFiltrado.reduce((total, item) => total + Number(item.saldo ?? 0), 0);
   const nItensRemessa = (itens: unknown) => Array.isArray(itens) ? itens.length : 0;
   const duplicidadesIds = new Set((duplicidadesQ.data ?? []).map((item) => item.nf_id));
-  // SÓ É ACERTO O TÍTULO QUE NASCEU DE UM ACERTO: o id do título tem que ser o
-  // titulo_acerto_id de algum consignado_acerto. Título filho do rotativo que é
-  // remessa nova aparece como "remessa", nunca como "acerto".
-  const idsTituloAcerto = useMemo(
-    () => new Set((acertosQ.data ?? []).map((a) => a.titulo_acerto_id).filter((id): id is string => !!id)),
-    [acertosQ.data],
-  );
   // O card do ciclo mostra A PAGAR (bruto − abatimento). A view de resumo não traz
   // abatimento, então o valor vem da linha do próprio acerto vivo.
   const acertoVivo = useMemo(
@@ -1286,6 +1257,7 @@ export default function ConsignadoDetalhe() {
         <TabsList className="h-auto w-full max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="visao">Visão</TabsTrigger>
           <TabsTrigger value="ciclo">{ehVendaFora ? "Vendas e acerto" : "Ciclo de acerto"}</TabsTrigger>
+          <TabsTrigger value="acordos">Acordos</TabsTrigger>
           <TabsTrigger value="remessas">{ehVendaFora ? "Documentos" : "Remessas e extrato"}</TabsTrigger>
           <TabsTrigger value="estoque">Estoque no parceiro</TabsTrigger>
           {ehConsignacaoFiscal && <TabsTrigger value="retorno">Retorno</TabsTrigger>}
@@ -1358,6 +1330,7 @@ export default function ConsignadoDetalhe() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
+                {acertoDoCiclo && parceiroId && <ResumoAcordosAcerto parceiroId={parceiroId} venda={acertoDoCiclo.valor_total} status={acertoDoCiclo.status} abatido={acertoDoCiclo.valor_abatimento_acordo} />}
                 {!acertoDoCiclo && (
                   <div className="flex flex-wrap items-end gap-3">
                     <div className="space-y-1">
@@ -1626,6 +1599,7 @@ export default function ConsignadoDetalhe() {
         </TabsContent>
 
         <TabsContent value="remessas" className="space-y-6">
+          {parceiroId && <ExtratoUnicoConsignado parceiroId={parceiroId} />}
           {ehVendaFora && parceiroId && (
             <>
               <RemessasAVincularPainel parceiroId={parceiroId} parceiroNome={parceiroQ.data?.razao_social ?? "Parceiro"} ocultarSemPendencia />
@@ -1671,61 +1645,12 @@ export default function ConsignadoDetalhe() {
             </Card>
           </section>
 
-          <section className="space-y-3">
-            <h2 className="font-display text-xl font-normal">Extrato de conta corrente</h2>
-            <Card>
-              <CardContent className="p-0">
-                {extratoQ.isError ? <ErroBloco error={extratoQ.error} /> : extratoQ.isLoading ? <Carregando /> : (extratoQ.data ?? []).length === 0 ? (
-                  <p className="p-6 text-center text-sm text-muted-foreground">Sem lançamentos.</p>
-                ) : (
-                  <Table>
-                    <TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Tipo</TableHead><TableHead>Descrição</TableHead><TableHead className="text-right">Valor</TableHead><TableHead className="text-right">Saldo corrido</TableHead></TableRow></TableHeader>
-                    <TableBody>
-                      {(extratoQ.data ?? []).map((l, i) => {
-                        // ACERTO É EVENTO, NÃO MOVIMENTO: valor NULL não vira R$ 0,00.
-                        // O rótulo "acerto" só vale para o evento (ref ace:) ou para o
-                        // título que é o titulo_acerto_id de algum acerto; título filho
-                        // do rotativo que é remessa nova aparece como "remessa".
-                        const refId = l.ref?.includes(":") ? l.ref.slice(l.ref.indexOf(":") + 1) : l.ref;
-                        const ehEventoAcerto = l.tipo === "acerto" && !!l.ref?.startsWith("ace:");
-                        const ehTituloAcerto = l.tipo === "acerto" && !!refId && idsTituloAcerto.has(refId);
-                        const ehAcerto = ehEventoAcerto || ehTituloAcerto;
-                        const rotuloTipo = l.tipo === "acerto" && !ehAcerto ? "remessa" : l.tipo;
-                        const ehRecebimento = l.tipo === "recebimento";
-                        const v = Number(l.valor ?? 0);
-                        const credito = v < 0;
-                        return (
-                          <TableRow key={`${l.ref ?? "l"}-${i}`} className={cn(l.nao_classificado && "bg-warning/10")}>
-                            <TableCell className="whitespace-nowrap text-xs">{formatDateBR(l.data)}</TableCell>
-                            <TableCell>
-                              <Badge
-                                variant={ehRecebimento ? "outline" : "outline"}
-                                className={cn(
-                                  "text-[10px]",
-                                  ehAcerto && "border-gold/50 text-gold",
-                                  ehRecebimento && "border-success/40 bg-success/10 text-success",
-                                )}
-                              >
-                                {rotuloTipo ?? "—"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-xs">{l.descricao ?? "—"}{l.pedido_ref && <span className="block text-muted-foreground">{l.pedido_ref}</span>}{l.nao_classificado && <span className="mt-0.5 flex items-center gap-1 text-warning"><AlertTriangle className="h-3 w-3" /> NF sem pedido vinculado</span>}</TableCell>
-                            {l.valor === null || l.valor === undefined ? (
-                              <TableCell className="text-right text-sm tabular-nums text-muted-foreground">—</TableCell>
-                            ) : (
-                              <TableCell className={cn("text-right text-sm tabular-nums", credito ? "text-success" : "text-destructive")}>{credito ? "− " : "+ "}{formatBRL(Math.abs(v))}</TableCell>
-                            )}
-                            <TableCell className="text-right text-sm tabular-nums">{formatBRL(l.saldo_corrido)}</TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                )}
-              </CardContent>
-            </Card>
-          </section>
+
           </>}
+        </TabsContent>
+
+        <TabsContent value="acordos" className="space-y-4">
+          {parceiroId && <AcordosConsignado parceiroId={parceiroId} abrirAcerto={setAcertoAbertoId} />}
         </TabsContent>
 
         <TabsContent value="estoque" className="space-y-4">
@@ -2210,6 +2135,8 @@ export default function ConsignadoDetalhe() {
                   </span>
                 )}
               </div>
+
+              {parceiroId && <ResumoAcordosAcerto parceiroId={parceiroId} venda={acertoAberto.valor_total} status={acertoAberto.status} abatido={acertoAberto.valor_abatimento_acordo} />}
 
               <div className="max-h-[45vh] overflow-auto rounded-md border">
                 {itensAcertoQ.isError ? <ErroBloco error={itensAcertoQ.error} /> : itensAcertoQ.isLoading ? <Carregando /> : (itensAcertoQ.data ?? []).length === 0 ? (

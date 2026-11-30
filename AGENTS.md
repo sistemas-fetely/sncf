@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- Consignment investment UI reads paginated agreement balances and the signed unified statement; tested local helpers calculate product previews and settlement abatements, while existing permission-guarded RPCs alone own agreement writes, ceilings and automatic title deductions.
 - Client-NF emails select a tested local template by queue context; consignment billing reads the synthetic-order settlement, its title and the active partner contract account, while direct-sale bodies and cached attachments remain unchanged.
 - Partner contact edits share the optional-email validator in ParceiroFormSheet; consignment cycle selection is a tested pure helper and its single history table batch-reads NF numbers and title states via consignado_acerto.titulo_id, so display changes never duplicate settlement actions or infer title status.
 - Commission payment state comes from the cycle view: conciliado/pago is final even without a date; dates prioritize the expense reconciliation's pagamento_alocacao bank link (then legacy links, then title payment/settlement), shared by portal reads and tested client guards so queues, totals and documents never revive paid commissions.
