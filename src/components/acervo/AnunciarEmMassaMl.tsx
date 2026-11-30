@@ -28,7 +28,7 @@ import { BarraEtapas } from './BarraEtapas';
 import { TITULO_MAX_ML, tamanhoTitulo, ehBloqueioTitulo, csvBloqueadosTitulo, bloqueiosDaLinha, motivoBloqueioAnuncioNovo, chaveFamilia, familiasPorTitulo, coresAnunciadasFora, variacoesPorFamilia, type FonteVariacao } from '@/lib/marketplace/mlAnuncioNovo';
 
 interface Tipo { slug: string; texto: string }
-interface LinhaPrevia { sku: string; cod_cadastro: string; nome_comercial: string | null; nome_operacional: string | null; categoria_path: string; aba: string; titulo: string; titulo_origem: string; titulo_sem_cor: string; titulo_familia_base: string; titulo_familia_origem: string; titulo_familia_aviso: string | null; cor_nome: string | null; estampa: string | null; cor_ajustada: string | null; variacao_fonte: FonteVariacao; cor_variacao: string | null; foto_url: string | null; foto_origem: 'variante' | 'produto' | null; descricao: string; fotos: number; precos: Record<string, number | null>; bloqueios: string[] }
+interface LinhaPrevia { sku: string; cod_cadastro: string; nome_comercial: string | null; nome_operacional: string | null; categoria_path: string; aba: string; titulo: string; titulo_origem: string; titulo_sem_cor: string; titulo_familia_base: string; titulo_familia_origem: string; titulo_familia_aviso: string | null; cor_nome: string | null; estampa: string | null; cor_ajustada: string | null; variacao_fonte: FonteVariacao; cor_variacao: string | null; foto_url: string | null; foto_origem: 'variante' | 'produto' | null; descricao: string; fotos: number; pausar_apos_importar?: boolean; precos: Record<string, number | null>; bloqueios: string[] }
 interface Previa { modo_reset: boolean; elegiveis_normal: number; modelo_usado_em: string | null; tipos: Tipo[]; abas: { nome: string; categoria: string }[]; linhas: LinhaPrevia[]; anunciadas: { sku: string; aba: string; categoria_path: string; titulo: string; titulo_anuncio: string | null; cor_variacao: string | null; precos: Record<string, number | null> }[] }
 
 async function chamar(body: Record<string, unknown>) {
@@ -123,6 +123,7 @@ export function AnunciarEmMassaMl() {
     onSuccess: async d => {
       setEtapa(null);
       toast.success(`${d.anuncios} anúncio(s) na planilha ${d.arquivo_nome}. Suba no ML em Anunciar em massa.`);
+      if (d.pausar_apos_importar?.length) toast.warning(`Em trânsito — pause no ML após importar: ${d.pausar_apos_importar.join(', ')}`, { duration: 20000 });
       setPrevia(p => p && { ...p, modelo_usado_em: new Date().toISOString() });
       await qc.invalidateQueries({ queryKey: ['ml-anuncio-novo-geracao'] });
     },
@@ -142,7 +143,7 @@ export function AnunciarEmMassaMl() {
     <TableCell><Badge variant="outline" className="mb-1 font-normal">{l.origemAtual}</Badge>{agrupar ? <span className="block text-muted-foreground">{l.tituloAtual}</span> : <><Input aria-label={`Título de ${l.sku}`} disabled={ocupado} className="h-7 text-xs" value={l.tituloAtual} onChange={e => setEdicoes(x => ({ ...x, [l.sku]: { ...x[l.sku], titulo: e.target.value } }))} /><div className={cn('text-right text-[11px]', tamanhoTitulo(l.tituloAtual) > TITULO_MAX_ML ? 'text-destructive' : 'text-muted-foreground')}>{tamanhoTitulo(l.tituloAtual)}/{TITULO_MAX_ML}</div></>}</TableCell>
     <TableCell><Popover><PopoverTrigger asChild><Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]">Editar</Button></PopoverTrigger><PopoverContent className="w-80 max-w-[90vw]"><Textarea aria-label={`Descrição de ${l.sku}`} disabled={ocupado} rows={8} value={l.descricaoAtual} onChange={e => setEdicoes(x => ({ ...x, [l.sku]: { ...x[l.sku], descricao: e.target.value } }))} /></PopoverContent></Popover></TableCell>
     {tiposEscolhidos.map(t => <TableCell key={t.slug} className="text-right tabular-nums"><span className="block text-muted-foreground sm:hidden">{t.texto}</span>{l.precos[t.slug] != null ? formatBRL(Number(l.precos[t.slug])) : '—'}</TableCell>)}
-    <TableCell className="text-right">{l.fotos}{l.foto_origem === 'produto' && <Badge variant="outline" className="mt-1 whitespace-normal font-normal text-muted-foreground">foto do produto</Badge>}</TableCell><TableCell className="break-words">{l.motivos.length ? <span className="text-destructive">bloqueado: {l.motivos.join('; ')}</span> : <Badge variant="outline" className="border-success/50 font-normal text-success-strong">ok</Badge>}</TableCell>
+    <TableCell className="text-right">{l.fotos}{l.foto_origem === 'produto' && <Badge variant="outline" className="mt-1 whitespace-normal font-normal text-muted-foreground">foto do produto</Badge>}{l.pausar_apos_importar && <Badge variant="outline" className="mt-1 whitespace-normal border-warning/50 font-normal text-warning-strong">pausar após importar</Badge>}</TableCell><TableCell className="break-words">{l.motivos.length ? <span className="text-destructive">bloqueado: {l.motivos.join('; ')}</span> : <Badge variant="outline" className="border-success/50 font-normal text-success-strong">ok</Badge>}</TableCell>
   </TableRow>;
   if (!pode.permitido) return null;
   const todosMarcados = liberadas.length > 0 && liberadas.every(l => marcados.has(l.sku));

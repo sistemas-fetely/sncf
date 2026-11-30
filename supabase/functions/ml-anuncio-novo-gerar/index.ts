@@ -54,7 +54,7 @@ async function emBlocos<T>(chaves: string[], q: (b: string[]) => Sb, rotulo: str
 
 async function carregar(sb: Sb, abas: AbaModelo[], reset: boolean) {
   // A lista normal e o reset compartilham a RPC que também alimenta vw_ml_sem_anuncio.
-  const [mapa, canais, elegibilidade, refs, anunciosBling, anunciosMl, fichasMl, coresMl] = await Promise.all([
+  const [mapa, canais, elegibilidade, refs, anunciosBling, anunciosMl, fichasMl, coresMl, fases] = await Promise.all([
     todos<Atributo>(() => sb.from("ml_atributo_map").select("categoria_path,coluna,fonte,valor,ordem").eq("ativo", true), "coluna"),
     todos<{ slug: string; rotulo: string }>(() => sb.from("fop_preco_canal_parametro").select("slug,rotulo,ordem").eq("ativo", true).like("slug", "ml\\_%"), "ordem"),
     carregarElegiveis(reset, modo => todos<Elegivel>(() => sb.rpc('fn_ml_produtos_elegiveis', { p_reset: modo }).select('sku,cod_cadastro,categoria_path,valores'), 'sku'), categoria => !!abaDaCategoria(abas, categoria)),
@@ -63,6 +63,7 @@ async function carregar(sb: Sb, abas: AbaModelo[], reset: boolean) {
     reset ? [] : todos<{ sku: string; titulo: string | null }>(() => sb.from('ml_anuncio_planilha').select('mlb,sku,titulo').not('sku', 'is', null), 'mlb'),
     reset ? [] : todos<{ sku: string; titulo: string | null }>(() => sb.from('ml_ficha_planilha').select('mlb,sku,titulo').not('sku', 'is', null), 'mlb'),
     todos<{ cor_sncf: string; cor_ml: string }>(() => sb.from('ml_cor_ajuste').select('cor_sncf,cor_ml'), 'cor_sncf'),
+    todos<{ slug: string; ml_anuncio: string | null }>(() => sb.from('produto_fase_sncf_dim').select('slug,ml_anuncio'), 'slug'),
   ]);
   if (!canais.length) throw new Error("Nenhum canal ML ativo em fop_preco_canal_parametro (ml_*).");
   // Tipo de anúncio = rótulo do canal sem o prefixo do marketplace ("ML Clássico" → "Clássico").
@@ -71,7 +72,7 @@ async function carregar(sb: Sb, abas: AbaModelo[], reset: boolean) {
   const eleg = elegibilidade.elegiveis;
   const skus = eleg.map((f) => f.sku);
   const [prods, precos, manuais, midias, paresAtivos] = await Promise.all([
-    emBlocos<ProdutoBase>(skus, (b) => sb.from("sncf_produtos").select("sku,cod_cadastro,grupo,tipo,nome_operacional,nome_comercial,nome_comercial_ml,colecao,linha,cor,cor_nome,estampa,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g").eq("ativo", true).in("sku", b), "sncf_produtos"),
+    emBlocos<ProdutoBase>(skus, (b) => sb.from("sncf_produtos").select("sku,cod_cadastro,grupo,tipo,nome_operacional,nome_comercial,nome_comercial_ml,colecao,linha,cor,cor_nome,estampa,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g,fase_sncf").eq("ativo", true).in("sku", b), "sncf_produtos"),
     emBlocos<{ sku: string; canais: Record<string, number | null> }>(skus, (b) => sb.from("vw_preco_canal").select("sku,canais").in("sku", b), "vw_preco_canal"),
     emBlocos<{ sku: string; preco: number | null }>(skus, (b) => sb.from("produto_loja").select("sku,preco").eq("loja", "ml").in("sku", b), "produto_loja"),
     todos<MidiaCompartilhada>(() => sb.from('produto_midia').select('id,cod_cadastro,tipo,vinculo,principal,ordem,url_fonte,url_original,hash_sha256,shopify_product_id,largura_px,ativo,canais').eq('ativo', true).eq('tipo', 'foto'), 'id'),
@@ -106,7 +107,9 @@ async function carregar(sb: Sb, abas: AbaModelo[], reset: boolean) {
     return espelho.filter(a => a.sku === f.sku).map(a => ({ sku: f.sku, aba: aba.nome, categoria_path: f.categoria_path,
       titulo: identidadeFamilia(p as Produto), titulo_anuncio: a.titulo, cor_variacao: corVariacao(f, mapa), precos: {} }));
   });
-  return { mapa, tipos, produtos, anunciadas, normalTotal: elegibilidade.normalTotal, coresMl: new Map(coresMl.map(c => [c.cor_sncf, c.cor_ml])) };
+  return { mapa, tipos, produtos, anunciadas, normalTotal: elegibilidade.normalTotal, coresMl: new Map(coresMl.map(c => [c.cor_sncf, c.cor_ml])),
+    // Fase SNCF decide via produto_fase_sncf_dim.ml_anuncio; a planilha de criação não tem status, então 'pausado' vira aviso.
+    pausar: new Set(produtos.filter(p => fases.find(f => f.slug === p.fase_sncf)?.ml_anuncio === 'pausado').map(p => p.sku)) };
 }
 
 Deno.serve(async (req) => {
@@ -129,7 +132,7 @@ Deno.serve(async (req) => {
     const { data: usado, error: eu } = await sb.from("ml_anuncio_novo_geracao").select("id,gerado_em").eq("modelo_hash", hash).maybeSingle();
     if (eu) throw new Error(`ml_anuncio_novo_geracao: ${eu.message}`);
     const reset = parsed.data.ignorar_anuncios_existentes;
-    const { mapa, tipos: todosTipos, produtos, anunciadas, normalTotal, coresMl } = await carregar(sb, abas, reset);
+    const { mapa, tipos: todosTipos, produtos, anunciadas, normalTotal, coresMl, pausar } = await carregar(sb, abas, reset);
     const escolhidos = parsed.data.tipos;
     const tipos = escolhidos ? todosTipos.filter((t) => escolhidos.includes(t.slug)) : todosTipos;
     if (!tipos.length) return json({ ok: false, erro: "Nenhum tipo de anúncio válido escolhido." }, 400);
@@ -162,7 +165,7 @@ Deno.serve(async (req) => {
         const fotos = selecionarFotos(p);
         return { sku: p.sku, cod_cadastro: p.cod_cadastro, nome_comercial: p.nome_comercial, nome_operacional: p.nome_operacional ?? null, categoria_path: p.categoria_path, aba: aba.nome,
           titulo: individual.titulo, titulo_origem: individual.origem, titulo_sem_cor: agrupado.titulo, titulo_familia_base: identidadeFamilia(p), titulo_familia_origem: agrupado.origem, titulo_familia_aviso: agrupado.aviso, ...camposVariacao(p), cor_variacao: variacao?.valor ?? null, variacao_fonte: variacao?.fonte ?? 'cor_nome', foto_url: fotos.urls[0] ?? null, foto_origem: fotos.origem,
-          descricao: descricaoPadrao(p), fotos: fotos.urls.length,
+          descricao: descricaoPadrao(p), fotos: fotos.urls.length, pausar_apos_importar: pausar.has(p.sku),
           precos: Object.fromEntries(ls.map((l) => [l.tipo.slug, l.preco])), bloqueios: [...new Set(ls.flatMap((l) => l.bloqueios))] };
       }).sort((a, b) => a.cod_cadastro.localeCompare(b.cod_cadastro));
       return json({ ok: true, modo_reset: reset, elegiveis_normal: normalTotal, modelo_usado_em: usado?.gerado_em ?? null, tipos: todosTipos, abas: abas.map((a) => ({ nome: a.nome, categoria: a.categoria, colunas: a.colunas.length })), linhas, anunciadas });
@@ -196,7 +199,7 @@ Deno.serve(async (req) => {
       for (const l of [...ls].sort((a, b) => a.tipo.texto.localeCompare(b.tipo.texto, 'pt-BR'))) {
         porAba.set(aba.nome, [...(porAba.get(aba.nome) ?? []), l.valores]);
         trilha.push({ ...auditoria, cod_cadastro: p.cod_cadastro, sku: p.sku, categoria_path: p.categoria_path, aba: aba.nome, titulo: it.titulo,
-          familia: parsed.data.agrupar_por_cor ? chaveFamilia(it) : null, tipo_anuncio: l.tipo.texto, canal: l.tipo.slug, preco: l.preco, linha: 8 + (porAba.get(aba.nome)?.length ?? 0) });
+          familia: parsed.data.agrupar_por_cor ? chaveFamilia(it) : null, tipo_anuncio: l.tipo.texto, canal: l.tipo.slug, pausar_apos_importar: pausar.has(p.sku), preco: l.preco, linha: 8 + (porAba.get(aba.nome)?.length ?? 0) });
       }
     }
     if (recusas.length) return json({ ok: false, erro: `Linhas bloqueadas — nada foi gerado: ${recusas.slice(0, 15).join(" | ")}${recusas.length > 15 ? " …" : ""}` }, 400);
@@ -211,7 +214,8 @@ Deno.serve(async (req) => {
     const nome = nomeArquivoAnuncioNovo(arquivo_nome, trilha.length);
     const { error: ei } = await sb.from("ml_anuncio_novo_geracao").insert({ id, modelo_nome: arquivo_nome, modelo_hash: hash, modelo_path: modeloPath, arquivo_nome: nome, arquivo_path: arqPath, gerado_por: perm.userId, itens: trilha });
     if (ei) return json({ ok: false, erro: ei.code === "23505" ? "Este modelo já foi usado — baixe um novo no ML e suba de novo." : `ml_anuncio_novo_geracao: ${ei.message}` }, ei.code === "23505" ? 409 : 500);
-    return json({ ok: true, geracao_id: id, anuncios: trilha.length, arquivo_nome: nome, arquivo_base64: b64(saida) });
+    const pausarLista = [...new Set(trilha.filter(t => t.pausar_apos_importar).map(t => t.cod_cadastro as string))];
+    return json({ ok: true, geracao_id: id, anuncios: trilha.length, pausar_apos_importar: pausarLista, arquivo_nome: nome, arquivo_base64: b64(saida) });
   } catch (e) {
     return json({ ok: false, erro: e instanceof Error ? e.message : String(e) }, 500);
   }

@@ -89130,6 +89130,7 @@ export type Database = {
           avanca_automatico: boolean
           criado_em: string
           descricao: string | null
+          ml_anuncio: string | null
           nome: string
           ordem: number
           slug: string
@@ -89139,6 +89140,7 @@ export type Database = {
           avanca_automatico?: boolean
           criado_em?: string
           descricao?: string | null
+          ml_anuncio?: string | null
           nome: string
           ordem: number
           slug: string
@@ -89148,6 +89150,7 @@ export type Database = {
           avanca_automatico?: boolean
           criado_em?: string
           descricao?: string | null
+          ml_anuncio?: string | null
           nome?: string
           ordem?: number
           slug?: string
