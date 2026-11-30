@@ -932,6 +932,13 @@
       "when": 1795999956900,
       "tag": "0132_ml_nome_comercial",
       "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1796033510459,
+      "tag": "0133_bling_produto_codigo_troca_log",
+      "breakpoints": true
     }
   ]
 }

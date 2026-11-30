@@ -15248,6 +15248,30 @@ export type Database = {
         }
         Relationships: []
       }
+      bling_produto_codigo_troca_log: {
+        Row: {
+          dry_run: boolean
+          executado_em: string
+          id: string
+          itens: Json
+          resumo: Json
+        }
+        Insert: {
+          dry_run: boolean
+          executado_em?: string
+          id?: string
+          itens?: Json
+          resumo?: Json
+        }
+        Update: {
+          dry_run?: boolean
+          executado_em?: string
+          id?: string
+          itens?: Json
+          resumo?: Json
+        }
+        Relationships: []
+      }
       bling_produto_sync_config: {
         Row: {
           atualizado_em: string
