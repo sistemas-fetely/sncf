@@ -23123,6 +23123,34 @@ export type Database = {
             referencedColumns: ["extrato_id"]
           },
           {
+            foreignKeyName: "comissao_documento_fiscal_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_fila"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_documento_fiscal_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_adm"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_documento_fiscal_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_financeiro"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_documento_fiscal_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_representante"
+            referencedColumns: ["extrato_id"]
+          },
+          {
             foreignKeyName: "comissao_documento_fiscal_nfs_stage_id_fkey"
             columns: ["nfs_stage_id"]
             isOneToOne: false
@@ -23438,6 +23466,34 @@ export type Database = {
             referencedColumns: ["extrato_id"]
           },
           {
+            foreignKeyName: "comissao_estorno_extrato_compensacao_id_fkey"
+            columns: ["extrato_compensacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_fila"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_estorno_extrato_compensacao_id_fkey"
+            columns: ["extrato_compensacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_adm"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_estorno_extrato_compensacao_id_fkey"
+            columns: ["extrato_compensacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_financeiro"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_estorno_extrato_compensacao_id_fkey"
+            columns: ["extrato_compensacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_representante"
+            referencedColumns: ["extrato_id"]
+          },
+          {
             foreignKeyName: "comissao_estorno_vendedor_id_fkey"
             columns: ["vendedor_id"]
             isOneToOne: false
@@ -23528,6 +23584,7 @@ export type Database = {
           snapshot_identidade: Json
           transportado_em: string | null
           transportado_para_extrato_id: string | null
+          ultimo_lembrete_em: string | null
           valor_total: number
           vendedor_id: string
         }
@@ -23549,6 +23606,7 @@ export type Database = {
           snapshot_identidade: Json
           transportado_em?: string | null
           transportado_para_extrato_id?: string | null
+          ultimo_lembrete_em?: string | null
           valor_total: number
           vendedor_id: string
         }
@@ -23570,6 +23628,7 @@ export type Database = {
           snapshot_identidade?: Json
           transportado_em?: string | null
           transportado_para_extrato_id?: string | null
+          ultimo_lembrete_em?: string | null
           valor_total?: number
           vendedor_id?: string
         }
@@ -23694,6 +23753,34 @@ export type Database = {
             referencedColumns: ["extrato_id"]
           },
           {
+            foreignKeyName: "comissao_extrato_transportado_para_extrato_id_fkey"
+            columns: ["transportado_para_extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_fila"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_transportado_para_extrato_id_fkey"
+            columns: ["transportado_para_extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_adm"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_transportado_para_extrato_id_fkey"
+            columns: ["transportado_para_extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_financeiro"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_transportado_para_extrato_id_fkey"
+            columns: ["transportado_para_extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_representante"
+            referencedColumns: ["extrato_id"]
+          },
+          {
             foreignKeyName: "comissao_extrato_vendedor_id_fkey"
             columns: ["vendedor_id"]
             isOneToOne: false
@@ -23808,6 +23895,34 @@ export type Database = {
             columns: ["extrato_id"]
             isOneToOne: false
             referencedRelation: "vw_comissao_extrato_ciclo"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_item_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_fila"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_item_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_adm"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_item_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_financeiro"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_item_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_representante"
             referencedColumns: ["extrato_id"]
           },
           {
@@ -29277,15 +29392,22 @@ export type Database = {
           ativo: boolean
           atualizado_em: string
           centro_id: string
+          ciclo_dias: number | null
+          ciclo_tipo: string
           criado_em: string
           criado_por: string | null
+          dia_acerto: number | null
+          dia_corte_relatorio: number | null
           dia_repasse: number | null
           exposicao_maxima: number | null
           id: string
+          instrumento: string | null
           modelo: string
           observacao: string | null
           parceiro_id: string
           pct_retencao: number
+          prazo_base: string
+          prazo_pagamento_dias: number | null
           renovacao_automatica: boolean
           vigencia_inicio: string
           vigencia_meses: number
@@ -29294,15 +29416,22 @@ export type Database = {
           ativo?: boolean
           atualizado_em?: string
           centro_id: string
+          ciclo_dias?: number | null
+          ciclo_tipo?: string
           criado_em?: string
           criado_por?: string | null
+          dia_acerto?: number | null
+          dia_corte_relatorio?: number | null
           dia_repasse?: number | null
           exposicao_maxima?: number | null
           id?: string
+          instrumento?: string | null
           modelo: string
           observacao?: string | null
           parceiro_id: string
           pct_retencao?: number
+          prazo_base?: string
+          prazo_pagamento_dias?: number | null
           renovacao_automatica?: boolean
           vigencia_inicio: string
           vigencia_meses: number
@@ -29311,15 +29440,22 @@ export type Database = {
           ativo?: boolean
           atualizado_em?: string
           centro_id?: string
+          ciclo_dias?: number | null
+          ciclo_tipo?: string
           criado_em?: string
           criado_por?: string | null
+          dia_acerto?: number | null
+          dia_corte_relatorio?: number | null
           dia_repasse?: number | null
           exposicao_maxima?: number | null
           id?: string
+          instrumento?: string | null
           modelo?: string
           observacao?: string | null
           parceiro_id?: string
           pct_retencao?: number
+          prazo_base?: string
+          prazo_pagamento_dias?: number | null
           renovacao_automatica?: boolean
           vigencia_inicio?: string
           vigencia_meses?: number
@@ -85059,6 +85195,34 @@ export type Database = {
             referencedColumns: ["extrato_id"]
           },
           {
+            foreignKeyName: "portal_sessao_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_fila"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "portal_sessao_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_adm"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "portal_sessao_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_financeiro"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "portal_sessao_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_representante"
+            referencedColumns: ["extrato_id"]
+          },
+          {
             foreignKeyName: "portal_sessao_vendedor_id_fkey"
             columns: ["vendedor_id"]
             isOneToOne: false
@@ -137535,6 +137699,34 @@ export type Database = {
             referencedColumns: ["extrato_id"]
           },
           {
+            foreignKeyName: "comissao_extrato_transportado_para_extrato_id_fkey"
+            columns: ["transportado_para_extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_fila"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_transportado_para_extrato_id_fkey"
+            columns: ["transportado_para_extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_adm"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_transportado_para_extrato_id_fkey"
+            columns: ["transportado_para_extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_financeiro"
+            referencedColumns: ["extrato_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_transportado_para_extrato_id_fkey"
+            columns: ["transportado_para_extrato_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_comissao_representante"
+            referencedColumns: ["extrato_id"]
+          },
+          {
             foreignKeyName: "comissao_extrato_vendedor_id_fkey"
             columns: ["vendedor_id"]
             isOneToOne: false
@@ -137695,6 +137887,199 @@ export type Database = {
             referencedColumns: ["vendedor_id"]
           },
         ]
+      }
+      vw_comissao_fila: {
+        Row: {
+          acao: string | null
+          competencia: string | null
+          competencia_apuracao: string | null
+          cpr_id: string | null
+          cpr_status: string | null
+          dias_atraso: number | null
+          documento_status: string | null
+          extrato_id: string | null
+          fase: string | null
+          fase_ordem: number | null
+          fase_rotulo: string | null
+          pendencia: string | null
+          prazo: string | null
+          representante: string | null
+          responsavel: string | null
+          rota_detalhe: string | null
+          tem_contraparte: boolean | null
+          valor_total: number | null
+          vendedor_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar_receber"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar_receber_ativas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "v_cpr_bola_redonda"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_baixa_extrato_inequivoca"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_conciliacao_furos"
+            referencedColumns: ["sugestao_cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_contas_pagar_consolidado"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_cpr_cobertura"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_cpr_indevida_alvo"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_despesas_match_sugestoes"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_documentos_envio_estados"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pj_pagamentos"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_sugestao_baixa_extrato"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_titulo_pagar_acoes"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vendedores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_a_apurar"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_candidata"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_nf_sem_extrato"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_posicao"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_posicao_viva"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_financeiro"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_kpi"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_serie_mensal"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_vendedor_contato"
+            referencedColumns: ["vendedor_id"]
+          },
+        ]
+      }
+      vw_comissao_fila_contagem: {
+        Row: {
+          count: number | null
+          mais_antigo: string | null
+        }
+        Relationships: []
       }
       vw_comissao_gerencial_mensal: {
         Row: {
@@ -152561,6 +152946,567 @@ export type Database = {
           valor_liquido: number | null
         }
         Relationships: []
+      }
+      vw_fila_comissao_adm: {
+        Row: {
+          acao: string | null
+          competencia: string | null
+          competencia_apuracao: string | null
+          cpr_id: string | null
+          cpr_status: string | null
+          desde: string | null
+          dias_atraso: number | null
+          documento_status: string | null
+          extrato_id: string | null
+          fase: string | null
+          fase_ordem: number | null
+          fase_rotulo: string | null
+          pendencia: string | null
+          prazo: string | null
+          representante: string | null
+          responsavel: string | null
+          rota_detalhe: string | null
+          tem_contraparte: boolean | null
+          valor_total: number | null
+          vendedor_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar_receber"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar_receber_ativas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "v_cpr_bola_redonda"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_baixa_extrato_inequivoca"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_conciliacao_furos"
+            referencedColumns: ["sugestao_cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_contas_pagar_consolidado"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_cpr_cobertura"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_cpr_indevida_alvo"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_despesas_match_sugestoes"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_documentos_envio_estados"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pj_pagamentos"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_sugestao_baixa_extrato"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_titulo_pagar_acoes"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vendedores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_a_apurar"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_candidata"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_nf_sem_extrato"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_posicao"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_posicao_viva"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_financeiro"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_kpi"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_serie_mensal"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_vendedor_contato"
+            referencedColumns: ["vendedor_id"]
+          },
+        ]
+      }
+      vw_fila_comissao_financeiro: {
+        Row: {
+          acao: string | null
+          competencia: string | null
+          competencia_apuracao: string | null
+          cpr_id: string | null
+          cpr_status: string | null
+          desde: string | null
+          dias_atraso: number | null
+          documento_status: string | null
+          extrato_id: string | null
+          fase: string | null
+          fase_ordem: number | null
+          fase_rotulo: string | null
+          pendencia: string | null
+          prazo: string | null
+          representante: string | null
+          responsavel: string | null
+          rota_detalhe: string | null
+          tem_contraparte: boolean | null
+          valor_total: number | null
+          vendedor_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar_receber"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar_receber_ativas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "v_cpr_bola_redonda"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_baixa_extrato_inequivoca"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_conciliacao_furos"
+            referencedColumns: ["sugestao_cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_contas_pagar_consolidado"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_cpr_cobertura"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_cpr_indevida_alvo"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_despesas_match_sugestoes"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_documentos_envio_estados"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pj_pagamentos"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_sugestao_baixa_extrato"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_titulo_pagar_acoes"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vendedores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_a_apurar"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_candidata"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_nf_sem_extrato"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_posicao"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_posicao_viva"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_financeiro"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_kpi"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_serie_mensal"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_vendedor_contato"
+            referencedColumns: ["vendedor_id"]
+          },
+        ]
+      }
+      vw_fila_comissao_representante: {
+        Row: {
+          acao: string | null
+          competencia: string | null
+          competencia_apuracao: string | null
+          cpr_id: string | null
+          cpr_status: string | null
+          desde: string | null
+          dias_atraso: number | null
+          documento_status: string | null
+          extrato_id: string | null
+          fase: string | null
+          fase_ordem: number | null
+          fase_rotulo: string | null
+          pendencia: string | null
+          prazo: string | null
+          representante: string | null
+          responsavel: string | null
+          rota_detalhe: string | null
+          tem_contraparte: boolean | null
+          valor_total: number | null
+          vendedor_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar_receber"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "contas_pagar_receber_ativas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "v_cpr_bola_redonda"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_baixa_extrato_inequivoca"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_conciliacao_furos"
+            referencedColumns: ["sugestao_cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_contas_pagar_consolidado"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_cpr_cobertura"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_cpr_indevida_alvo"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_despesas_match_sugestoes"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_documentos_envio_estados"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pj_pagamentos"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_sugestao_baixa_extrato"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_cpr_id_fkey"
+            columns: ["cpr_id"]
+            isOneToOne: false
+            referencedRelation: "vw_titulo_pagar_acoes"
+            referencedColumns: ["cpr_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vendedores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_a_apurar"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_candidata"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_nf_sem_extrato"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_posicao"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_posicao_viva"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_financeiro"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_kpi"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_representante_serie_mensal"
+            referencedColumns: ["vendedor_id"]
+          },
+          {
+            foreignKeyName: "comissao_extrato_vendedor_id_fkey"
+            columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "vw_vendedor_contato"
+            referencedColumns: ["vendedor_id"]
+          },
+        ]
       }
       vw_fila_creditos_nao_conciliados: {
         Row: {
@@ -167484,14 +168430,14 @@ export type Database = {
           },
           {
             foreignKeyName: "nfs_stage_plano_contas_id_fkey"
-            columns: ["plano_contas_id"]
+            columns: ["categoria_id"]
             isOneToOne: false
             referencedRelation: "plano_contas"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nfs_stage_plano_contas_id_fkey"
-            columns: ["categoria_id"]
+            columns: ["plano_contas_id"]
             isOneToOne: false
             referencedRelation: "plano_contas"
             referencedColumns: ["id"]
@@ -167798,14 +168744,14 @@ export type Database = {
           },
           {
             foreignKeyName: "nfs_stage_plano_contas_id_fkey"
-            columns: ["plano_contas_id"]
+            columns: ["categoria_id"]
             isOneToOne: false
             referencedRelation: "plano_contas"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nfs_stage_plano_contas_id_fkey"
-            columns: ["categoria_id"]
+            columns: ["plano_contas_id"]
             isOneToOne: false
             referencedRelation: "plano_contas"
             referencedColumns: ["id"]
@@ -169214,13 +170160,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
-            columns: ["conta_origem_id"]
-            isOneToOne: false
-            referencedRelation: "contas_bancarias"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
             columns: ["conta_destino_id"]
             isOneToOne: false
             referencedRelation: "contas_bancarias"
@@ -169229,13 +170168,20 @@ export type Database = {
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
             columns: ["conta_origem_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
+            columns: ["conta_destino_id"]
             isOneToOne: false
             referencedRelation: "vw_conta_saldo_vigente"
             referencedColumns: ["conta_bancaria_id"]
           },
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
-            columns: ["conta_destino_id"]
+            columns: ["conta_origem_id"]
             isOneToOne: false
             referencedRelation: "vw_conta_saldo_vigente"
             referencedColumns: ["conta_bancaria_id"]
@@ -193340,14 +194286,14 @@ export type Database = {
           },
           {
             foreignKeyName: "tarefas_status_fkey"
-            columns: ["bloqueador_status"]
+            columns: ["bloqueada_status"]
             isOneToOne: false
             referencedRelation: "tarefa_status_dim"
             referencedColumns: ["codigo"]
           },
           {
             foreignKeyName: "tarefas_status_fkey"
-            columns: ["bloqueada_status"]
+            columns: ["bloqueador_status"]
             isOneToOne: false
             referencedRelation: "tarefa_status_dim"
             referencedColumns: ["codigo"]
@@ -205368,6 +206314,28 @@ export type Database = {
         Args: { p_extrato_id: string; p_motivo: string }
         Returns: Json
       }
+      fn_comissao_fila_estado: {
+        Args: {
+          p_contraparte: boolean
+          p_cpr_id: string
+          p_documento_ate: string
+          p_documento_status: string
+          p_enviado: boolean
+          p_enviar_ate: string
+          p_hoje: string
+          p_pagar_ate: string
+        }
+        Returns: {
+          acao: string
+          dias_atraso: number
+          fase: string
+          fase_ordem: number
+          fase_rotulo: string
+          pendencia: string
+          prazo: string
+          responsavel: string
+        }[]
+      }
       fn_comissao_gerar_cpr: { Args: { p_extrato_id: string }; Returns: Json }
       fn_comissao_liberar_pendentes: { Args: never; Returns: Json }
       fn_comissao_responder_contestacao: {
@@ -205497,12 +206465,19 @@ export type Database = {
       fn_consignado_contrato_salvar: {
         Args: {
           p_centro_codigo: string
+          p_ciclo_dias?: number
+          p_ciclo_tipo?: string
+          p_dia_acerto?: number
+          p_dia_corte_relatorio?: number
           p_dia_repasse: number
           p_exposicao_maxima?: number
+          p_instrumento?: string
           p_modelo: string
           p_observacao?: string
           p_parceiro_id: string
           p_pct_retencao: number
+          p_prazo_base?: string
+          p_prazo_pagamento_dias?: number
           p_renovacao_automatica: boolean
           p_vigencia_inicio: string
           p_vigencia_meses: number

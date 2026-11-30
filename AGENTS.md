@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- Commission queues reuse the live cycle through one tested immutable SQL phase selector; confirmed-document triggers call the existing title RPC and create reference-bound ADM tickets through the existing cascade tables only on occurrence. The default URL-backed queue shares cycle decisions/title drawers; managed daily reminder callbacks enforce seven-day spacing and preserve the first-send date, so no backfill or new permission grants are implied.
 - Direct-NF generation/recovery/transmission lives in `_shared/nf-direta`, preserving TRS defaults and explicit settlement partner/reference/total criteria; settlement's tested decimal helper sums rounded line totals without rounding FIFO prices and logs settlement-total differences without blocking. Existing synthetic-order CAS stays shared; sync alone owns NF linkage and titles.
 - Replenishment freight accepts every successful Correios quote, forwards service codes unchanged and displays the returned delivery date; hook tests guard failed quotes from selection so no client fallback replaces API eligibility.
 - Agreement PIX uses title-bound Safra links and title settlement; page-scoped live-link enrichment keeps collection rows free of per-title requests.

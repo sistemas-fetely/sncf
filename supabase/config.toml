@@ -173,7 +173,7 @@ additional_redirect_urls = ["https://sncf.lovable.app/**", "https://id-preview--
   verify_jwt = false
 
 [functions.enviar-extrato-comissao]
-  verify_jwt = true
+  verify_jwt = false
 
 [functions.nf-entrada-xml-anexar]
 verify_jwt = false

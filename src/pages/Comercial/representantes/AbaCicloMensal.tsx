@@ -219,10 +219,12 @@ function RegistrarNfDialog({ alvo, onFechar, onFeito }: { alvo: LinhaCiclo | nul
 }
 
 /* ---------------- decidir documento divergente ---------------- */
-function DecidirDialog({ alvo, decisao, onFechar, onFeito }: {
-  alvo: LinhaCiclo | null; decisao: "aceitar" | "recusar"; onFechar: () => void; onFeito: () => void;
+export function DecidirDialog({ alvo, decisao, onFechar, onFeito, permitirEscolher = false }: {
+  alvo: LinhaCiclo | null; decisao: "aceitar" | "recusar"; onFechar: () => void; onFeito: () => void; permitirEscolher?: boolean;
 }) {
   const [motivo, setMotivo] = useState("");
+  const [escolha, setEscolha] = useState<"aceitar" | "recusar">(decisao);
+  const efetiva = permitirEscolher ? escolha : decisao;
   const [rodando, setRodando] = useState(false);
   useEffect(() => { if (alvo) setMotivo(""); }, [alvo, decisao]);
 
@@ -236,12 +238,12 @@ function DecidirDialog({ alvo, decisao, onFechar, onFeito }: {
     try {
       const r = await rpc("fn_comissao_documento_decidir", {
         p_documento_id: alvo.documento_id,
-        p_decisao: decisao,
+        p_decisao: efetiva,
         p_motivo: motivo.trim(),
       });
       if (r.ok === false) throw new Error(r.erro ?? JSON.stringify(r));
-      toast.success(r.mensagem ?? (decisao === "aceitar" ? "Documento aceito." : "Documento recusado."));
-      onFeito();
+      toast.success(r.mensagem ?? (efetiva === "aceitar" ? "Documento aceito." : "Documento recusado."));
+      await onFeito();
       onFechar();
     } catch (e) {
       toast.error(`Não foi possível decidir: ${formatError(e)}`);
@@ -254,9 +256,10 @@ function DecidirDialog({ alvo, decisao, onFechar, onFeito }: {
     <Dialog open={!!alvo} onOpenChange={(o) => !o && !rodando && onFechar()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{decisao === "aceitar" ? "Aceitar a nota divergente?" : "Recusar a nota divergente?"}</DialogTitle>
+          <DialogTitle>{permitirEscolher ? "Decidir documento" : decisao === "aceitar" ? "Aceitar a nota divergente?" : "Recusar a nota divergente?"}</DialogTitle>
           <DialogDescription>{alvo?.representante} · {fmtCompetencia(alvo?.competencia_apuracao)}</DialogDescription>
         </DialogHeader>
+        {permitirEscolher && <Select value={escolha} onValueChange={v => setEscolha(v === "recusar" ? "recusar" : "aceitar")}><SelectTrigger aria-label="Decisão do documento"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="aceitar">Aceitar</SelectItem><SelectItem value="recusar">Recusar</SelectItem></SelectContent></Select>}
         <div className="grid grid-cols-3 gap-3 rounded-md border p-3 text-sm">
           <div><div className="text-xs text-muted-foreground">Valor informado</div><div className="tabular-nums font-medium">{fmtBRL(informado)}</div></div>
           <div><div className="text-xs text-muted-foreground">Valor do extrato</div><div className="tabular-nums font-medium">{fmtBRL(extrato)}</div></div>
@@ -268,8 +271,8 @@ function DecidirDialog({ alvo, decisao, onFechar, onFeito }: {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onFechar} disabled={rodando}>Cancelar</Button>
-          <Button variant={decisao === "recusar" ? "destructive" : "default"} onClick={decidir} disabled={rodando}>
-            {rodando && <Loader2 className="h-4 w-4 animate-spin" />}{decisao === "aceitar" ? "Aceitar" : "Recusar"}
+          <Button variant={efetiva === "recusar" ? "destructive" : "default"} onClick={decidir} disabled={rodando}>
+            {rodando && <Loader2 className="h-4 w-4 animate-spin" />}{efetiva === "aceitar" ? "Aceitar" : "Recusar"}
           </Button>
         </DialogFooter>
       </DialogContent>

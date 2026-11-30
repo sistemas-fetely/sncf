@@ -9,7 +9,7 @@ const ROSA = '#F4A7B9'
 const CREME = '#F5F0E8'
 const FONTE = "'Segoe UI', Arial, sans-serif"
 
-export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c))
 export const brl = (v: unknown) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v ?? 0) || 0)
 const ymd = (v: unknown) => String(v ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/)
 export const data = (v: unknown) => { const m = ymd(v); return m ? `${m[3]}/${m[2]}/${m[1]}` : '—' }
@@ -68,11 +68,12 @@ export function linhaDoItem(i: any): string {
   return `<tr><td style="${TD}">${esc(i?.nf ?? '—')}</td><td style="${TD}">${esc(i?.pedido ?? '—')}</td><td style="${TD}">${esc(i?.parcela ?? '—')}</td><td style="${TD}">${data(i?.data_liquidacao)}</td><td style="${VALOR}">${brl(i?.valor)}</td></tr>`
 }
 
-export function assunto(e: any): string {
+export function assunto(e: any, cobranca = false): string {
+  if (cobranca) return `Lembrete: nota fiscal da comissão ${comp(e.competencia_apuracao)} pendente`
   return `Fetély · Extrato de comissão ${comp(e.competencia_apuracao)} — emitir NF até ${prazoNf(e.competencia)}`
 }
 
-export function montarHtml(nome: string, e: any, link: string, expira: string, ano = new Date().getFullYear()): string {
+export function montarHtml(nome: string, e: any, link: string, expira: string, ano = new Date().getFullYear(), cobranca = false): string {
   const c = esc(comp(e.competencia_apuracao))
   const prazo = esc(prazoNf(e.competencia))
   const itens = Array.isArray(e.detalhe) ? e.detalhe : []
@@ -87,7 +88,7 @@ export function montarHtml(nome: string, e: any, link: string, expira: string, a
 <tr><td style="padding:32px">
 <p style="margin:0;font-size:20px;font-weight:bold;color:${VERDE}">Olá, ${esc(primeiroNome(nome))}.</p>
 <p style="margin:4px 0 20px;font-size:13px;color:#666">Extrato de comissão · competência ${c}</p>
-<p style="margin:0 0 20px;font-size:14px;line-height:1.6">Seu extrato de ${c} está fechado. Para receber até <strong>${esc(diaMes(e.pagar_ate))}</strong>, emita a nota fiscal de serviço (ou RPA) e envie pelo portal até <strong>${prazo}</strong>.</p>
+<p style="margin:0 0 20px;font-size:14px;line-height:1.6">${cobranca ? `Ainda não recebemos a nota fiscal de serviço (ou RPA) da comissão de <strong>${c}</strong>. O prazo de <strong>${prazo}</strong> passou. Envie o documento pelo portal para o Financeiro prosseguir com o pagamento.` : `Seu extrato de ${c} está fechado. Para receber até <strong>${esc(diaMes(e.pagar_ate))}</strong>, emita a nota fiscal de serviço (ou RPA) e envie pelo portal até <strong>${prazo}</strong>.`}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREME};border-radius:8px"><tr><td style="padding:20px;text-align:center">
 <p style="margin:0;font-size:13px;color:#666">Valor exato a faturar</p>
 <p style="margin:6px 0 0;font-size:32px;font-weight:bold;color:${VERDE}">${brl(e.valor_total)}</p>
