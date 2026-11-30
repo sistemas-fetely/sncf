@@ -10,7 +10,7 @@ import { z } from "npm:zod@3";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { escreverModelo, lerModelo, nomeArquivoAnuncioNovo, type AbaModelo, type Valor } from "./modelo.ts";
 import { abaDaCategoria, corVariacao, descricaoPadrao, montarLinhas, tituloPadrao, type Atributo, type Produto, type TipoAnuncio, type Midia } from "./regras.ts";
-import { reservasPermitidas, selecionarFotos, skusEmAgrupamentoMultiplo, skusEmPaiCompartilhado, type MidiaCompartilhada, type ParFoto, type MembroAgrupamento, type PaiShopify } from './fotos.ts';
+import { reservasPermitidas, selecionarFotos, type MidiaCompartilhada, type ParFoto } from './fotos.ts';
 import { variacoesPorFamilia } from './variacoes.ts';
 import { familiasPorTitulo, ordenarCores, chaveFamilia } from "./familias.ts";
 import { carregarElegiveis, auditoriaReset, type Elegivel } from './elegibilidade.ts';
@@ -70,14 +70,12 @@ async function carregar(sb: Sb, abas: AbaModelo[], reset: boolean) {
   // A categoria precisa estar no modelo enviado; o restante da elegibilidade já veio resolvido pela view.
   const eleg = elegibilidade.elegiveis;
   const skus = eleg.map((f) => f.sku);
-  const [prods, precos, manuais, midias, paresAtivos, membros, paisShopify] = await Promise.all([
+  const [prods, precos, manuais, midias, paresAtivos] = await Promise.all([
     emBlocos<ProdutoBase>(skus, (b) => sb.from("sncf_produtos").select("sku,cod_cadastro,grupo,tipo,nome_comercial,nome_comercial_ml,colecao,linha,cor,cor_nome,estampa,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g").eq("ativo", true).in("sku", b), "sncf_produtos"),
     emBlocos<{ sku: string; canais: Record<string, number | null> }>(skus, (b) => sb.from("vw_preco_canal").select("sku,canais").in("sku", b), "vw_preco_canal"),
     emBlocos<{ sku: string; preco: number | null }>(skus, (b) => sb.from("produto_loja").select("sku,preco").eq("loja", "ml").in("sku", b), "produto_loja"),
     todos<MidiaCompartilhada>(() => sb.from('produto_midia').select('id,cod_cadastro,tipo,vinculo,principal,ordem,url_fonte,url_original,hash_sha256,shopify_product_id,largura_px,ativo,canais').eq('ativo', true).eq('tipo', 'foto'), 'id'),
     todos<ParFoto>(() => sb.from('sncf_produtos').select('sku,cod_cadastro,cor,cor_nome').eq('ativo', true), 'sku'),
-    todos<MembroAgrupamento>(() => sb.from('produto_agrupamento_sku').select('agrupamento_id,sku,produto_agrupamento!inner(id,vigente_de,vigente_ate)').eq('vigente', true).is('produto_agrupamento.vigente_ate', null).lte('produto_agrupamento.vigente_de', new Date().toISOString()), 'sku'),
-    todos<PaiShopify>(() => sb.from('shopify_produtos').select('shopify_id,variants').neq('status', 'archived'), 'shopify_id'),
   ]);
   const porSku = new Map(prods.map((p) => [p.sku as string, p]));
   const precoSku = new Map(precos.map((p) => [p.sku, p.canais]));
@@ -93,9 +91,8 @@ async function carregar(sb: Sb, abas: AbaModelo[], reset: boolean) {
       medida_ref: ref.get(String(p.grupo)) ?? null,
     } as Produto];
   });
-  const compartilhados = new Set([...skusEmAgrupamentoMultiplo(membros), ...skusEmPaiCompartilhado(paisShopify, paresAtivos, midias)]);
-  const reservas = reservasPermitidas(produtos, paresAtivos, midias, compartilhados);
-  for (const p of produtos) p.foto_produto_permitida = reservas.has(p.sku);
+  const reservas = reservasPermitidas(produtos, paresAtivos, midias);
+  for (const p of produtos) p.fotos_produto_exclusivas = reservas.get(p.sku) ?? [];
   const espelho = [...anunciosBling, ...anunciosMl, ...fichasMl];
   const anunciadosSkus = [...new Set(espelho.map(a => a.sku))];
   const [fichas, bases] = await Promise.all([
@@ -161,7 +158,7 @@ Deno.serve(async (req) => {
         const individual = individuais.get(p.sku), agrupado = agrupados.get(p.sku);
         if (!individual || !agrupado) throw new Error(`Título não resolvido: ${p.sku}`);
         const variacao = variacoes.get(p.sku);
-        const ls = montarLinhas(p, aba, mapa, tipos, { titulo: parsed.data.agrupar_por_cor ? agrupado.titulo : individual.titulo, variacao: variacao?.valor });
+        const ls = montarLinhas(p, aba, mapa, tipos, { titulo: parsed.data.agrupar_por_cor ? agrupado.titulo : individual.titulo, titulo_bloqueio: parsed.data.agrupar_por_cor ? agrupado.bloqueio : individual.bloqueio, variacao: variacao?.valor });
         const fotos = selecionarFotos(p);
         return { sku: p.sku, cod_cadastro: p.cod_cadastro, nome_comercial: p.nome_comercial, categoria_path: p.categoria_path, aba: aba.nome,
           titulo: individual.titulo, titulo_origem: individual.origem, titulo_sem_cor: agrupado.titulo, titulo_familia_base: tituloPadrao(p, true), titulo_familia_origem: agrupado.origem, titulo_familia_aviso: agrupado.aviso, ...camposVariacao(p), cor_variacao: variacao?.valor ?? null, variacao_fonte: variacao?.fonte ?? 'cor_nome', foto_url: fotos.urls[0] ?? null, foto_origem: fotos.origem,
@@ -193,7 +190,7 @@ Deno.serve(async (req) => {
       if (!p) { recusas.push(`${it.sku}: não é elegível (já anunciado, kit, sem categoria ou categoria fora do modelo)`); continue; }
       const aba = abaDaCategoria(abas, p.categoria_path);
       if (!aba) { recusas.push(`${it.sku}: categoria fora do modelo`); continue; }
-      const ls = montarLinhas(p, aba, mapa, tipos, { titulo: it.titulo, descricao: it.descricao, variacao: variacoes.get(p.sku)?.valor });
+      const ls = montarLinhas(p, aba, mapa, tipos, { titulo: it.titulo, descricao: it.descricao, titulo_bloqueio: parsed.data.agrupar_por_cor && !edicoesFamilia.has(chaveBase(p)) ? agrupados.get(p.sku)?.bloqueio : undefined, variacao: variacoes.get(p.sku)?.valor });
       const bl = [...new Set(ls.flatMap((l) => l.bloqueios))];
       if (bl.length) { recusas.push(`${it.sku}: ${bl.join("; ")}`); continue; }
       for (const l of [...ls].sort((a, b) => a.tipo.texto.localeCompare(b.tipo.texto, 'pt-BR'))) {

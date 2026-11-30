@@ -1,6 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
-- ML photo selection lives in tested `fotos.ts`: fallback requires exclusive media and no shared Shopify/grouping parent, independent of family size; tested `variacoes.ts` picks one variation source per complete effective-title family before selection, shared by UI and generation so deselection cannot change its source.
+- ML photo selection lives in tested `fotos.ts`: fallback filters individual exclusive media, independent of family size or shared parent; tested `variacoes.ts` picks one variation source per complete effective-title family before selection, shared by UI and generation so deselection cannot change its source.
 - ML titles resolve in tested `titulos.ts` for preview/generation/counts, retaining summary-based family identity; catalog header aliases and length validation stay in shared comparison, with FOP-owned writes and optional mirror payload preserving older senders.
 - ML new-listing eligibility is owned by invoker `fn_ml_produtos_elegiveis(reset)` and its normal-view wrapper; reset audit stays in existing generation JSON so ignoring stale mirrors never writes to them.
 - ML reader pagination lives in tested local paginacao.ts with explicit stable ordering (sheet mlb, mirror id), independent of selected columns, so wildcard projections never generate order(*).

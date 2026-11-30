@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { nomeSemCor, tituloIndividual, titulosDosProdutos, type ProdutoTitulo } from './titulos.ts';
+import { bloqueioTitulo, nomeSemCor, tituloIndividual, titulosDosProdutos, type ProdutoTitulo } from './titulos.ts';
 const azul: ProdutoTitulo = { sku: '01010', categoria_path: 'Velas', nome_comercial: 'Vela Frost Glow Nº 0, cor Plain Blue, 5 cm (1un.)', nome_comercial_ml: null, grupo: 'Vela', colecao: 'Frost Glow', cor: 'Azul', cor_nome: 'Plain Blue', qtd_kit: 1, tamanho_numero: '5 cm' };
 const verde: ProdutoTitulo = { ...azul, sku: '01020', nome_comercial: 'Vela Frost Glow Nº 0, cor Plain Green, 5 cm (1un.)', cor: 'Verde', cor_nome: 'Plain Green' };
 Deno.test('nome Meli preenchido tem prioridade e conserva o texto', () => {
@@ -17,22 +17,31 @@ Deno.test('família de uma cor e agrupar desligado conservam o nome inteiro', ()
 Deno.test('cor entre vírgulas aceita acento/caixa e Metalic × Metallic, preservando medidas', () => {
   assertEquals(nomeSemCor({ ...azul, nome_comercial: 'Vela, Rose Ouro Metalic, 5 cm (1un.)', cor_nome: 'Rosé Ouro Metallic' }), 'Vela, 5 cm (1un.)');
 });
-Deno.test('Taça Floréale acima de 60 cai para resumido sem truncar', () => {
+Deno.test('Taça Floréale acima de 60 conserva nome e bloqueia sem truncar', () => {
   const p = { ...azul, grupo: 'Taça', colecao: 'Floréale Glass', cor: 'Vermelho e Verde', tamanho_numero: '90 ml', qtd_kit: 4, nome_comercial: 'Taça de Champagne Reutilizável Floréale Glass, 90 ml, Vermelho e Verde (4un.)' };
-  assertEquals(tituloIndividual(p), { titulo: 'Taça Floréale Glass Vermelho e Verde - 90ml - 4un - Fetély', origem: 'resumido', aviso: null });
+  assertEquals(tituloIndividual(p), { titulo: p.nome_comercial, origem: 'comercial', aviso: null });
+  assertEquals(bloqueioTitulo(tituloIndividual(p).titulo), `nome comercial com ${Array.from(p.nome_comercial).length} caracteres (máx. 60) — preencha o 'Nome comercial Meli' na planilha do catálogo`);
 });
 Deno.test('família com Meli diferentes usa regra comercial comum e avisa', () => {
   const r = titulosDosProdutos([{ ...azul, nome_comercial_ml: 'Vela Azul ML' }, { ...verde, nome_comercial_ml: 'Vela Verde ML' }], true);
   assertEquals([...r.values()], Array(2).fill({ titulo: 'Vela Frost Glow Nº 0, 5 cm (1un.)', origem: 'comercial', aviso: 'nome Meli diferente entre as cores — usando comercial' }));
 });
-Deno.test('Meli presente em só uma cor não separa família; comercial divergente cai para resumo comum', () => {
+Deno.test('Meli presente em só uma cor não separa família; comercial divergente bloqueia sem inventar', () => {
   const r = titulosDosProdutos([{ ...azul, nome_comercial_ml: 'Nome ML' }, { ...verde, nome_comercial: 'Vela Frost Glow Nº 0, cor Verde, Outro texto' }], true);
-  assertEquals([...r.values()], Array(2).fill({ titulo: 'Vela Frost Glow Nº 0 - 5cm - 1un - Fetély', origem: 'resumido', aviso: 'nome Meli diferente entre as cores — usando resumido' }));
+  assertEquals([...r.values()].map(x => x.titulo), Array(2).fill('Vela Frost Glow Nº 0, 5 cm (1un.)'));
+  assertEquals([...r.values()].every(x => !!x.bloqueio), true);
 });
 Deno.test('Meli idêntico em todas as cores vence e não avisa', () => {
   assertEquals([...titulosDosProdutos([{ ...azul, nome_comercial_ml: 'Vela ML' }, { ...verde, nome_comercial_ml: 'Vela ML' }], true).values()], Array(2).fill({ titulo: 'Vela ML', origem: 'Meli', aviso: null }));
 });
-Deno.test('nome comercial com 60 cabe, com 61 usa resumo', () => {
+Deno.test('nome comercial com 60 cabe, com 61 bloqueia sem resumo', () => {
   assertEquals(tituloIndividual({ ...azul, nome_comercial: 'x'.repeat(60) }).origem, 'comercial');
-  assertEquals(tituloIndividual({ ...azul, nome_comercial: 'x'.repeat(61) }).origem, 'resumido');
+  assertEquals(bloqueioTitulo(tituloIndividual({ ...azul, nome_comercial: 'x'.repeat(60) }).titulo), null);
+  assertEquals(bloqueioTitulo(tituloIndividual({ ...azul, nome_comercial: 'x'.repeat(61) }).titulo), "nome comercial com 61 caracteres (máx. 60) — preencha o 'Nome comercial Meli' na planilha do catálogo");
+});
+Deno.test('título comercial comum longo bloqueia todas as cores da família', () => {
+  const nome = 'Vela Frost Glow Nº 0 ' + 'x'.repeat(61);
+  const r = titulosDosProdutos([{ ...azul, nome_comercial: nome + ', cor Plain Blue' }, { ...verde, nome_comercial: nome + ', cor Plain Green' }], true);
+  assertEquals([...r.values()].map(x => x.titulo), [nome, nome]);
+  assertEquals([...r.values()].every(x => !!bloqueioTitulo(x.titulo)), true);
 });

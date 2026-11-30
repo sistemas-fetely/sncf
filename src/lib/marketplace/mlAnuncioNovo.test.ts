@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bloqueiosDaLinha, motivoBloqueioAnuncioNovo, familiasPorTitulo, coresAnunciadasFora } from './mlAnuncioNovo';
+import { csvBloqueadosTitulo, bloqueiosDaLinha, motivoBloqueioAnuncioNovo, familiasPorTitulo, coresAnunciadasFora } from './mlAnuncioNovo';
 
 const tipos = [{ slug: 'ml_classico', texto: 'Clássico' }, { slug: 'ml_premium', texto: 'Premium' }];
 describe('Anunciar em massa — regras da tela', () => {
   it('título acima de 60 bloqueia; 60 libera', () => {
-    expect(bloqueiosDaLinha([], 'x'.repeat(61), tipos, { ml_classico: 1, ml_premium: 1 })).toEqual(['título com 61 caracteres (máx. 60)']);
+    expect(bloqueiosDaLinha([], 'x'.repeat(61), tipos, { ml_classico: 1, ml_premium: 1 })).toEqual(["nome comercial com 61 caracteres (máx. 60) — preencha o 'Nome comercial Meli' na planilha do catálogo"]);
     expect(bloqueiosDaLinha(['título com 70 caracteres (máx. 60)'], 'x'.repeat(60), tipos, { ml_classico: 1, ml_premium: 1 })).toEqual([]);
   });
   it('sem preço só bloqueia o tipo escolhido', () => {
@@ -52,4 +52,11 @@ describe('Famílias por cor', () => {
       { ...azul, titulo_anuncio: azul.titulo }, { ...verde, sku: 'outro', categoria_path: 'Outra', titulo_anuncio: 'Antigo' },
     ])).toBe(1);
   });
+});
+
+it('edição válida elimina bloqueio comercial longo sem eliminar bloqueio de foto', () => {
+  expect(bloqueiosDaLinha(["nome comercial com 77 caracteres (máx. 60)", 'sem foto da variante'], 'Nome editado', [], {}, true)).toEqual(['sem foto da variante']);
+});
+it('CSV preserva código, nome, comprimento e sugestão vazia', () => {
+  expect(csvBloqueadosTitulo([{ cod_cadastro: '01474', nome_comercial: 'x'.repeat(77) }]).split('\r\n')[1]).toBe('"01474";"' + 'x'.repeat(77) + '";"77";""');
 });

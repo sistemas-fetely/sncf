@@ -4,11 +4,11 @@ export interface ProdutoTitulo {
   grupo: string | null; colecao: string | null; cor: string | null; cor_nome?: string | null;
   qtd_kit: number | null; tamanho_numero: string | null;
 }
-export type OrigemTitulo = 'Meli' | 'comercial' | 'resumido';
-export interface TituloResolvido { titulo: string; origem: OrigemTitulo; aviso: string | null }
+export type OrigemTitulo = 'Meli' | 'comercial' | 'editado';
+export interface TituloResolvido { titulo: string; origem: OrigemTitulo; aviso: string | null; bloqueio?: string }
 const normalizar = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ').replace(/metallic/g, 'metalic');
 export const tamanhoTitulo = (s: string) => Array.from(s).length;
-const cabe = (s: string) => !!s.trim() && tamanhoTitulo(s) <= 60;
+export const bloqueioTitulo = (titulo: string): string | null => !titulo.trim() ? 'título vazio' : tamanhoTitulo(titulo.trim()) > 60 ? `nome comercial com ${tamanhoTitulo(titulo.trim())} caracteres (máx. 60) — preencha o 'Nome comercial Meli' na planilha do catálogo` : null;
 
 export function tituloPadrao(p: ProdutoTitulo, agruparPorCor = false): string {
   const num = /N[ºo°]\s*\d+/i.exec(p.nome_comercial ?? '')?.[0]?.replace(/\s+/, ' ') ?? '';
@@ -29,8 +29,7 @@ export function nomeSemCor(p: ProdutoTitulo): string {
 
 export function tituloIndividual(p: ProdutoTitulo): TituloResolvido {
   if (p.nome_comercial_ml?.trim()) return { titulo: p.nome_comercial_ml, origem: 'Meli', aviso: null };
-  if (cabe(p.nome_comercial ?? '')) return { titulo: p.nome_comercial ?? '', origem: 'comercial', aviso: null };
-  return { titulo: tituloPadrao(p), origem: 'resumido', aviso: null };
+  return { titulo: p.nome_comercial ?? '', origem: 'comercial', aviso: null };
 }
 
 export function titulosDosProdutos<T extends ProdutoTitulo>(produtos: T[], agrupar: boolean): Map<string, TituloResolvido> {
@@ -44,14 +43,15 @@ export function titulosDosProdutos<T extends ProdutoTitulo>(produtos: T[], agrup
   for (const cores of familias.values()) {
     if (cores.length === 1) { resultado.set(cores[0].sku, tituloIndividual(cores[0])); continue; }
     const meli = cores.map(p => p.nome_comercial_ml ?? '');
-    const comum = (nomes: string[]) => nomes.every(n => cabe(n) && n === nomes[0]);
+    const comum = (nomes: string[]) => nomes.every(n => !!n.trim() && n === nomes[0]);
     const comercial = cores.map(nomeSemCor);
     let titulo: string, origem: OrigemTitulo;
     if (comum(meli)) { titulo = meli[0]; origem = 'Meli'; }
     else if (comum(comercial)) { titulo = comercial[0]; origem = 'comercial'; }
-    else { titulo = tituloPadrao(cores[0], true); origem = 'resumido'; }
+    else { titulo = comercial[0]; origem = 'comercial'; }
     const divergente = meli.some(n => n.trim()) && !comum(meli);
-    for (const p of cores) resultado.set(p.sku, { titulo, origem, aviso: divergente ? `nome Meli diferente entre as cores — usando ${origem}` : null });
+    const bloqueio = !comum(meli) && !comum(comercial) ? "nomes comerciais diferentes entre as cores — preencha o 'Nome comercial Meli' comum na planilha do catálogo ou edite o título da família" : undefined;
+    for (const p of cores) resultado.set(p.sku, { titulo, origem, aviso: divergente ? `nome Meli diferente entre as cores — usando ${origem}` : null, ...(bloqueio ? { bloqueio } : {}) });
   }
   return resultado;
 }

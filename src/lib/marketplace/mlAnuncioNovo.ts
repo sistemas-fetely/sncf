@@ -3,13 +3,20 @@
 export const TITULO_MAX_ML = 60;
 export { chaveFamilia, familiasPorTitulo, ordenarCores, coresAnunciadasFora } from '../../../supabase/functions/ml-anuncio-novo-gerar/familias';
 export { variacoesPorFamilia, type FonteVariacao } from '../../../supabase/functions/ml-anuncio-novo-gerar/variacoes';
+import { bloqueioTitulo, tamanhoTitulo } from '../../../supabase/functions/ml-anuncio-novo-gerar/titulos';
+export { tamanhoTitulo };
+export const ehBloqueioTitulo = (b: string) => b.startsWith('título') || b.startsWith('nome comercial com') || b.startsWith('nomes comerciais diferentes');
+export function csvBloqueadosTitulo(linhas: { cod_cadastro: string; nome_comercial: string | null }[]): string {
+  const escapar = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  return '\uFEFF' + ['código;nome comercial atual;nº de caracteres;sugestão', ...linhas.map(l => [l.cod_cadastro, l.nome_comercial ?? '', String(tamanhoTitulo(l.nome_comercial ?? '')), ''].map(escapar).join(';'))].join('\r\n');
+}
 
 /** Bloqueios do servidor, trocando os de título pelo título atual e os de preço pelos tipos escolhidos. */
-export function bloqueiosDaLinha(doServidor: string[], titulo: string, tipos: { slug: string; texto: string }[], precos: Record<string, number | null>): string[] {
-  const out = doServidor.filter(b => !b.startsWith('título') && !b.startsWith('sem preço'));
+export function bloqueiosDaLinha(doServidor: string[], titulo: string, tipos: { slug: string; texto: string }[], precos: Record<string, number | null>, editado = false): string[] {
+  const out = doServidor.filter(b => !(ehBloqueioTitulo(b) && (!b.startsWith('nomes comerciais diferentes') || editado)) && !b.startsWith('sem preço'));
   const t = titulo.trim();
-  if (!t) out.unshift('título vazio');
-  else if (t.length > TITULO_MAX_ML) out.unshift(`título com ${t.length} caracteres (máx. ${TITULO_MAX_ML})`);
+  const erro = bloqueioTitulo(t);
+  if (erro) out.unshift(erro);
   for (const tp of tipos) if (precos[tp.slug] == null) out.push(`sem preço ${tp.texto}`);
   return out;
 }

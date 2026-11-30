@@ -2,7 +2,7 @@
 // ml_atributo_map / vw_ml_ficha_produto; aqui só as regras que a view não resolve (título, fotos, preço,
 // descrição, embalagem, tipo de anúncio) e a decisão de bloqueio. Nunca inventa valor.
 import type { AbaModelo, Valor } from "./modelo.ts";
-import { tituloIndividual, tamanhoTitulo } from './titulos.ts';
+import { tituloIndividual, bloqueioTitulo } from './titulos.ts';
 import { selecionarFotos } from './fotos.ts';
 export { fotosDoProduto, FOTOS_MAX, FOTO_LARGURA_MIN } from './fotos.ts';
 export { tituloPadrao } from './titulos.ts';
@@ -20,7 +20,7 @@ export interface Produto {
   nome_comercial: string | null; nome_comercial_ml?: string | null; cor_nome?: string | null; estampa?: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
   largura_cm: number | null; altura_cm: number | null; profundidade_cm: number | null; peso_g: number | null;
   valores: Record<string, string | null>; canais: Record<string, number | null>; preco_manual: number | null;
-  midias: Midia[]; medida_ref: Medida | null; foto_produto_permitida?: boolean;
+  midias: Midia[]; medida_ref: Medida | null; foto_produto_permitida?: boolean; fotos_produto_exclusivas?: string[];
 }
 export interface TipoAnuncio { slug: string; texto: string }
 export function corVariacao(p: Pick<Produto, 'categoria_path' | 'valores'>, mapa: Atributo[]): string | null {
@@ -77,7 +77,7 @@ export function precoDoTipo(p: Produto, slug: string): number | null {
 }
 
 export interface Linha { tipo: TipoAnuncio; preco: number | null; valores: Map<string, Valor>; bloqueios: string[] }
-export interface Edicao { titulo?: string | null; descricao?: string | null; variacao?: string | null }
+export interface Edicao { titulo?: string | null; descricao?: string | null; variacao?: string | null; titulo_bloqueio?: string }
 
 /** Monta as linhas (uma por tipo de anúncio) de um produto numa aba. Bloqueio = motivo legível, nunca valor inventado. */
 export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos: TipoAnuncio[], ed: Edicao = {}): Linha[] {
@@ -89,8 +89,9 @@ export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos
     const preco = precoDoTipo(p, tipo.slug);
     const valores = new Map<string, Valor>();
     const bloqueios: string[] = [];
-    if (!titulo) bloqueios.push("título vazio");
-    if (tamanhoTitulo(titulo) > TITULO_MAX) bloqueios.push(`título com ${tamanhoTitulo(titulo)} caracteres (máx. ${TITULO_MAX})`);
+    const tituloErro = bloqueioTitulo(titulo);
+    if (tituloErro) bloqueios.push(tituloErro);
+    if (ed.titulo_bloqueio) bloqueios.push(ed.titulo_bloqueio);
     if (!fotos.length) bloqueios.push("sem foto da variante");
     if (preco == null) bloqueios.push(`sem preço ${tipo.texto}`);
     if (!emb) bloqueios.push("sem dimensões de embalagem");

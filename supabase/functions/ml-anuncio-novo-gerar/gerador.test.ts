@@ -77,7 +77,7 @@ Deno.test("fotos: produto pai nunca entra; variante respeita capa, canal, largur
 Deno.test("bloqueios: título > 60, sem foto, sem preço e obrigatória sem mapa", () => {
   const [aba] = lerModelo(modeloVela(undefined, new Set(["Título", "Personagem"])));
   const [l] = montarLinhas({ ...p01001, midias: [], canais: {} }, aba, mapa, tipos.slice(0, 1), { titulo: "x".repeat(61) });
-  assert(l.bloqueios.includes("título com 61 caracteres (máx. 60)"));
+  assert(l.bloqueios.includes("nome comercial com 61 caracteres (máx. 60) — preencha o 'Nome comercial Meli' na planilha do catálogo"));
   assert(l.bloqueios.includes("sem foto da variante")); assert(l.bloqueios.includes("sem preço Clássico"));
   assert(l.bloqueios.includes(`falta Personagem na categoria ${CAT_VELA}`));
 });

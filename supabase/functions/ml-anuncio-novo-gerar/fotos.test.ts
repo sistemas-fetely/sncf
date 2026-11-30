@@ -13,8 +13,8 @@ const produto = (cod = '02046', colecao = 'Fairytale', cor = 'Verde Agua'): Prod
 function resolver(ps: Produto[], outros: Produto[] = [], agrupados = new Set<string>(), extras: MidiaCompartilhada[] = []) {
   const pares = [...ps, ...outros];
   const midias = [...pares.flatMap(p => p.midias.map(m => ({ ...m, cod_cadastro: p.cod_cadastro }))), ...extras];
-  const ok = reservasPermitidas(ps, pares, midias, agrupados);
-  return ps.map(p => ({ ...p, foto_produto_permitida: ok.has(p.sku) }));
+  const ok = reservasPermitidas(ps, pares, midias);
+  return ps.map(p => ({ ...p, fotos_produto_exclusivas: ok.get(p.sku) ?? [] }));
 }
 
 Deno.test('foto: 02046 Fairytale e bandejas Butterfly B&W / Halloween / Fungi Royale usam produto sem bloquear', () => {
@@ -42,10 +42,10 @@ Deno.test('foto: vela multicor com fotos compartilhadas do pai continua bloquead
   assert(l.bloqueios.includes('sem foto da variante'));
 });
 
-Deno.test('foto: agrupamento vigente com dois SKUs impede reserva, um SKU permite', () => {
+Deno.test('foto: agrupamento não impede fotos individualmente exclusivas', () => {
   const p = produto();
   const duplo = skusEmAgrupamentoMultiplo([{ agrupamento_id: 'a', sku: p.sku }, { agrupamento_id: 'a', sku: 'outro' }]);
-  assertEquals(selecionarFotos(resolver([p], [], duplo)[0]).origem, null);
+  assertEquals(selecionarFotos(resolver([p], [], duplo)[0]).origem, 'produto');
   const unico = skusEmAgrupamentoMultiplo([{ agrupamento_id: 'a', sku: p.sku }, { agrupamento_id: 'a', sku: p.sku }]);
   assertEquals(selecionarFotos(resolver([p], [], unico)[0]).origem, 'produto');
 });
@@ -64,10 +64,10 @@ Deno.test('foto: Jingle Pop 02170/02171 na mesma família usam suas fotos exclus
   ]);
 });
 
-Deno.test('foto: pai Shopify compartilhado impede reserva mesmo com URLs distintas', () => {
+Deno.test('foto: pai Shopify não impede fotos exclusivas com URLs distintas', () => {
   const ps = [produto('01010', 'Frost Glow', 'Azul'), produto('01020', 'Frost Glow', 'Verde')].map(p => ({ ...p, midias: [foto('produto', `https://img.teste/${p.cod_cadastro}.jpg`)] }));
   const compartilhados = skusEmPaiCompartilhado([{ shopify_id: '1', variants: ps.map(p => ({ sku: p.sku })) }], ps, []);
-  assertEquals(resolver(ps, [], compartilhados).map(p => selecionarFotos(p).origem), [null, null]);
+  assertEquals(resolver(ps, [], compartilhados).map(p => selecionarFotos(p).origem), ['produto', 'produto']);
   assertEquals(skusEmPaiCompartilhado([{ shopify_id: '1', variants: [{ sku: '01010' }, { sku: 'inativo' }] }], [ps[0]], []).size, 0);
 });
 
@@ -97,4 +97,13 @@ Deno.test('foto: reserva respeita imagem, canal ML, 500px, limite 10 e capa prim
   assertEquals(r.origem, 'produto'); assertEquals(r.urls.length, 10); assertEquals(r.urls[0], 'https://img.teste/p11.jpg');
   assert(!r.urls.some(u => /pequena|outro|video/.test(u)));
   assertEquals(selecionarFotos({ midias: [{ ...foto(), canais: null, largura_px: 500 }], foto_produto_permitida: true }).origem, 'produto');
+});
+Deno.test('01474 conserva três exclusivas e descarta só a quarta compartilhada com 01499', () => {
+  const p = { ...produto('01474'), nome_comercial: 'x'.repeat(77), midias: [1,2,3,4].map(i => foto('produto', `https://img.teste/p${i}.jpg`)) };
+  const outro = { ...produto('01499'), midias: [foto('produto', 'https://img.teste/p4.jpg')] };
+  const [r] = resolver([p], [outro]);
+  assertEquals(selecionarFotos(r), { urls: [1,2,3].map(i => `https://img.teste/p${i}.jpg`), origem: 'produto' });
+  const aba = { nome: 'Bandejas', categoria: 'Bandejas', colunas: [] } as unknown as AbaModelo;
+  assertEquals(montarLinhas(r, aba, [], [{ slug: 'classico', texto: 'Clássico' }])[0].bloqueios, ["nome comercial com 77 caracteres (máx. 60) — preencha o 'Nome comercial Meli' na planilha do catálogo"]);
+  assertEquals(montarLinhas(r, aba, [], [{ slug: 'classico', texto: 'Clássico' }], { titulo: 'Nome editado' })[0].bloqueios, []);
 });

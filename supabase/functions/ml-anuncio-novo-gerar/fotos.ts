@@ -32,19 +32,33 @@ export function skusEmPaiCompartilhado(pais: PaiShopify[], paresAtivos: ParFoto[
 }
 
 /** Exclusivity is about media and shared parents, never family size or the color of the other product. */
-export function reservasPermitidas(produtos: Produto[], paresAtivos: ParFoto[], midias: MidiaCompartilhada[], agrupados: Set<string>): Set<string> {
+export function reservasPermitidas(produtos: Produto[], paresAtivos: ParFoto[], midias: MidiaCompartilhada[]): Map<string, string[]> {
   const porCod = new Map(paresAtivos.map(p => [p.cod_cadastro, p]));
   const porFoto = new Map<string, Set<string>>();
+  const identidades: string[][] = [];
   for (const m of midias) {
     if (!m.ativo || m.tipo !== 'foto' || !porCod.has(m.cod_cadastro)) continue;
     const ids = [m.hash_sha256 ? `hash:${m.hash_sha256}` : null, m.url_original ? identidadeUrl(m.url_original) : null, m.url_fonte ? identidadeUrl(m.url_fonte) : null].filter((s): s is string => !!s);
+    identidades.push(ids);
     for (const id of ids) porFoto.set(id, new Set([...(porFoto.get(id) ?? []), m.cod_cadastro]));
   }
-  const compartilhadas = new Set<string>();
-  for (const cods of porFoto.values()) {
-    if (cods.size > 1) for (const c of cods) compartilhadas.add(c);
+  const compartilhadas = new Set([...porFoto].filter(([, cods]) => cods.size > 1).map(([id]) => id));
+  // A source URL may appear on another row without its original/hash; carry sharing across aliases.
+  let mudou = true;
+  while (mudou) {
+    mudou = false;
+    for (const ids of identidades) if (ids.some(id => compartilhadas.has(id))) {
+      for (const id of ids) if (!compartilhadas.has(id)) { compartilhadas.add(id); mudou = true; }
+    }
   }
-  return new Set(produtos.filter(p => !agrupados.has(p.sku) && !compartilhadas.has(p.cod_cadastro)).map(p => p.sku));
+  return new Map(produtos.map(p => {
+    const exclusivas = midias.filter(m => {
+      if (m.cod_cadastro !== p.cod_cadastro) return false;
+      const ids = [m.hash_sha256 ? `hash:${m.hash_sha256}` : null, m.url_original ? identidadeUrl(m.url_original) : null, m.url_fonte ? identidadeUrl(m.url_fonte) : null].filter((s): s is string => !!s);
+      return ids.length > 0 && ids.every(id => (porFoto.get(id)?.size ?? 0) === 1 && !compartilhadas.has(id));
+    });
+    return [p.sku, fotosDoProduto(exclusivas, 'produto')];
+  }));
 }
 
 /** Capa → demais, images only, ML channel when tagged, known width >=500, ten unique URLs. */
@@ -54,9 +68,9 @@ export function fotosDoProduto(midias: Midia[], vinculo: 'variante' | 'produto' 
   return [...new Set(ok.flatMap(m => m.url_fonte ? [m.url_fonte] : []))].slice(0, FOTOS_MAX);
 }
 
-export function selecionarFotos(p: Pick<Produto, 'midias' | 'foto_produto_permitida'>): { urls: string[]; origem: OrigemFoto } {
+export function selecionarFotos(p: Pick<Produto, 'midias' | 'foto_produto_permitida' | 'fotos_produto_exclusivas'>): { urls: string[]; origem: OrigemFoto } {
   const variantes = fotosDoProduto(p.midias);
   if (variantes.length) return { urls: variantes, origem: 'variante' };
-  const produto = p.foto_produto_permitida ? fotosDoProduto(p.midias, 'produto') : [];
+  const produto = p.fotos_produto_exclusivas ?? (p.foto_produto_permitida ? fotosDoProduto(p.midias, 'produto') : []);
   return { urls: produto, origem: produto.length ? 'produto' : null };
 }
