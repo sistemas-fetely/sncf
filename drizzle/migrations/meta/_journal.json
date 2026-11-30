@@ -946,6 +946,13 @@
       "when": 1796036755892,
       "tag": "0134_ml_anuncio_fase_atributos",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1796056308626,
+      "tag": "0135_mesa_sp_dica_bling",
+      "breakpoints": true
     }
   ]
 }

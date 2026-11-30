@@ -1382,14 +1382,14 @@ if (itensSemProdutoBling.length > 0) {
 
     // Bling exige dataSaida para gerar o parcelamento (erro code 14 / element dataSaida).
     // A saída não pode ser retroativa: usa a data do pedido só quando não for passada.
-    const hojeISO = new Date().toISOString().slice(0, 10);
+    const hojeISO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
     const dataSaida = (pedido.data_pedido && String(pedido.data_pedido) > hojeISO)
       ? String(pedido.data_pedido)
       : hojeISO;
 
     const payload: Record<string, any> = {
       numeroLoja: remessaCodigo,
-      data: pedido.data_pedido,
+      data: hojeISO, // data do ENVIO (BRT); pedidos.data_pedido fica intacto
       dataSaida,
       contato: { id: Number(parceiro.bling_id) },
       ...(blingLojaId ? { loja: { id: blingLojaId }, canal: { id: blingLojaId } } : {}),
@@ -1579,6 +1579,16 @@ if (itensSemProdutoBling.length > 0) {
           bling_enviado_por: userId,
           bling_envio_erro: null,
         }).eq("id", pedido_id);
+      }
+
+      // PED-2421: após envio, a próxima ação passa a ser emitir a NF (só se ainda
+      // estava "Enviar ao Bling" ou vazia). Falha só loga.
+      {
+        const { error: eProx } = await supabase.from("pedidos")
+          .update({ proxima_acao: "Emitir NF no Bling" })
+          .eq("id", pedido_id)
+          .or("proxima_acao.is.null,proxima_acao.eq.Enviar ao Bling");
+        if (eProx) console.warn("[enviar-pedido-bling] update proxima_acao falhou", eProx.message);
       }
 
       // ENVIO-DEIXA-RASTRO (04/09/2026): o envio gravava bling_id_destino,
