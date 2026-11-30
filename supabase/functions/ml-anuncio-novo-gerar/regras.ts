@@ -3,11 +3,11 @@
 // descrição, embalagem, tipo de anúncio) e a decisão de bloqueio. Nunca inventa valor.
 import type { AbaModelo, Valor } from "./modelo.ts";
 import { tituloIndividual, tamanhoTitulo } from './titulos.ts';
+import { selecionarFotos } from './fotos.ts';
+export { fotosDoProduto, FOTOS_MAX, FOTO_LARGURA_MIN } from './fotos.ts';
 export { tituloPadrao } from './titulos.ts';
 
 export const TITULO_MAX = 60;
-export const FOTOS_MAX = 10;
-export const FOTO_LARGURA_MIN = 500;
 const FISCAL = /\b(ncm|cest|cfop|origem fiscal|origem da mercadoria)\b/i;
 
 export const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -20,7 +20,7 @@ export interface Produto {
   nome_comercial: string | null; nome_comercial_ml?: string | null; cor_nome?: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
   largura_cm: number | null; altura_cm: number | null; profundidade_cm: number | null; peso_g: number | null;
   valores: Record<string, string | null>; canais: Record<string, number | null>; preco_manual: number | null;
-  midias: Midia[]; medida_ref: Medida | null;
+  midias: Midia[]; medida_ref: Medida | null; foto_produto_permitida?: boolean;
 }
 export interface TipoAnuncio { slug: string; texto: string }
 export function corVariacao(p: Pick<Produto, 'categoria_path' | 'valores'>, mapa: Atributo[]): string | null {
@@ -60,14 +60,6 @@ export function descricaoPadrao(p: Produto): string {
   return l.filter(Boolean).join("\n");
 }
 
-/** Só a variante: capa → demais; link público, canal ml, até 10 e sem largura conhecida < 500 px. */
-export function fotosDoProduto(midias: Midia[]): string[] {
-  const ok = midias.filter((m) => m.tipo === "foto" && m.vinculo === "variante" && m.ativo && !!m.url_fonte && (!m.canais?.length || m.canais.includes("ml")) && (m.largura_px == null || m.largura_px >= FOTO_LARGURA_MIN));
-  const peso = (m: Midia) => m.principal ? 0 : 1;
-  const ord = ok.sort((a, b) => peso(a) - peso(b) || (a.ordem ?? 9999) - (b.ordem ?? 9999));
-  return [...new Set(ord.flatMap((m) => m.url_fonte ? [m.url_fonte] : []))].slice(0, FOTOS_MAX);
-}
-
 const cima = (n: number | null | undefined) => n == null || !(Number(n) > 0) ? null : Math.ceil(Number(n));
 /** Dimensões do produto arredondadas para cima; sem dimensão → medida de referência do grupo; sem nenhuma → null. */
 export function embalagem(p: Produto): { largura: number; altura: number; profundidade: number; peso: number } | null {
@@ -91,7 +83,7 @@ export interface Edicao { titulo?: string | null; descricao?: string | null }
 export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos: TipoAnuncio[], ed: Edicao = {}): Linha[] {
   const titulo = (ed.titulo ?? tituloIndividual(p).titulo).trim();
   const descricao = (ed.descricao ?? descricaoPadrao(p)).trim();
-  const fotos = fotosDoProduto(p.midias);
+  const fotos = selecionarFotos(p).urls;
   const emb = embalagem(p);
   return tipos.map((tipo) => {
     const preco = precoDoTipo(p, tipo.slug);
