@@ -51,6 +51,7 @@ import { ResumoVendaFora, EstoqueVendaForaTabela, DocumentosVendaFora } from "@/
 import { MesAMesVendaFora, RecebiveisVendaFora } from "@/components/consignado/VendaForaVistas";
 import { NfRetornoAcertoBloco } from "@/components/consignado/NfRetornoAcertoBloco";
 import { urlTitulo } from "@/hooks/tarefas/useTitulosParaVinculo";
+import { chamarEdge } from "@/lib/pedidos/edgePagamento";
 
 /**
  * MESA ÚNICA DO CONSIGNADO.
@@ -143,6 +144,8 @@ interface RemessaRow {
 }
 
 interface AcertoRow {
+  nf_id: string | null;
+  consignado_modelo: string | null;
   nf_retorno_stage_id?: string | null;
   id: string;
   numero: string | null;
@@ -502,7 +505,7 @@ export default function ConsignadoDetalhe() {
     queryFn: async (): Promise<AcertoRow[]> => {
       const { data, error } = await (supabase as any)
         .from("consignado_acerto")
-        .select("id, numero, competencia, status, valor_total, pedido_sintetico_id, data_confirmacao, periodo_inicio, periodo_fim, relatorio_path, titulo_acerto_id, valor_abatimento, nf_retorno_stage_id")
+        .select("id, numero, competencia, status, valor_total, pedido_sintetico_id, data_confirmacao, periodo_inicio, periodo_fim, relatorio_path, titulo_acerto_id, valor_abatimento, nf_retorno_stage_id, nf_id, consignado_modelo")
         .eq("parceiro_id", parceiroId)
         .order("competencia", { ascending: false, nullsFirst: false });
       if (error) throw error;
@@ -1592,6 +1595,12 @@ export default function ConsignadoDetalhe() {
               </CardContent>
             </Card>
     
+            {(acertosQ.data ?? []).filter(a => a.status === "confirmado" && a.consignado_modelo === "consignacao_fiscal").map(a => (
+              <Card key={a.id}>
+                <CardHeader className="pb-3"><CardTitle className="text-base">Acerto confirmado — {a.numero}</CardTitle></CardHeader>
+                <CardContent><NfVendaDoAcerto acerto={a} /></CardContent>
+              </Card>
+            ))}
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">Acertos anteriores</CardTitle>
@@ -2312,6 +2321,9 @@ export default function ConsignadoDetalhe() {
                 />
               )}
 
+              {acertoAberto.consignado_modelo === "consignacao_fiscal" && (acertoAberto.status === "confirmado" || acertoAberto.nf_id) && (
+                <NfVendaDoAcerto acerto={acertoAberto} />
+              )}
               {acertoAberto.status === "confirmado" && acertoAberto.titulo_acerto_id && (
                 <TituloDoAcerto tituloId={acertoAberto.titulo_acerto_id} />
               )}
@@ -2344,6 +2356,68 @@ export default function ConsignadoDetalhe() {
       </Dialog>
     </PageShell>
   );
+}
+
+export function podeEmitirNfAcerto(acerto: Pick<AcertoRow, "status" | "consignado_modelo" | "nf_id">) {
+  return acerto.status === "confirmado" && acerto.consignado_modelo === "consignacao_fiscal" && !acerto.nf_id;
+}
+
+function NfVendaDoAcerto({ acerto }: { acerto: AcertoRow }) {
+  const qc = useQueryClient();
+  const { permitido } = usePermissaoAcaoOuSuperAdmin("acao.enviar_bling");
+  const registroQ = useQuery({
+    queryKey: ["consignado-nf-direta", acerto.pedido_sintetico_id],
+    enabled: !!acerto.pedido_sintetico_id && !acerto.nf_id,
+    refetchInterval: q => ["gerando", "rascunho"].includes(q.state.data?.status ?? "") ? 5000 : false,
+    queryFn: async () => {
+      if (!acerto.pedido_sintetico_id) return null;
+      const { data, error } = await supabase.from("trs_nf_direta").select("status,numero,erro,bling_nfe_id").eq("pedido_id", acerto.pedido_sintetico_id).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const nfQ = useQuery({
+    queryKey: ["consignado-nf-venda", acerto.nf_id], enabled: !!acerto.nf_id,
+    queryFn: async () => {
+      if (!acerto.nf_id) return null;
+      const { data, error } = await supabase.from("nfs_emitidas").select("numero").eq("id", acerto.nf_id).single();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const atualizar = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["consignado-acertos"] }),
+      qc.invalidateQueries({ queryKey: ["consignado-resumo"] }),
+      qc.invalidateQueries({ queryKey: ["consignado-nf-direta", acerto.pedido_sintetico_id] }),
+      qc.invalidateQueries({ queryKey: ["consignado-nf-venda"] }),
+    ]);
+  };
+  // O vínculo é gravado pelo sync, sem mutation do front; acompanhar a chegada da NF.
+  useEffect(() => {
+    if (acerto.nf_id || !["gerando", "rascunho", "transmitida"].includes(registroQ.data?.status ?? "")) return;
+    const timer = setInterval(() => { void qc.invalidateQueries({ queryKey: ["consignado-acertos"] }); }, 10000);
+    return () => clearInterval(timer);
+  }, [acerto.nf_id, registroQ.data?.status, qc]);
+  const emitir = useMutation({
+    mutationFn: () => chamarEdge<{ ok: true; numero: string | null; status: string; erro?: string | null; alertas?: string[] }>("acerto-consignado-gerar-nf", { acerto_id: acerto.id }),
+    onSuccess: d => toast.success(`NF nº ${d.numero ?? "não informado"} — ${d.status === "transmitida" ? "transmitida" : "rascunho"}`, { description: d.alertas?.join(" · ") ?? d.erro ?? undefined }),
+    onError: (e: Error) => toast.error("Falha ao emitir NF de venda", { description: e.message }),
+    onSettled: atualizar,
+  });
+  const r = registroQ.data;
+  if (acerto.nf_id) return <div className="space-y-2 text-sm">{nfQ.error ? <ErroBloco error={nfQ.error} /> : nfQ.isLoading ? <Carregando /> : <Link className="inline-flex items-center gap-1 underline" to={`/administrativo/contabilidade/nfs-venda?aba=notas&nf_busca=${encodeURIComponent(nfQ.data?.numero ?? "")}&nf_foco=${acerto.nf_id}`}>NF nº {nfQ.data?.numero ?? "—"}<ExternalLink className="h-3 w-3" /></Link>}</div>;
+  return <div className="space-y-2 text-sm">
+    {registroQ.error ? <ErroBloco error={registroQ.error} /> : registroQ.isLoading ? <Carregando /> : <>
+      {r?.status === "gerando" && <p className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />NF em geração…</p>}
+      {r?.status === "rascunho" && <p>Rascunho nº {r.numero ?? "—"} no Bling</p>}
+      {r?.status === "transmitida" && <p className="text-success">Transmitida nº {r.numero ?? "—"}</p>}
+      {r?.erro && <p className={cn("break-words", r.status === "erro" ? "text-destructive" : "text-warning")}>Erro: {r.erro}</p>}
+      {podeEmitirNfAcerto(acerto) && r?.status !== "transmitida" && <Button type="button" disabled={!permitido || emitir.isPending || r?.status === "gerando"} onClick={() => emitir.mutate()}>
+        {emitir.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}{r?.status === "erro" ? "Tentar de novo" : "Emitir NF de venda"}
+      </Button>}
+    </>}
+  </div>;
 }
 
 /**
