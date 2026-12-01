@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] CATÁLOGO v2 + ML: quatro cabeçalhos, campos novos, agrupamento e descrição composta, exportação/testes/leitura isolada; aguarda aprovação da extensão no fluxo existente para aplicar os novos campos só no SNCF, pois a porta atual de Produto exige FOP. Plano preparado; nenhum código/schema/deploy alterado, sem publicar.
 - [x] ML-PLANILHA descrição pelo catálogo + retirada: regra única testada em _shared/ml/descricao.ts nos dois geradores; ml_atributo_map "Retirar pessoalmente" = "Não aceito"; Condições gerais com simulação (176 anúncios na planilha de 29/11: 126 descrições trocam, 35 iguais, 9 sem catálogo, 6 sem produto; 176 retiradas). Front sem publicar.
 - [ ] ml_anuncio_planilha está vazia: alteração de preço/estado pela planilha recusa até nova leitura; aguarda o Flávio ler uma planilha nova.
 - [x] NF001184 retificação: chave por fila, SHA-256 curto do assunto final e tentativa; 16 testes Deno e três etapas passaram, incluindo mesma tentativa/reenvio no fluxo HTTP simulado. Edge implantada, sem reenfileirar, reenviar ou alterar registros.
