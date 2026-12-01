@@ -9,7 +9,8 @@ for (const nfId of [null, "nf-123"]) {
   Deno.test(`queue succeeds ${nfId ? "with NF link" : "without NF link"}`, async () => {
     const updates: { table: string; values: Record<string, unknown> }[] = [];
     const tables: string[] = [];
-    const sb = { from(table: string) {
+    const rpcs: { nome: string; args: Record<string, unknown> }[] = [];
+    const sb = { rpc(nome: string, args: Record<string, unknown>) { rpcs.push({ nome, args }); return Promise.resolve({ error: null }); }, from(table: string) {
       tables.push(table);
       const q = {
         select() { return q; },
@@ -25,5 +26,8 @@ for (const nfId of [null, "nf-123"]) {
     assertEquals(tables.includes("nfs_emitidas"), nfId !== null);
     assertEquals(updates.find((u) => u.table === "xpm_pedido_fila_b2c")?.values.status, "concluido");
     assertEquals(resultado.sucesso, 1);
+    // REENVIO-B2C: toda NF confirmada avisa o banco (no-op quando não é reenvio de devolução).
+    assertEquals(rpcs.map((r) => r.nome), nfId ? ["fn_devolucao_reenvio_xpm_registrar"] : []);
+    if (nfId) assertEquals(rpcs[0].args, { p_nf_id: nfId, p_ok: true });
   });
 }

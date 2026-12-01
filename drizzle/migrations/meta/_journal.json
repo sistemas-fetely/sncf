@@ -995,6 +995,13 @@
       "when": 1796153450417,
       "tag": "0141_consignado_bonificacao_nf",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796157770924,
+      "tag": "0142_devolucao_reenvio_b2c",
+      "breakpoints": true
     }
   ]
 }

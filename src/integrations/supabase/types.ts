@@ -37788,6 +37788,7 @@ export type Database = {
           destino_retorno: string | null
           encerrado_em: string | null
           encerrado_por: string | null
+          endereco_reenvio: Json | null
           finalidade: string
           fiscal_acao: string | null
           haver_id: string | null
@@ -37824,7 +37825,11 @@ export type Database = {
           recebido_por: string | null
           reenvio_em: string | null
           reenvio_erro: string | null
+          reenvio_forcado_em: string | null
+          reenvio_forcado_motivo: string | null
+          reenvio_forcado_por: string | null
           reenvio_status: string | null
+          reenvio_xpm_anterior: string | null
           ressarcimento_mov_id: string | null
           ressarcimento_vinculado_em: string | null
           ressarcimento_vinculado_por: string | null
@@ -37852,6 +37857,7 @@ export type Database = {
           destino_retorno?: string | null
           encerrado_em?: string | null
           encerrado_por?: string | null
+          endereco_reenvio?: Json | null
           finalidade?: string
           fiscal_acao?: string | null
           haver_id?: string | null
@@ -37888,7 +37894,11 @@ export type Database = {
           recebido_por?: string | null
           reenvio_em?: string | null
           reenvio_erro?: string | null
+          reenvio_forcado_em?: string | null
+          reenvio_forcado_motivo?: string | null
+          reenvio_forcado_por?: string | null
           reenvio_status?: string | null
+          reenvio_xpm_anterior?: string | null
           ressarcimento_mov_id?: string | null
           ressarcimento_vinculado_em?: string | null
           ressarcimento_vinculado_por?: string | null
@@ -37915,6 +37925,7 @@ export type Database = {
           destino_retorno?: string | null
           encerrado_em?: string | null
           encerrado_por?: string | null
+          endereco_reenvio?: Json | null
           finalidade?: string
           fiscal_acao?: string | null
           haver_id?: string | null
@@ -37951,7 +37962,11 @@ export type Database = {
           recebido_por?: string | null
           reenvio_em?: string | null
           reenvio_erro?: string | null
+          reenvio_forcado_em?: string | null
+          reenvio_forcado_motivo?: string | null
+          reenvio_forcado_por?: string | null
           reenvio_status?: string | null
+          reenvio_xpm_anterior?: string | null
           ressarcimento_mov_id?: string | null
           ressarcimento_vinculado_em?: string | null
           ressarcimento_vinculado_por?: string | null
@@ -40505,6 +40520,13 @@ export type Database = {
             foreignKeyName: "devolucao_item_devolucao_id_fkey"
             columns: ["devolucao_id"]
             isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_item_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
             referencedRelation: "vw_devolucao_retorno_pendente"
             referencedColumns: ["devolucao_id"]
           },
@@ -40625,6 +40647,13 @@ export type Database = {
             foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
             columns: ["devolucao_id"]
             isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_email_xpm_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
             referencedRelation: "vw_devolucao_retorno_pendente"
             referencedColumns: ["devolucao_id"]
           },
@@ -40727,6 +40756,13 @@ export type Database = {
             foreignKeyName: "devolucao_nf_envio_devolucao_id_fkey"
             columns: ["devolucao_id"]
             isOneToOne: true
+            referencedRelation: "vw_devolucao_reenvio"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_nf_envio_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: true
             referencedRelation: "vw_devolucao_retorno_pendente"
             referencedColumns: ["devolucao_id"]
           },
@@ -40773,6 +40809,31 @@ export type Database = {
             referencedColumns: ["devolucao_id"]
           },
         ]
+      }
+      devolucao_reenvio_etapa: {
+        Row: {
+          codigo: string
+          descricao: string | null
+          ordem: number
+          rotulo: string
+          tom: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: string
+          descricao?: string | null
+          ordem: number
+          rotulo: string
+          tom?: string
+        }
+        Update: {
+          codigo?: string
+          descricao?: string | null
+          ordem?: number
+          rotulo?: string
+          tom?: string
+        }
+        Relationships: []
       }
       devolucao_status: {
         Row: {
@@ -59089,6 +59150,13 @@ export type Database = {
             foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
             columns: ["devolucao_id"]
             isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
             referencedRelation: "vw_devolucao_retorno_pendente"
             referencedColumns: ["devolucao_id"]
           },
@@ -62658,6 +62726,13 @@ export type Database = {
             columns: ["devolucao_id"]
             isOneToOne: false
             referencedRelation: "vw_devolucao_funil"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nf_devolucao_vinculo_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
             referencedColumns: ["id"]
           },
           {
@@ -87765,6 +87840,13 @@ export type Database = {
             columns: ["devolucao_id"]
             isOneToOne: false
             referencedRelation: "vw_devolucao_funil"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "processo_caso_andamento_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
             referencedColumns: ["id"]
           },
           {
@@ -118906,6 +118988,13 @@ export type Database = {
             foreignKeyName: "vd_devolucao_devolucao_id_fkey"
             columns: ["devolucao_id"]
             isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vd_devolucao_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
             referencedRelation: "vw_devolucao_retorno_pendente"
             referencedColumns: ["devolucao_id"]
           },
@@ -128057,6 +128146,13 @@ export type Database = {
             columns: ["devolucao_id"]
             isOneToOne: false
             referencedRelation: "vw_devolucao_funil"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "xpm_recebimento_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
             referencedColumns: ["id"]
           },
           {
@@ -147673,6 +147769,13 @@ export type Database = {
             foreignKeyName: "devolucao_item_devolucao_id_fkey"
             columns: ["devolucao_id"]
             isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_item_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
             referencedRelation: "vw_devolucao_retorno_pendente"
             referencedColumns: ["devolucao_id"]
           },
@@ -147734,6 +147837,609 @@ export type Database = {
         }
         ComputedFields: never
         Relationships: []
+      }
+      vw_devolucao_reenvio: {
+        Row: {
+          endereco_reenvio: Json | null
+          etapa: string | null
+          etapa_descricao: string | null
+          etapa_rotulo: string | null
+          etapa_tom: string | null
+          id: string | null
+          nf_dev_status: string | null
+          nf_sub_erro: string | null
+          nf_sub_numero: string | null
+          nf_sub_status: string | null
+          numero: string | null
+          pedido_id: string | null
+          pedido_ref: string | null
+          qtd_declarada: number | null
+          qtd_retornada: number | null
+          reenvio_em: string | null
+          reenvio_erro: string | null
+          reenvio_forcado_em: string | null
+          reenvio_forcado_motivo: string | null
+          reenvio_status: string | null
+          reenvio_xpm_anterior: string | null
+          xpm_expedicao_codigo: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "mv_foto_pedido_liberacao"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "mv_foto_pedido_risco"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "mv_foto_pedido_situacao_financeira"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "mv_pedido_previsao_liberacao"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "pedidos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "v_pedidos_fila"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "v_pedidos_priorizados"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "v_simples_remessas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "v_transferencias_internas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_b2c_fila_alerta"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_b2c_fila_alerta_contagem"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_bonificacao_sem_registro"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_pedido"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_titulo"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_a_apurar"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_candidata"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_detalhe"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_vinculo_mesa"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_dossie_pedido"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_empenho_vivo"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_aguardando_pagamento"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_b2b_embarcado_sem_nf"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_b2b_embarcado_sem_nf"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_b2b_faturado_parado"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_b2b_faturado_parado"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_b2b_transporte_sem_noticia"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_b2b_transporte_sem_noticia"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_cobranca_materializar"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_marketplace_aguardando_nf"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_marketplace_rastreio_parado"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_mesa_sp_aguardando_nf"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_nf_fora_do_cd"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_foto_pedido_liberacao"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_foto_pedido_risco"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_foto_pedido_situacao_financeira"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_gestao_b2c_pedido"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_gestao_marketplace"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_gestao_pedidos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_mesa_comercial"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_mesa_entrega"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_mesa_sp_a_chegar"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_mesa_sp_quadro"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_orfa_candidata"
+            referencedColumns: ["sugestao_pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nfs_entrada_devolucao"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_oportunidades_comercial"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_oportunidades_comercial_contagem"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_aguardando_estoque"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_base"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_consolidavel"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_delta_snapshot"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_desfecho"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_destino_estoque"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_entrega"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_frete_real"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_haver_disponivel"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_liberacao_expedicao"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_origens"
+            referencedColumns: ["origem_pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_para_vinculo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_portao_regra"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_prova_pagamento"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_risco"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_situacao_financeira"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_tarefas"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedidos_export_comercial"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedidos_farol"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedidos_fila_lista"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedidos_incoerentes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedidos_marketplace"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pix_candidato_conciliacao"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_reembolso_loja"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_remessa_safra_titulos"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_transferencia_nf_sem_baixa"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_trs_nf_natureza_divergente"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_trs_transito_atrasado"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_validacao_cartao"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_direta_gestao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_xpm_ciclo"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_xpm_divergencia_estagio"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_xpm_expedicao"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_xpm_expedicao_lista"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_xpm_fase_verdade"
+            referencedColumns: ["pedido_id"]
+          },
+          {
+            foreignKeyName: "devolucao_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_xpm_risco_atraso"
+            referencedColumns: ["pedido_id"]
+          },
+        ]
       }
       vw_devolucao_retorno_pendente: {
         Row: {
@@ -149038,6 +149744,13 @@ export type Database = {
             columns: ["devolucao_id"]
             isOneToOne: false
             referencedRelation: "vw_devolucao_funil"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nf_devolucao_vinculo_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
             referencedColumns: ["id"]
           },
           {
@@ -183509,6 +184222,13 @@ export type Database = {
             foreignKeyName: "processo_caso_andamento_devolucao_id_fkey"
             columns: ["devolucao_id"]
             isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "processo_caso_andamento_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
             referencedRelation: "vw_devolucao_retorno_pendente"
             referencedColumns: ["devolucao_id"]
           },
@@ -187607,6 +188327,13 @@ export type Database = {
             columns: ["devolucao_id"]
             isOneToOne: false
             referencedRelation: "vw_devolucao_funil"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
+            columns: ["devolucao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_reenvio"
             referencedColumns: ["id"]
           },
           {
@@ -209874,6 +210601,10 @@ export type Database = {
         Returns: Json
       }
       fn_destino_pos_estoque: { Args: { p_pedido_id: string }; Returns: Json }
+      fn_devolucao_achar_pedido: {
+        Args: { p_nf_original_id: string; p_shopify_pedido_id: string }
+        Returns: string
+      }
       fn_devolucao_avaliar_encerramento: {
         Args: { p_devolucao_id: string }
         Returns: Json
@@ -209983,6 +210714,30 @@ export type Database = {
         Args: { p_devolucao_id: string }
         Returns: Json
       }
+      fn_devolucao_reembolso_executado: {
+        Args: { p_devolucao_id: string }
+        Returns: boolean
+      }
+      fn_devolucao_reenvio_exigir_pronta: {
+        Args: { p_devolucao_id: string }
+        Returns: undefined
+      }
+      fn_devolucao_reenvio_forcar: {
+        Args: { p_devolucao_id: string; p_motivo: string }
+        Returns: Json
+      }
+      fn_devolucao_reenvio_salvar_endereco: {
+        Args: { p_devolucao_id: string; p_endereco: Json }
+        Returns: Json
+      }
+      fn_devolucao_reenvio_substituir: {
+        Args: { p_devolucao_id: string; p_nf_id: string }
+        Returns: Json
+      }
+      fn_devolucao_reenvio_xpm_registrar: {
+        Args: { p_erro?: string; p_nf_id: string; p_ok: boolean }
+        Returns: Json
+      }
       fn_devolucao_resolver_nf_original: {
         Args: { p_pedido_id: string; p_shopify_pedido_id: string }
         Returns: string
@@ -210019,6 +210774,10 @@ export type Database = {
         Args: { p_devolucao_id: string }
         Returns: Json
       }
+      fn_devolucao_usa_motor_substituta: {
+        Args: { p_devolucao_id: string }
+        Returns: boolean
+      }
       fn_devolucao_vincular_ressarcimento: {
         Args: { p_devolucao_id: string; p_mov_id: string }
         Returns: Json
@@ -210051,6 +210810,7 @@ export type Database = {
       fn_edi_int: { Args: { s: string }; Returns: number }
       fn_edi_num: { Args: { casas: number; s: string }; Returns: number }
       fn_edi_txt: { Args: { s: string }; Returns: string }
+      fn_eh_admin_devolucao: { Args: { p_user?: string }; Returns: boolean }
       fn_eh_comprador: { Args: { p_user_id: string }; Returns: boolean }
       fn_eh_dia_util: { Args: { p_data: string }; Returns: boolean }
       fn_email_identifica_pessoa: {
@@ -214720,6 +215480,22 @@ export type Database = {
           p_nota?: string
           p_situacao: string
           p_user_id?: string
+        }
+        Returns: Json
+      }
+      trocar_desfecho_devolucao: {
+        Args: {
+          p_desfecho_novo: string
+          p_devolucao_id: string
+          p_motivo: string
+        }
+        Returns: Json
+      }
+      trocar_motivo_devolucao: {
+        Args: {
+          p_devolucao_id: string
+          p_justificativa: string
+          p_motivo_codigo: string
         }
         Returns: Json
       }

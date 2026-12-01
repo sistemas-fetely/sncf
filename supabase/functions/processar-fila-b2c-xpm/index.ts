@@ -71,6 +71,12 @@ Deno.serve(async (req) => {
             if (eLink) throw new Error(`ligar NF ao pedido: ${eLink.message}`);
           }
 
+          // REENVIO-B2C: NF de reenvio já nasce ligada ao pedido; o banco põe a NF na esteira da XPM e encerra a devolução.
+          if (item.nf_id) {
+            const { error: eReenvio } = await sb.rpc("fn_devolucao_reenvio_xpm_registrar", { p_nf_id: item.nf_id, p_ok: true });
+            if (eReenvio) throw new Error(`registrar reenvio da devolução: ${eReenvio.message}`);
+          }
+
           await sb
             .from("xpm_pedido_fila_b2c")
             .update({
@@ -93,6 +99,10 @@ Deno.serve(async (req) => {
               ultima_tentativa_em: new Date().toISOString(),
             })
             .eq("id", item.id);
+          if (item.nf_id) {
+            const { error: eReenvio } = await sb.rpc("fn_devolucao_reenvio_xpm_registrar", { p_nf_id: item.nf_id, p_ok: false, p_erro: msg });
+            if (eReenvio) console.error(`registrar erro do reenvio: ${eReenvio.message}`);
+          }
           resultado.erro++;
           resultado.detalhes.push({ nf_id: item.nf_id, pedido_id: item.pedido_id, erro: msg });
         }

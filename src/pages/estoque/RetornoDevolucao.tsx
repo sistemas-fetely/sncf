@@ -66,6 +66,7 @@ import { NaoEntregueControle, TitulosPedidoDevolucao, useEstadoNaoEntregue } fro
 import { linhaTrsRetorno, type TrsRetorno } from "@/lib/devolucao/trsRetorno";
 import { CorrecoesNfLista, contarCorrecoesAbertas, useCorrecoesNf } from "@/components/devolucao/CorrecoesNfLista";
 import { DEVOLUCAO_ATIVA, useDevolucoesVD } from "@/components/venda-direta/DevolucaoVendaDireta";
+import { AcoesAdminDevolucao, ReenvioPainel, SeloReenvio, useReenvios } from "@/components/devolucao/ReenvioDevolucao";
 import { BannerDivergenciaLoja, EditarDeclaracaoDialog, IconeDivergenciaLoja, podeEditarDeclaracao, type ItemDeclaracao } from "@/components/devolucao/EditarDeclaracaoDialog";
 
 type Funil = {
@@ -86,6 +87,7 @@ type Funil = {
   ressarcimento_mov_id: string | null;
   nf_vinculo_confirmado: boolean | null; nf_retorno_sugerida: string | null;
   nf_vinculo_sugerido_id: string | null; grau_sugerido?: string | null;
+  motivo_codigo?: string | null;
   desfecho: string | null; e_decisao_comercial: boolean | null; e_estoque_ajustado: boolean | null;
   refund_ok: boolean | null; refund_valor: number | null;
   recebido_em: string | null; criado_em: string | null; encerrado_em: string | null;
@@ -317,6 +319,8 @@ export default function RetornoDevolucao() {
       return new Map(((data ?? []) as TrsRetorno[]).map((r) => [r.id, r]));
     },
   });
+  // REENVIO-B2C: etapa do reenvio por devolução (vw_devolucao_reenvio).
+  const reenviosQ = useReenvios();
   const [acaoId, setAcaoId] = useState<string | null>(null);
   const acaoLinha = async (id: string, nome: string, args: Record<string, unknown>, msg: string) => {
     setAcaoId(id);
@@ -482,6 +486,8 @@ export default function RetornoDevolucao() {
                                   </div>
                                 </div>
                               )}
+                              <AcoesAdminDevolucao devolucao={{ id: d.id, numero: d.numero, canal: d.canal, desfecho: d.desfecho, motivo_codigo: d.motivo_codigo ?? null, encerrada: ["encerrada", "cancelada"].includes(d.status_efetivo ?? d.status ?? "") }} onMudou={invalidar} />
+                              {reenviosQ.data?.get(d.id) && <ReenvioPainel r={reenviosQ.data.get(d.id)!} onMudou={invalidar} />}
                               {d.canal === "site_sp" && <CancelamentoReembolsoPainel devolucaoId={d.id} aguardandoConferencia={!d.sem_retorno_fisico && !d.e4_conferida} />}
                               {mostrarRessarcimentoExtrato(d) && <RessarcimentoExtrato key={d.id} devolucaoId={d.id} movimentoId={d.ressarcimento_mov_id ?? null} valor={d.valor_credito} />}
                             </div>
@@ -744,6 +750,7 @@ export default function RetornoDevolucao() {
                           {d.canal === "site_sp" && <Badge variant="outline" className="font-normal">Site SP</Badge>}
                           <SeloProcessoTarefa tarefas={procPorCaso.get(`devolucao:${d.id}`) ?? []} />
                           {d.canal === "b2c" && <IconeDivergenciaLoja devolucaoId={d.id} />}
+                          <SeloReenvio r={reenviosQ.data?.get(d.id)} />
                         </div>
                         <div className="text-xs text-muted-foreground">Pedido {d.pedido_ref ?? "—"}{d.canal === "b2c" && blingNumerosQ.data?.get(d.id) && <span> · Bling nº {blingNumerosQ.data.get(d.id)}</span>}</div>
                       </TableCell>
