@@ -15,6 +15,7 @@ import { CodProduto } from "@/components/produto/CodProduto";
 import { Loader2, Upload, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { formatBRL, formatDateBR } from "@/lib/format-currency";
+import { EmitirNfBonificacaoDialog } from "./NfBonificacao";
 import { lerAcordos, lerListaConsignado } from "./acordos";
 import { escolhaCompleta, parametrosClassificacao, podeConfirmarNf, linhasPrevia, mensagemTrava, travasPrevia, type ClasseNfParceiro, type ItemNfParceiro, type PreviaNfParceiro } from "./nfParceiro";
 
@@ -28,6 +29,7 @@ export function NfParceiroDialog({ parceiroId, stageInicial, classeInicial, fech
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [classe, setClasse] = useState<ClasseNfParceiro>(classeInicial ?? "devolucao");
   const [centro, setCentro] = useState(""); const [acordo, setAcordo] = useState(""); const [acerto, setAcerto] = useState(""); const [motivo, setMotivo] = useState("");
+  const [lancBonificacao, setLancBonificacao] = useState<string | null>(null); const [emitir, setEmitir] = useState(false);
   const escolha = { stageId, classe, centro, acordo, acerto, motivo };
   const notas = useQuery({ queryKey: ["consignado-nf-parceiro-origens", parceiroId], queryFn: () => lerListaConsignado<Nota>((a, b) => (supabase as any).from("nfs_stage").select("id,nf_numero,nf_data_emissao,valor").eq("parceiro_id", parceiroId).eq("status", "nao_vinculada").order("nf_data_emissao", { ascending: false }).order("id").range(a, b)) });
   const opcoes = useQuery({ queryKey: ["consignado-nf-parceiro-destinos", parceiroId], enabled: passo === 2, queryFn: async () => {
@@ -64,11 +66,21 @@ export function NfParceiroDialog({ parceiroId, stageInicial, classeInicial, fech
     if (error) throw new Error(error.message);
     if (!podeConfirmarNf(data)) throw new Error(data?.erro ?? data?.error ?? data?.porque ?? (travasPrevia(data).map(mensagemTrava).join("; ") || "O banco não confirmou a classificação."));
     return data as PreviaNfParceiro;
-  }, onSuccess: async r => { await qc.invalidateQueries(); toast.success(r.mensagem ?? `NF classificada${r.unidades != null ? ` · ${r.unidades} unidades` : ""}${r.valor != null ? ` · ${formatBRL(r.valor)}` : ""}`); fechar(); }, onError: (e: Error) => toast.error(e.message) });
+  }, onSuccess: async r => { await qc.invalidateQueries(); toast.success(r.mensagem ?? `NF classificada${r.unidades != null ? ` · ${r.unidades} unidades` : ""}${r.valor != null ? ` · ${formatBRL(r.valor)}` : ""}`);
+    if (classe !== "bonificacao") { fechar(); return; }
+    const { data, error } = await (supabase as any).from("consignado_acordo_lancamento").select("id").eq("nfs_stage_id", stageId).eq("tipo", "produto").eq("status", "efetivado").is("nf_bonificacao_id", null).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+    if (error) { toast.error(error.message); fechar(); return; }
+    if (data?.id) setLancBonificacao(data.id); else fechar();
+  }, onError: (e: Error) => toast.error(e.message) });
   const ocupado = upload.isPending || confirmar.isPending;
   const travas = [...(resolucao.data?.nao ?? []), ...travasPrevia(previa.data)];
   const linhas = previa.data ? linhasPrevia(previa.data, resolucao.data?.itens ?? []) : resolucao.data?.itens ?? [];
   const erro = notas.error ?? opcoes.error ?? resolucao.error ?? previa.error ?? saldos.error;
+  if (emitir && lancBonificacao) return <EmitirNfBonificacaoDialog lancamentoId={lancBonificacao} fechar={fechar} />;
+  if (lancBonificacao) return <Dialog open onOpenChange={v => { if (!v) fechar(); }}><DialogContent className="sm:max-w-md">
+    <DialogHeader><DialogTitle>Bonificação lançada</DialogTitle><DialogDescription>A baixa de estoque no parceiro foi feita. Falta a NF de bonificação da Fetely.</DialogDescription></DialogHeader>
+    <DialogFooter><Button variant="outline" onClick={fechar}>Depois</Button><Button onClick={() => setEmitir(true)}>Emitir NF de bonificação agora</Button></DialogFooter>
+  </DialogContent></Dialog>;
   return <Dialog open onOpenChange={v => { if (!v && !ocupado) fechar(); }}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
     <DialogHeader><DialogTitle>Lançar NF do parceiro</DialogTitle><DialogDescription>{passo === 1 ? "1 · Origem" : `2 · Classificação${resolucao.data ? ` · NF ${resolucao.data.nf_numero}` : ""}`}</DialogDescription></DialogHeader>
     {passo === 1 ? <div className="space-y-4">

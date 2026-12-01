@@ -18,12 +18,13 @@ import { cn } from "@/lib/utils";
 import { AcordoDialog, LancamentoAcordoDialog } from "./AcordoDialogs";
 import { AbaterTituloAcordoDialog } from "./AbaterTituloAcordoDialog";
 import { NfParceiroDialog } from "./NfParceiroDialog";
+import { NfBonificacaoLancamento } from "./NfBonificacao";
 import { totaisLancamentosPorAcordo, conferirRespostaAcordo, lerAcordos, lerListaConsignado, tiposAcordo, tiposLancamento, type AcordoSaldo } from "./acordos";
 import { lancamentoSemTitulo, podeAbaterLancamento, podeCancelarLancamento } from "./acordoComplemento";
 
 const rotulosStatusLancamento: Record<string, string> = { lancado: "a abater", abatido: "abatido", efetivado: "baixa de estoque", cancelado: "cancelado" };
 
-interface Lancamento { id: string; acordo_id: string; data: string; tipo: string; descricao: string; valor: number; nfs_stage_id: string | null; status: string; acerto_id: string | null }
+interface Lancamento { id: string; acordo_id: string; data: string; tipo: string; descricao: string; valor: number; nfs_stage_id: string | null; status: string; acerto_id: string | null; nf_bonificacao_id: string | null }
 
 export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: string; abrirAcerto: (id: string) => void }) {
   const qc = useQueryClient();
@@ -50,7 +51,7 @@ export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: str
   const lancamentosQ = useQuery({
     queryKey: ["consignado-acordo-lancamentos", parceiroId, (q.data ?? []).map(a => a.acordo_id)], enabled: !!q.data?.length,
     queryFn: () => lerListaConsignado<Lancamento>((inicio, fim) => (supabase as any)
-      .from("consignado_acordo_lancamento").select("id,acordo_id,data,tipo,descricao,valor,nfs_stage_id,status,acerto_id,consignado_acordo!inner(parceiro_id)")
+      .from("consignado_acordo_lancamento").select("id,acordo_id,data,tipo,descricao,valor,nfs_stage_id,status,acerto_id,nf_bonificacao_id,consignado_acordo!inner(parceiro_id)")
       .eq("consignado_acordo.parceiro_id", parceiroId).order("data", { ascending: false }).order("id").range(inicio, fim)),
   });
   const nomeAcordo = new Map((q.data ?? []).map(a => [a.acordo_id, a.descricao]));
@@ -114,7 +115,7 @@ export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: str
             <TableCell data-label="Descrição" className="break-words text-xs">{l.descricao}</TableCell>
             <TableCell data-label="Valor" className="text-right text-xs tabular-nums">{formatBRL(l.valor)}</TableCell>
             <TableCell data-label="Status"><Badge variant="outline" className={cn("text-xs whitespace-normal", l.status === "efetivado" && "border-consignado-bonificacao/40 bg-consignado-bonificacao/10 text-consignado-bonificacao")}>{rotulosStatusLancamento[l.status] ?? l.status}</Badge></TableCell>
-            <TableCell>{(podeAbaterLancamento(l) || podeCancelarLancamento(l)) && <div className="flex flex-wrap items-center gap-1">{podeAbaterLancamento(l) && <Button variant="outline" size="sm" className="h-auto whitespace-normal text-xs" disabled={!permitido} onClick={() => setAbater(l)}>Abater em título</Button>}{podeCancelarLancamento(l) && <Button variant="ghost" size="icon" disabled={!permitido} title="Cancelar lançamento" aria-label={`Cancelar lançamento ${l.descricao}`} onClick={() => { setCancelar(l); setMotivo(""); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</div>}</TableCell>
+            <TableCell>{l.tipo === "produto" && l.status === "efetivado" && <NfBonificacaoLancamento lancamentoId={l.id} nfId={l.nf_bonificacao_id} />}{(podeAbaterLancamento(l) || podeCancelarLancamento(l)) && <div className="flex flex-wrap items-center gap-1">{podeAbaterLancamento(l) && <Button variant="outline" size="sm" className="h-auto whitespace-normal text-xs" disabled={!permitido} onClick={() => setAbater(l)}>Abater em título</Button>}{podeCancelarLancamento(l) && <Button variant="ghost" size="icon" disabled={!permitido} title="Cancelar lançamento" aria-label={`Cancelar lançamento ${l.descricao}`} onClick={() => { setCancelar(l); setMotivo(""); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</div>}</TableCell>
           </TableRow>)}
         </TableBody></Table>
         <div className="space-y-1 border-t border-border p-3 text-xs">{q.data.filter(a => !selecionado || a.acordo_id === selecionado.acordo_id).map(a => <div key={a.acordo_id} className="flex flex-wrap justify-between gap-2"><span className="break-words">{a.descricao}</span><span className="tabular-nums">Total {formatBRL(totaisAcordo[a.acordo_id] ?? 0)} · Teto disponível {formatBRL(a.teto_disponivel)}</span></div>)}</div>

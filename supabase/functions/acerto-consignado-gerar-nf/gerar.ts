@@ -2,7 +2,8 @@ import { payloadTrs, type DadosTrs, type CriterioNfDireta } from "../_shared/nf-
 import Decimal from "npm:decimal.js@10.6.0";
 
 export type Acerto = { id: string; numero: string; competencia: string; status: string; consignado_modelo: string; pedido_sintetico_id: string | null; nf_id: string | null; valor_total: number; parceiro_id: string };
-export type Remessa = { numero: string | null; emitente_cnpj: string | null; itens_json: unknown };
+import { ehRemessa, centroDasRemessas, type Remessa } from "../_shared/consignado/remessa.ts";
+export { ehRemessa, centroDasRemessas, type Remessa };
 // NF-e totaliza os produtos em centavos por linha, sem reduzir o preço FIFO.
 export function valorEsperadoAcerto(itens: DadosTrs["itens"]): number {
   return itens.reduce((total, item) => total.plus(new Decimal(item.quantidade).times(item.valor).toDecimalPlaces(2, Decimal.ROUND_HALF_UP)), new Decimal(0)).toNumber();
@@ -17,13 +18,6 @@ export function recusaAcerto(a: Acerto, nfNumero?: string | null): string | null
   if (a.consignado_modelo !== "consignacao_fiscal") return "NF de venda do acerto disponível apenas para consignação fiscal.";
   if (!a.pedido_sintetico_id) return "Acerto sem pedido sintético — nada foi criado.";
   return null;
-}
-export function ehRemessa(n: Remessa): boolean {
-  return Array.isArray(n.itens_json) && n.itens_json.some(i => i && typeof i === "object" && ["5917", "6917"].includes(String(i.cfop).replace(/\D/g, "")));
-}
-export function centroDasRemessas(remessas: Remessa[], centros: { codigo: string; cnpj_emitente: string | null }[]): string {
-  const documento = remessas.find(ehRemessa)?.emitente_cnpj?.replace(/\D/g, "");
-  return (documento ? centros.find(c => c.cnpj_emitente?.replace(/\D/g, "") === documento)?.codigo : null) ?? "XPM-SC";
 }
 export function dadosAcerto(a: Acerto, d: Pick<DadosTrs, "naturezaId" | "lojaId" | "contato" | "itens">, remessas: Remessa[]): DadosTrs & { valorEsperado: number } {
   const documento = d.contato.numeroDocumento.replace(/\D/g, "");

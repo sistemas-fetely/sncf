@@ -30284,6 +30284,90 @@ export type Database = {
           },
         ]
       }
+      consignado_bonificacao_nf: {
+        Row: {
+          atualizado_em: string
+          bling_nfe_id: number | null
+          criado_em: string
+          erro: string | null
+          lancamento_id: string
+          natureza_conferida: boolean
+          numero: string | null
+          referencia: string
+          status: string
+          tentativas: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          bling_nfe_id?: number | null
+          criado_em?: string
+          erro?: string | null
+          lancamento_id: string
+          natureza_conferida?: boolean
+          numero?: string | null
+          referencia: string
+          status: string
+          tentativas?: number
+        }
+        Update: {
+          atualizado_em?: string
+          bling_nfe_id?: number | null
+          criado_em?: string
+          erro?: string | null
+          lancamento_id?: string
+          natureza_conferida?: boolean
+          numero?: string | null
+          referencia?: string
+          status?: string
+          tentativas?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consignado_bonificacao_nf_lancamento_id_fkey"
+            columns: ["lancamento_id"]
+            isOneToOne: true
+            referencedRelation: "consignado_acordo_lancamento"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      consignado_bonificacao_nf_config: {
+        Row: {
+          atualizado_em: string
+          gera_nf: boolean
+          id: boolean
+          natureza_operacao_id: string
+          observacao: string | null
+          transmite_automatico: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          gera_nf?: boolean
+          id?: boolean
+          natureza_operacao_id: string
+          observacao?: string | null
+          transmite_automatico?: boolean
+        }
+        Update: {
+          atualizado_em?: string
+          gera_nf?: boolean
+          id?: boolean
+          natureza_operacao_id?: string
+          observacao?: string | null
+          transmite_automatico?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consignado_bonificacao_nf_config_natureza_operacao_id_fkey"
+            columns: ["natureza_operacao_id"]
+            isOneToOne: false
+            referencedRelation: "naturezas_operacao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       consignado_ciclo: {
         Row: {
           centro_id: string
@@ -211129,6 +211213,10 @@ export type Database = {
         Returns: Json
       }
       fn_nf_cartao_vincular: { Args: { p_dry_run?: boolean }; Returns: Json }
+      fn_nf_e_bonificacao_consignado: {
+        Args: { p_bling_id: string; p_numero_pedido_loja: string }
+        Returns: boolean
+      }
       fn_nf_eh_venda: { Args: { p_nf_id: string }; Returns: boolean }
       fn_nf_estado_terminal: { Args: { p_nf_id: string }; Returns: string }
       fn_nf_estornar_estoque: {
