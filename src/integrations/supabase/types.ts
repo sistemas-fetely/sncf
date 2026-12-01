@@ -163888,6 +163888,13 @@ export type Database = {
           eh_final: boolean | null
           encerrado_em: string | null
           encerrado_motivo: string | null
+          end_bairro: string | null
+          end_cep: string | null
+          end_cidade: string | null
+          end_complemento: string | null
+          end_logradouro: string | null
+          end_numero: string | null
+          end_uf: string | null
           entrega_declarada_em: string | null
           entrega_fonte: string | null
           entrega_prevista: string | null
@@ -209199,6 +209206,10 @@ export type Database = {
           assinatura: string
           total: number
         }[]
+      }
+      fn_b2c_corrigir_endereco_xpm: {
+        Args: { p_endereco: Json; p_motivo: string; p_pedido_id: string }
+        Returns: Json
       }
       fn_b2c_declarar_entrega: {
         Args: { p_data?: string; p_motivo: string; p_order_name: string }

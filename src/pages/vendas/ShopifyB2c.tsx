@@ -5,7 +5,8 @@ import { useFocoAoVoltar } from "@/lib/navegacao/useFocoAoVoltar";
 import { useRestaurarScroll } from "@/lib/navegacao/useRestaurarScroll";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { AlertTriangle, Ban, Copy, ExternalLink, Loader2, RotateCcw } from "lucide-react";
+import { AlertTriangle, Ban, Copy, ExternalLink, Loader2, MapPin, RotateCcw } from "lucide-react";
+import { CorrigirEnderecoXpmDialog } from "@/components/vendas/CorrigirEnderecoXpmDialog";
 import { DeclararCancelamentoDialog } from "@/components/devolucao/DeclararCancelamentoDialog";
 import { useNivel } from "@/hooks/useNivel";
 import { toast } from "sonner";
@@ -328,6 +329,7 @@ export default function ShopifyB2c() {
   const [reprocesso, setReprocesso] = useState<PedidoB2cRow[] | null>(null);
   const [motivoReprocesso, setMotivoReprocesso] = useState("");
   const [reprocessando, setReprocessando] = useState(false);
+  const [corrigirEndereco, setCorrigirEndereco] = useState<PedidoB2cRow | null>(null);
 
   const ordenarPor = (coluna: ColunaB2c) => {
     const atual = ordenacao;
@@ -499,7 +501,7 @@ export default function ShopifyB2c() {
   // fila se atualiza sozinha; ocupado → só uma pílula avisa, nada muda debaixo dele.
   const ocioso = useOciosidade(5000);
   const ocupado =
-    selecionado !== null || marcados.size > 0 || confirmacao !== null || reprocesso !== null || trocaCd !== null;
+    selecionado !== null || marcados.size > 0 || confirmacao !== null || reprocesso !== null || trocaCd !== null || corrigirEndereco !== null;
   const emAndamento = useRef(false);
   const ultimoAuto = useRef(0);
   const [falhouAtualizar, setFalhouAtualizar] = useState(false);
@@ -1561,6 +1563,21 @@ export default function ShopifyB2c() {
                                     <TooltipContent>Cancelar / Devolver</TooltipContent>
                                   </Tooltip>
                                 )}
+                                {p.bloqueio_motivo !== null && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <span>
+                                        <Button size="icon" variant="ghost" className="h-7 w-7"
+                                          disabled={carregandoPermFila || !podeDevolverFila || !p.pedido_id}
+                                          aria-label={`Corrigir endereço do pedido ${p.order_name ?? ""} e reenviar à XPM`}
+                                          onClick={() => setCorrigirEndereco(p)}>
+                                          <MapPin className="h-3.5 w-3.5" />
+                                        </Button>
+                                      </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{carregandoPermFila ? "Verificando permissão…" : !podeDevolverFila ? "Sem permissão para devolver pedidos à fila" : !p.pedido_id ? "Pedido não encontrado no SNCF" : "Corrigir endereço e reenviar à XPM"}</TooltipContent>
+                                  </Tooltip>
+                                )}
                                 {podeReprocessar(p) && (
                                    <Tooltip>
                                      <TooltipTrigger asChild>
@@ -1724,6 +1741,11 @@ export default function ShopifyB2c() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {corrigirEndereco && (
+        <CorrigirEnderecoXpmDialog pedido={corrigirEndereco} permitido={!carregandoPermFila && podeDevolverFila}
+          onFechar={() => setCorrigirEndereco(null)} atualizarFila={atualizarFila} />
+      )}
 
       <DeclararCancelamentoDialog
         pedidoId={cancelarPedidoId ?? undefined}

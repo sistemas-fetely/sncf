@@ -1023,6 +1023,13 @@
       "when": 1796162818790,
       "tag": "0145_catalogo_descricao_comercial_integral",
       "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796163253802,
+      "tag": "0146_b2c_corrigir_endereco_xpm",
+      "breakpoints": true
     }
   ]
 }

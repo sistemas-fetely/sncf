@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- B2C XPM address correction sends only changed fields through one permission-guarded transactional RPC; the existing XPM payload alone validates before audit/requeue, so customer records and unrelated delivery attributes remain untouched and UI counters never authorize submission.
 - Commercial catalog descriptions use verbatim comparison values and the existing Product/FOP application path; the catalog mirror preserves nonempty text without trimming, because ML cleanup must never rewrite the source or change destination distribution.
 - Partner consignment NFs enter only through the statement dialog: user-JWT RPCs own classification and live stock checks, while a protected PDF ingestion RPC and Qive share document-identity locking and EAN enrichment; never duplicate classification rules or modify the legacy return RPC to hide source incompatibilities.
 - Authorized Resend dispatchers share a pure key helper: record namespace + final-subject SHA-256 (16 hex) + queue attempt, or a timestamp captured when the pending send is queued; transactional normalization is scoped to billing/boleto/accountant templates so unrelated emails and send behavior remain unchanged.
