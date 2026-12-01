@@ -1,16 +1,17 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
 import { CAB_VELA, CAT_VELA, modeloVela } from "./fixture.ts";
 import { escreverModelo, lerModelo, nomeArquivoAnuncioNovo } from "./modelo.ts";
 import { casarColuna, corVariacao, fotosDoProduto, montarLinhas, type Atributo, type Produto } from "./regras.ts";
 import { titulosDosProdutos } from './titulos.ts';
 import { familiasPorTitulo, ordenarCores } from './familias.ts';
+import { anuncioCasaProduto } from './codigos.ts';
 
 const mapa: Atributo[] = JSON.parse(Deno.readTextFileSync(new URL("./mapa_vela.fixture.json", import.meta.url)));
 const midias = JSON.parse(Deno.readTextFileSync(new URL("./midias_01001.fixture.json", import.meta.url)));
 // 01001 como está no banco em 29/11/2026 (sncf_produtos + vw_ml_ficha_produto + vw_preco_canal + produto_midia).
 const p01001: Produto = {
-  cod_cadastro: "01001", sku: "VNRSL.FG.5.1", grupo: "Vela", tipo: "Numérica", categoria_path: CAT_VELA,
+  cod_cadastro: "01001", sku: "VNRSL.FG.5.1", codigo_externo: "VNRSL.FG.5.1", grupo: "Vela", tipo: "Numérica", categoria_path: CAT_VELA,
   nome_operacional: "Vela Frost Glow Nº 1, cor Plain Pink, 5 cm (1un.)", nome_comercial: "Vela Frost Glow Nº 1, cor Plain Pink, 5 cm (1un.)", colecao: "Frost Glow", linha: "Lumier", cor: "Rosa", qtd_kit: 1, tamanho_numero: "5 cm",
   largura_cm: 4.2, altura_cm: 10.5, profundidade_cm: 1.4, peso_g: 15.4,
   valores: { "Cor": "Rosa", "SKU": "VNRSL.FG.5.1", "Set": "Não", "Base": "Não", "Forma": "Número", "Linha": "Lumier", "Marca": "FETELY", "Altura": "5", "Modelo": "Frost Glow", "Estoque": "1", "Material": "Cera", "Condição": "Novo", "Quantidade": "1", "Custo de envio": "Por conta do comprador", "Forma de envio": "Mercado Envios", "Tipo de produto": "Vela", "Formato de venda": "Unidade", "Tipo de garantia": "Garantia do vendedor", "Tempo de garantia": "30", "Unidade de Altura": "cm", "Retirar pessoalmente": "Não aceito", "Quantidade de unidades": "1", "Código universal de produto": "0631911275043", "Unidade de Tempo de garantia": "dias", "Varia por: Nome comercial da cor": "Plain Pink" },
@@ -23,6 +24,26 @@ Deno.test("modelo: linha 1 = categoria, linha 3 = cabeçalho (1ª linha), linha 
   assertEquals(aba.nome, "Velas"); assertEquals(aba.categoria, CAT_VELA);
   assertEquals(aba.colunas.find((c) => c.col === "C")?.cabecalho, "Código universal de produto");
   assert(aba.colunas.find((c) => c.cabecalho === "Título")!.obrigatoria);
+});
+
+for (const codigo of ['VNRSL.FG.5.1', '01001']) {
+  Deno.test(`SKU ML: ${codigo === p01001.sku ? 'legado codigo_externo = sku' : 'novo codigo_externo = cod_cadastro'}`, () => {
+    const p = { ...p01001, codigo_externo: codigo };
+    const [aba] = lerModelo(modeloVela());
+    const coluna = aba.colunas.find(c => c.cabecalho === 'SKU');
+    if (!coluna) throw new Error('Coluna SKU ausente');
+    const linhas = montarLinhas(p, aba, mapa, tipos);
+    assertEquals(linhas.map(l => l.valores.get(coluna.col)), [codigo, codigo]);
+    const xml = strFromU8(unzipSync(escreverModelo(modeloVela(), new Map([[aba.nome, linhas.map(l => l.valores)]]), [aba.nome]))[aba.path]);
+    assert(xml.includes(`<t xml:space="preserve">${codigo}</t>`));
+    assertEquals(anuncioCasaProduto(codigo, p), true);
+    assertEquals(anuncioCasaProduto(p.sku, p), true);
+    assertEquals(anuncioCasaProduto('OUTRO', p), false);
+  });
+}
+Deno.test('SKU ML vazio é recusado sem fallback para SKU/cadastro', () => {
+  const [aba] = lerModelo(modeloVela());
+  assertThrows(() => montarLinhas({ ...p01001, codigo_externo: ' ' }, aba, mapa, tipos), Error, 'sem codigo_externo');
 });
 
 Deno.test("casar coluna: igualdade vence 'começa com'; categoria vence '*'", () => {

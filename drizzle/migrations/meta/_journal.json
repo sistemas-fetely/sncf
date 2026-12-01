@@ -1051,6 +1051,13 @@
       "when": 1796166878321,
       "tag": "0149_reenvio_b2c_escolha_cd",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796167406313,
+      "tag": "0150_ml_anuncio_codigo_externo",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- Bling code swaps use a pure direction selector with source validation on fresh GET; ML output requires the shared external-code guard while mirror reads and eligibility accept both identities, so legacy cards remain readable without writing internal SKUs.
 - B2C resend CD selection uses audited permission-guarded RPCs and live available stock as advice; issuer routing is configured per CD, while remote draft deletion shares the NF edge and a service-only lease before clearing local references to prevent duplicate generation.
 - Bling product sync shares one ordered exact-code list for resolution and confirmation in every action; canonical/cache IDs accept any list member, ordered searches reject duplicates, and resolution records the matched code without renaming cards.
 - Substitute-NF recipients use nullable scalars and the return partner then order partner, falling back to the original NF contact; isolated SQL tests preserve retry gates and never generate fiscal documents.

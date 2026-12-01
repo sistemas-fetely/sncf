@@ -5,6 +5,7 @@ import type { AbaModelo, Valor } from "./modelo.ts";
 import { tituloIndividual, bloqueioTitulo } from './titulos.ts';
 import { selecionarFotos } from './fotos.ts';
 import { descricaoMl, limparDescricaoMl } from '../_shared/ml/descricao.ts';
+import { exigirCodigoExterno } from '../_shared/produto-codigo.ts';
 export { descricaoPadrao, descricaoMl } from '../_shared/ml/descricao.ts';
 export { fotosDoProduto, FOTOS_MAX, FOTO_LARGURA_MIN } from './fotos.ts';
 
@@ -17,7 +18,7 @@ export interface Atributo { categoria_path: string; coluna: string; fonte: "fixo
 export interface Midia { tipo: string; vinculo: string | null; principal: boolean | null; ordem: number | null; url_fonte: string | null; largura_px: number | null; ativo: boolean; canais: string[] | null }
 export interface Medida { largura_cm: number | null; altura_cm: number | null; comprimento_cm: number | null; peso_kg: number | null }
 export interface Produto {
-  cod_cadastro: string; sku: string; grupo: string | null; tipo: string | null; categoria_path: string;
+  cod_cadastro: string; sku: string; codigo_externo?: string | null; grupo: string | null; tipo: string | null; categoria_path: string;
   nome_comercial: string | null; nome_operacional?: string | null; nome_comercial_ml?: string | null; agrupamento_meli?: boolean | null; cor_nome?: string | null; estampa?: string | null; descricao_produto?: string | null; descricao_tecnica?: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
   largura_cm: number | null; altura_cm: number | null; profundidade_cm: number | null; peso_g: number | null; fase_sncf?: string | null;
   valores: Record<string, string | null>; canais: Record<string, number | null>; preco_manual: number | null;
@@ -107,8 +108,10 @@ export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos
         } else v = p.valores[a.coluna] ?? null;
       } else if (a && a.fonte !== "vazio") v = p.valores[a.coluna] ?? null;
       // Override only the mapped variation column; the separate Cor attribute remains unchanged.
+      // SKU de saída é código externo, mesmo quando o mapa/view legado ainda entrega SKU interno.
+      if (norm(c.cabecalho.split(/\r?\n/)[0]) === 'sku') v = exigirCodigoExterno(p.sku, p.codigo_externo);
       if (a?.fonte === 'campo' && a.valor === 'cor_nome' && norm(a.coluna).startsWith('varia por:') && ed.variacao !== undefined) v = ed.variacao;
-      if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) && a?.fonte !== "campo") v = Number(v);
+      if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) && a?.fonte !== "campo" && norm(c.cabecalho.split(/\r?\n/)[0]) !== 'sku') v = Number(v);
       if (v != null && v !== "") valores.set(c.col, v);
       else if (c.obrigatoria && !FISCAL.test(c.cabecalho)) bloqueios.push(`falta ${c.cabecalho} na categoria ${aba.categoria}`);
     }
