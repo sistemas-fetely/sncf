@@ -4,6 +4,7 @@
 //   linha bloqueada, preenche o mesmo modelo (linhas 1–8 intactas) e grava a trilha ml_anuncio_novo_geracao.
 // Uso único: o hash do modelo é UNIQUE na trilha — um modelo baixado gera uma vez.
 // ignorar_anuncios_existentes (default false): reset do catálogo ignora os espelhos apenas na elegibilidade.
+// Cor do nome comercial diferente de cor_nome: aviso informativo, nunca bloqueia nem muda o agrupamento.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
@@ -15,6 +16,7 @@ import { variacoesPorFamilia } from './variacoes.ts';
 import { familiasPorTitulo, ordenarCores, chaveFamilia } from "./familias.ts";
 import { carregarElegiveis, auditoriaReset, type Elegivel } from './elegibilidade.ts';
 import { titulosDosProdutos, identidadeFamilia, bloqueiosAgrupamentoNao } from './titulos.ts';
+import { avisoCor } from './aviso-cor.ts';
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const Body = z.object({
@@ -157,6 +159,7 @@ Deno.serve(async (req) => {
     // Agrupamento Meli = Não com título igual ao de outro elegível: o ML juntaria sozinho, então bloqueia.
     const bloqueioNao = bloqueiosAgrupamentoNao(produtos, titulosEfetivos);
     const juntarBloqueio = (...b: (string | undefined)[]) => b.filter(Boolean).join('; ') || undefined;
+    const avisosCor = new Map(produtos.map(p => [p.sku, avisoCor(p)]));
 
     if (acao === "previa") {
       const linhas = produtos.map((p) => {
@@ -168,7 +171,7 @@ Deno.serve(async (req) => {
         const ls = montarLinhas(p, aba, mapa, tipos, { titulo: parsed.data.agrupar_por_cor ? agrupado.titulo : individual.titulo, titulo_bloqueio: juntarBloqueio(parsed.data.agrupar_por_cor ? agrupado.bloqueio : individual.bloqueio, bloqueioNao.get(p.sku)), variacao: variacao?.valor });
         const fotos = selecionarFotos(p);
         return { sku: p.sku, cod_cadastro: p.cod_cadastro, nome_comercial: p.nome_comercial, nome_operacional: p.nome_operacional ?? null, categoria_path: p.categoria_path, aba: aba.nome,
-          titulo: individual.titulo, titulo_origem: individual.origem, titulo_sem_cor: agrupado.titulo, titulo_familia_base: identidadeFamilia(p), titulo_familia_origem: agrupado.origem, titulo_familia_aviso: agrupado.aviso, ...camposVariacao(p), cor_variacao: variacao?.valor ?? null, variacao_fonte: variacao?.fonte ?? 'cor_nome', foto_url: fotos.urls[0] ?? null, foto_origem: fotos.origem,
+          titulo: individual.titulo, titulo_origem: individual.origem, titulo_sem_cor: agrupado.titulo, titulo_familia_base: identidadeFamilia(p), titulo_familia_origem: agrupado.origem, titulo_familia_aviso: agrupado.aviso, aviso_cor: avisosCor.get(p.sku) ?? null, ...camposVariacao(p), cor_variacao: variacao?.valor ?? null, variacao_fonte: variacao?.fonte ?? 'cor_nome', foto_url: fotos.urls[0] ?? null, foto_origem: fotos.origem,
           descricao: descricaoMl(p).texto, descricao_origem: descricaoMl(p).origem, fotos: fotos.urls.length, pausar_apos_importar: pausar.has(p.sku),
           precos: Object.fromEntries(ls.map((l) => [l.tipo.slug, l.preco])), bloqueios: [...new Set(ls.flatMap((l) => l.bloqueios))] };
       }).sort((a, b) => a.cod_cadastro.localeCompare(b.cod_cadastro));
@@ -203,7 +206,7 @@ Deno.serve(async (req) => {
       for (const l of [...ls].sort((a, b) => a.tipo.texto.localeCompare(b.tipo.texto, 'pt-BR'))) {
         porAba.set(aba.nome, [...(porAba.get(aba.nome) ?? []), l.valores]);
         trilha.push({ ...auditoria, cod_cadastro: p.cod_cadastro, sku: p.sku, categoria_path: p.categoria_path, aba: aba.nome, titulo: it.titulo,
-          familia: parsed.data.agrupar_por_cor ? chaveFamilia(it) : null, tipo_anuncio: l.tipo.texto, canal: l.tipo.slug, pausar_apos_importar: pausar.has(p.sku), preco: l.preco, linha: 8 + (porAba.get(aba.nome)?.length ?? 0) });
+          familia: parsed.data.agrupar_por_cor ? chaveFamilia(it) : null, aviso_cor: avisosCor.get(p.sku) ?? null, tipo_anuncio: l.tipo.texto, canal: l.tipo.slug, pausar_apos_importar: pausar.has(p.sku), preco: l.preco, linha: 8 + (porAba.get(aba.nome)?.length ?? 0) });
       }
     }
     if (recusas.length) return json({ ok: false, erro: `Linhas bloqueadas — nada foi gerado: ${recusas.slice(0, 15).join(" | ")}${recusas.length > 15 ? " …" : ""}` }, 400);
