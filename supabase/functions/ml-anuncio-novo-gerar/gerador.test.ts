@@ -13,7 +13,7 @@ const p01001: Produto = {
   cod_cadastro: "01001", sku: "VNRSL.FG.5.1", grupo: "Vela", tipo: "Numérica", categoria_path: CAT_VELA,
   nome_operacional: "Vela Frost Glow Nº 1, cor Plain Pink, 5 cm (1un.)", nome_comercial: "Vela Frost Glow Nº 1, cor Plain Pink, 5 cm (1un.)", colecao: "Frost Glow", linha: "Lumier", cor: "Rosa", qtd_kit: 1, tamanho_numero: "5 cm",
   largura_cm: 4.2, altura_cm: 10.5, profundidade_cm: 1.4, peso_g: 15.4,
-  valores: { "Cor": "Rosa", "SKU": "VNRSL.FG.5.1", "Set": "Não", "Base": "Não", "Forma": "Número", "Linha": "Lumier", "Marca": "FETELY", "Altura": "5", "Modelo": "Frost Glow", "Estoque": "1", "Material": "Cera", "Condição": "Novo", "Quantidade": "1", "Custo de envio": "Por conta do comprador", "Forma de envio": "Mercado Envios", "Tipo de produto": "Vela", "Formato de venda": "Unidade", "Tipo de garantia": "Garantia do vendedor", "Tempo de garantia": "30", "Unidade de Altura": "cm", "Retirar pessoalmente": "Concordo", "Quantidade de unidades": "1", "Código universal de produto": "0631911275043", "Unidade de Tempo de garantia": "dias", "Varia por: Nome comercial da cor": "Plain Pink" },
+  valores: { "Cor": "Rosa", "SKU": "VNRSL.FG.5.1", "Set": "Não", "Base": "Não", "Forma": "Número", "Linha": "Lumier", "Marca": "FETELY", "Altura": "5", "Modelo": "Frost Glow", "Estoque": "1", "Material": "Cera", "Condição": "Novo", "Quantidade": "1", "Custo de envio": "Por conta do comprador", "Forma de envio": "Mercado Envios", "Tipo de produto": "Vela", "Formato de venda": "Unidade", "Tipo de garantia": "Garantia do vendedor", "Tempo de garantia": "30", "Unidade de Altura": "cm", "Retirar pessoalmente": "Não aceito", "Quantidade de unidades": "1", "Código universal de produto": "0631911275043", "Unidade de Tempo de garantia": "dias", "Varia por: Nome comercial da cor": "Plain Pink" },
   canais: { ml_classico: 10.59, ml_premium: 11.09 }, preco_manual: null, midias, medida_ref: null,
 };
 const tipos = [{ slug: "ml_classico", texto: "Clássico" }, { slug: "ml_premium", texto: "Premium" }];
@@ -44,7 +44,7 @@ Deno.test("01001 mantém os atributos aprovados e usa preço do site e foto da v
   assertEquals(v("Altura"), 5); assertEquals(v("Unidade de Altura"), "cm");
   assertEquals(v("Marca"), "FETELY"); assertEquals(v("Modelo"), "Frost Glow");
   assertEquals(v("Tempo de garantia"), 30); assertEquals(v("Unidade de Tempo de garantia"), "dias");
-  assertEquals(v("Forma de envio"), "Mercado Envios"); assertEquals(v("Retirar pessoalmente"), "Concordo");
+  assertEquals(v("Forma de envio"), "Mercado Envios"); assertEquals(v("Retirar pessoalmente"), "Não aceito");
   assertEquals(v("Tipo de anúncio"), "Clássico"); assertEquals(v("Tipo de anúncio", ls[1]), "Premium");
   assertEquals(v("Preço [R$]"), 10.59); assertEquals(v("Preço [R$]", ls[1]), 11.09);
   assertEquals([v("Largura (cm)"), v("Altura (cm)"), v("Profundidade (cm)"), v("Peso físico (kg)")], [5, 11, 2, 0.016]);
@@ -134,4 +134,15 @@ Deno.test('casamento: exato e primeira linha; prefixo ambíguo ou outro campo se
   assertEquals(casarColuna('Quantidade de caracteres', CAT_VELA, mapa), null);
   assertEquals(casarColuna('Quantidade (un.)', CAT_VELA, mapa, ['Quantidade (un.)', 'Quantidade de caracteres']), null);
   assertEquals(casarColuna('Quantidade (un.)', CAT_VELA, mapa), mapa.find(a => a.coluna === 'Quantidade'));
+});
+
+Deno.test("descrição: catálogo limpo para o ML vence o texto padrão; edição também é limpa", () => {
+  const [aba] = lerModelo(modeloVela());
+  const col = aba.colunas.find((c) => c.cabecalho === "Descrição")!.col;
+  const cat = montarLinhas({ ...p01001, descricao_produto: "♻️ Vela reciclável\n*Cor* → Plain Pink — 5 cm" }, aba, mapa, tipos)[0];
+  assertEquals(cat.valores.get(col), "Vela reciclável\n*Cor*: Plain Pink — 5 cm");
+  const padrao = montarLinhas({ ...p01001, descricao_produto: null }, aba, mapa, tipos)[0];
+  assert(String(padrao.valores.get(col)).startsWith("Vela Frost Glow Nº 1"));
+  const editada = montarLinhas(p01001, aba, mapa, tipos, { descricao: "Festa 🎉 → já" })[0];
+  assertEquals(editada.valores.get(col), "Festa: já");
 });

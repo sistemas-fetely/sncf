@@ -7,7 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import * as XLSX from "npm:xlsx@0.18.5";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
-import { detectarTipo, lerAnuncios, lerFichas, colunasAusentes, resolverSkuAusente, type Abas } from "./parser.ts";
+import { detectarTipo, lerAnuncios, lerFichas, colunasAusentes, resolverSkuAusente, retiradaPorMlb, type Abas } from "./parser.ts";
 import { conferirAlteracoes } from "./conferencia.ts";
 import { todos } from "./paginacao.ts";
 
@@ -75,7 +75,8 @@ Deno.serve(async (req) => {
     if (tipo === "anuncios") {
       const { data: gs, error: eg } = await sb.from("ml_planilha_geracao").select("id,alteracoes").is("conferida_leitura_id", null).neq("leitura_id", leit.id);
       if (eg) throw new Error(`ml_planilha_geracao: ${eg.message}`);
-      const lidas = new Map(linhas.map((l: any) => [l.mlb, { mlb: l.mlb, preco: l.preco, estado: l.estado }]));
+      const retiradas = retiradaPorMlb(abas);
+      const lidas = new Map(linhas.map((l: any) => [l.mlb, { mlb: l.mlb, preco: l.preco, estado: l.estado, descricao: l.descricao, retirada: retiradas.get(l.mlb) ?? null }]));
       for (const g of gs ?? []) {
         const { error } = await sb.from("ml_planilha_geracao").update({ alteracoes: conferirAlteracoes(g.alteracoes as any, lidas), conferida_leitura_id: leit.id, conferida_em: new Date().toISOString() }).eq("id", g.id);
         if (error) throw new Error(`ml_planilha_geracao (conferência): ${error.message}`);

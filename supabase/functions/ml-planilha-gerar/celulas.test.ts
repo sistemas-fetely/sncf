@@ -114,3 +114,10 @@ Deno.test("conferência na leitura seguinte", () => {
   ], new Map([["MLB111", { mlb: "MLB111", preco: 8.5, estado: "Ativo" }], ["MLB222", { mlb: "MLB222", preco: 24.9, estado: "Ativo" }]]));
   assertEquals(r.map((x) => x.status), ["confirmada", "nao_confirmada", "nao_confirmada"]);
 });
+Deno.test("texto com entidade hexadecimal (&#xa; do ML) volta como quebra de linha", async () => {
+  const { zipSync, strToU8 } = await import("npm:fflate@0.8.2");
+  const arqs = unzipSync(planilhaExemplo([], false, true));
+  arqs["xl/sharedStrings.xml"] = strToU8(strFromU8(arqs["xl/sharedStrings.xml"]).replace("Descrição antiga", "Linha 1&#xa;&#xa;Linha 2"));
+  const { anunciosDaPlanilha } = await import("./celulas.ts");
+  assertEquals(anunciosDaPlanilha(zipSync(arqs), ["DESCRIPTION"])[0].valores.DESCRIPTION, "Linha 1\n\nLinha 2");
+});

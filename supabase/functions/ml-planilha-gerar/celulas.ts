@@ -5,7 +5,7 @@
 // Coluna pela chave da linha 1 (nunca posição); linha pela posição gravada na leitura, conferindo o MLB.
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "npm:fflate@0.8.2";
 
-export type CampoMl = "PRICE" | "STATUS";
+export type CampoMl = "PRICE" | "STATUS" | "DESCRIPTION" | "LOCAL_PICKUP";
 export interface Alteracao { mlb: string; campo: CampoMl; valor: string | number; linha: number }
 export interface Resultado { bytes: Uint8Array; antes: Record<string, string | null>; linhas_mantidas: number[] }
 
@@ -14,7 +14,7 @@ export function nomeArquivoGerado(original: string, linhas: number): string {
 }
 
 const ABA = "Anúncios";
-const xmlUnesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&amp;/g, "&");
+const xmlUnesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&amp;/g, "&");
 const xmlEsc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const textoSi = (si: string) => [...si.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => xmlUnesc(m[1])).join("");
 
@@ -63,7 +63,7 @@ function celulasDaLinha(row: string) {
 }
 
 /** Aplica as alterações e devolve o novo xlsx + os valores anteriores (chave `${mlb}|${campo}`). FAIL-LOUD. */
-export function aplicarAlteracoes(orig: Uint8Array, alts: Alteracao[], valoresStatus: Set<string>): Resultado {
+export function aplicarAlteracoes(orig: Uint8Array, alts: Alteracao[], valoresStatus: Set<string>, valoresRetirada: Set<string> = new Set()): Resultado {
   if (!alts.length) throw new Error("Nenhuma alteração pedida — não é possível gerar uma planilha sem anúncios.");
   const arqs = unzipSync(orig);
   const ss = lerSharedStrings(arqs);
@@ -95,6 +95,16 @@ export function aplicarAlteracoes(orig: Uint8Array, alts: Alteracao[], valoresSt
       const n = Number(a.valor);
       if (!Number.isFinite(n) || n <= 0) throw new Error(`${a.mlb}: preço inválido (${a.valor}).`);
       novaCel = `<c r="${ref}"${sAttr}><v>${n.toFixed(2)}</v></c>`;
+    } else if (a.campo === "DESCRIPTION") {
+      // Texto longo do catálogo: inline com xml:space para manter quebras de linha e espaços.
+      const v = String(a.valor);
+      if (!v.trim()) throw new Error(`${a.mlb}: descrição vazia.`);
+      novaCel = `<c r="${ref}"${sAttr} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+    } else if (a.campo === "LOCAL_PICKUP") {
+      const v = String(a.valor);
+      if (!valoresRetirada.has(v)) throw new Error(`${a.mlb}: retirada "${v}" não está entre os valores da planilha (${[...valoresRetirada].join(", ") || "nenhum"}).`);
+      const idx = ss.indexOf(v);
+      novaCel = idx >= 0 ? `<c r="${ref}"${sAttr} t="s"><v>${idx}</v></c>` : `<c r="${ref}"${sAttr} t="inlineStr"><is><t>${xmlEsc(v)}</t></is></c>`;
     } else {
       const v = String(a.valor);
       if (!valoresStatus.has(v)) throw new Error(`${a.mlb}: estado "${v}" não está entre os valores da planilha (${[...valoresStatus].join(", ")}).`);
@@ -142,4 +152,61 @@ export function valoresStatusDaPlanilha(orig: Uint8Array): Set<string> {
   const ok = new Set(STATUS_SNCF.filter((v) => t.has(v)));
   if (!ok.size) throw new Error(`A aba dropdown_options_hidden não traz "Ativo"/"Inativo"; valores encontrados: ${[...t].slice(0, 30).join(", ")}.`);
   return ok;
+}
+
+/** Valores de LOCAL_PICKUP aceitos: só "Não aceito", e só se aparece em dropdown_options_hidden. */
+export const RETIRADA_NAO_ACEITA = "Não aceito";
+export function valoresRetiradaDaPlanilha(orig: Uint8Array): Set<string> {
+  const t = textosDaAba(unzipSync(orig), "dropdown_options_hidden");
+  if (!t.has(RETIRADA_NAO_ACEITA)) throw new Error(`A aba dropdown_options_hidden não traz "${RETIRADA_NAO_ACEITA}"; valores encontrados: ${[...t].slice(0, 30).join(", ")}.`);
+  return new Set([RETIRADA_NAO_ACEITA]);
+}
+
+/** Lê os valores atuais de algumas chaves nas linhas indicadas (conferindo o MLB). Chave ausente → null. */
+export function lerValores(orig: Uint8Array, linhas: { mlb: string; linha: number }[], chaves: string[]): Map<string, Record<string, string | null>> {
+  const arqs = unzipSync(orig);
+  const ss = lerSharedStrings(arqs);
+  const xml = strFromU8(arqs[caminhoAba(arqs, ABA)]);
+  const r1 = linhaXml(xml, 1); if (!r1) throw new Error(`Aba "${ABA}": linha 1 (chaves) ausente.`);
+  const colDe = new Map<string, string>();
+  for (const c of celulasDaLinha(r1.txt)) { const v = valorCelula(c.attrs, c.corpo, ss)?.trim(); if (v && !colDe.has(v)) colDe.set(v, c.ref); }
+  if (!colDe.has("ITEM_ID")) throw new Error(`Aba "${ABA}": falta a chave ITEM_ID na linha 1.`);
+  const out = new Map<string, Record<string, string | null>>();
+  for (const l of linhas) {
+    const row = linhaXml(xml, l.linha); if (!row) throw new Error(`${l.mlb}: linha ${l.linha} não existe na aba "${ABA}".`);
+    const cels = celulasDaLinha(row.txt);
+    const val = (col?: string) => { const c = col ? cels.find((x) => x.ref === col) : undefined; return c ? valorCelula(c.attrs, c.corpo, ss) : null; };
+    if (val(colDe.get("ITEM_ID"))?.trim() !== l.mlb) throw new Error(`Linha ${l.linha}: esperava o anúncio ${l.mlb} — arquivo não corresponde à leitura.`);
+    out.set(l.mlb, Object.fromEntries(chaves.map((k) => [k, colDe.has(k) ? val(colDe.get(k)) : null])));
+  }
+  return out;
+}
+export function chavesDaPlanilha(orig: Uint8Array): Set<string> {
+  const arqs = unzipSync(orig); const ss = lerSharedStrings(arqs);
+  const r1 = linhaXml(strFromU8(arqs[caminhoAba(arqs, ABA)]), 1);
+  return new Set(r1 ? celulasDaLinha(r1.txt).map((c) => valorCelula(c.attrs, c.corpo, ss)?.trim()).filter((v): v is string => !!v) : []);
+}
+
+/** Anúncios da própria planilha (linha ≥ 7): primeira linha de cada ITEM_ID, primeiro SKU entre as linhas do anúncio e valores das chaves. */
+export function anunciosDaPlanilha(orig: Uint8Array, chaves: string[]): { mlb: string; linha: number; sku: string | null; valores: Record<string, string | null> }[] {
+  const arqs = unzipSync(orig);
+  const ss = lerSharedStrings(arqs);
+  const xml = strFromU8(arqs[caminhoAba(arqs, ABA)]);
+  const r1 = linhaXml(xml, 1); if (!r1) throw new Error(`Aba "${ABA}": linha 1 (chaves) ausente.`);
+  const colDe = new Map<string, string>();
+  for (const c of celulasDaLinha(r1.txt)) { const v = valorCelula(c.attrs, c.corpo, ss)?.trim(); if (v && !colDe.has(v)) colDe.set(v, c.ref); }
+  if (!colDe.has("ITEM_ID")) throw new Error(`Aba "${ABA}": falta a chave ITEM_ID na linha 1.`);
+  const vazio = (v: string | null) => v == null || v.trim() === "" || v.trim() === "-" ? null : v;
+  const out = new Map<string, { mlb: string; linha: number; sku: string | null; valores: Record<string, string | null> }>();
+  for (const m of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    const n = Number(/\br="(\d+)"/.exec(m[1])?.[1]); if (!(n >= 7)) continue;
+    const cels = celulasDaLinha(m[0]);
+    const val = (k: string) => { const col = colDe.get(k); const c = col ? cels.find((x) => x.ref === col) : undefined; return c ? valorCelula(c.attrs, c.corpo, ss) : null; };
+    const mlb = vazio(val("ITEM_ID"))?.trim(); if (!mlb) continue;
+    const sku = vazio(val("SKU"))?.trim() ?? null;
+    const atual = out.get(mlb);
+    if (atual) { if (!atual.sku && sku) atual.sku = sku; continue; }
+    out.set(mlb, { mlb, linha: n, sku, valores: Object.fromEntries(chaves.map((k) => [k, colDe.has(k) ? val(k) : null])) });
+  }
+  return [...out.values()];
 }

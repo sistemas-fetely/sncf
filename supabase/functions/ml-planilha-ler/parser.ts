@@ -136,3 +136,14 @@ export function lerFichas(abas: Abas): LinhaFicha[] {
   }
   return [...out.values()];
 }
+
+/** LOCAL_PICKUP por MLB (não vai para ml_anuncio_planilha; só alimenta a conferência das gerações). */
+export function retiradaPorMlb(abas: Abas): Map<string, string | null> {
+  const nome = Object.keys(abas).find((n) => n.trim() === "Anúncios");
+  const out = new Map<string, string | null>();
+  if (!nome) return out;
+  const m = abas[nome]; const ix = indice(m[0] ?? [], CHAVES_ANUNCIOS, nome); const i = ix.get("LOCAL_PICKUP");
+  if (i === undefined) return out;
+  for (let r = 6; r < m.length; r++) { const mlb = vazio((m[r] ?? [])[ix.get("ITEM_ID")!]); if (mlb && !out.has(mlb)) out.set(mlb, vazio((m[r] ?? [])[i])); }
+  return out;
+}

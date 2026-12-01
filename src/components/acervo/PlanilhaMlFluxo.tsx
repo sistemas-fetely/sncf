@@ -3,7 +3,8 @@
 // o SNCF devolve a mesma planilha baixada do ML com só as células marcadas alteradas (edge ml-planilha-gerar).
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Download, Pencil, X } from 'lucide-react';
+import { Check, Download, Pencil, Wand2, X } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -96,6 +97,7 @@ export function FluxoPlanilhaMl({ marcadas, podeGerar, onGerado, onLimpar, foraD
           <Button size="sm" disabled={!!motivoBotao} onClick={() => { setFeito(null); setAberto(true); }}>
             <Download className="h-4 w-4" />Gerar planilha para o Mercado Livre ({marcadas.length} {marcadas.length === 1 ? 'célula' : 'células'})
           </Button></span></TooltipTrigger>{motivoBotao && <TooltipContent>{motivoBotao}</TooltipContent>}</Tooltip></TooltipProvider>}
+        {podeGerar && <PadronizarCondicoesMl leituraId={leitura?.id ?? null} lidoEm={leitura?.lido_em ?? null} bloqueio={bloqueio} />}
         {marcadas.length > 0 && <Button size="sm" variant="ghost" onClick={onLimpar}>Descartar seleção</Button>}
       </div>
     </div>
@@ -140,6 +142,77 @@ export function FluxoPlanilhaMl({ marcadas, podeGerar, onGerado, onLimpar, foraD
 }
 
 /** Preço ML do SNCF (produto_loja.preco da loja ml), editável pela RPC fn_produto_loja_definir_preco. */
+function baixarXlsx(base64: string, nome: string) {
+  const bin = atob(base64); const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([u], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const a = document.createElement('a'); a.href = url; a.download = nome; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+interface Simulacao { contagem: { anuncios: number; descricao: number; descricao_igual: number; sem_catalogo: number; sem_produto: number; retirada: number; retirada_igual: number }; exemplos: { mlb: string; sku: string; antes: string | null; depois: string; original: string }[] }
+
+/** Condições gerais: descrição pelo catálogo (limpa para o ML) e retirada "Não aceito", calculadas no servidor. */
+function PadronizarCondicoesMl({ leituraId, lidoEm, bloqueio }: { leituraId: string | null; lidoEm: string | null; bloqueio: string | null }) {
+  const qc = useQueryClient();
+  const [aberto, setAberto] = useState(false);
+  const [op, setOp] = useState({ descricao: true, retirada: true });
+  const [feito, setFeito] = useState<{ celulas: number } | null>(null);
+  const chamar = async (simular: boolean) => {
+    const { data, error } = await supabase.functions.invoke('ml-planilha-gerar', { body: { leitura_id: leituraId, padronizar: op, simular } });
+    if (error) throw new Error(await corpoErro(error));
+    if (!data?.ok) throw new Error(data?.erro ?? 'Falhou sem mensagem.');
+    return data;
+  };
+  const sim = useQuery({ queryKey: ['ml-planilha', 'padronizar', leituraId, op], enabled: aberto && !!leituraId && (op.descricao || op.retirada) && !feito,
+    queryFn: async () => (await chamar(true)) as { simulacao: Simulacao; celulas: number; anuncios: number }, staleTime: 0 });
+  const gerar = useMutation({
+    mutationFn: async () => { const d = await chamar(false); baixarXlsx(d.arquivo_base64, d.arquivo_nome); return d; },
+    onSuccess: async d => { setFeito({ celulas: d.celulas }); await qc.invalidateQueries({ queryKey: ['ml-planilha'] }); },
+    onError: e => toast.error(formatError(e)),
+  });
+  const c = sim.data?.simulacao?.contagem;
+  return <>
+    <TooltipProvider delayDuration={150}><Tooltip><TooltipTrigger asChild><span tabIndex={bloqueio ? 0 : -1}>
+      <Button size="sm" variant="outline" disabled={!!bloqueio} onClick={() => { setFeito(null); setAberto(true); }}><Wand2 className="h-4 w-4" />Descrição e retirada</Button>
+    </span></TooltipTrigger>{bloqueio && <TooltipContent>{bloqueio}</TooltipContent>}</Tooltip></TooltipProvider>
+    <Dialog open={aberto} onOpenChange={o => !gerar.isPending && setAberto(o)}>
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-3xl">
+        <DialogHeader><DialogTitle>Descrição pelo catálogo e retirada pessoal</DialogTitle></DialogHeader>
+        {feito ? <div className="space-y-2 text-sm">
+          <p className="font-medium">{feito.celulas} {feito.celulas === 1 ? 'célula alterada' : 'células alteradas'} · arquivo baixado.</p>
+          <p>Suba este arquivo no Mercado Livre em Anúncios › Edição em massa. Na próxima leitura o SNCF confere.</p>
+        </div> : <div className="min-h-0 flex-1 space-y-3 overflow-y-auto text-sm">
+          <div className="flex flex-wrap gap-4">
+            <label className="flex items-center gap-2"><Checkbox checked={op.descricao} onCheckedChange={v => setOp(o => ({ ...o, descricao: !!v }))} />Descrição do catálogo (sem emoji, setas viram “:”)</label>
+            <label className="flex items-center gap-2"><Checkbox checked={op.retirada} onCheckedChange={v => setOp(o => ({ ...o, retirada: !!v }))} />Retirar pessoalmente: Não aceito</label>
+          </div>
+          <p className="text-muted-foreground">Planilha lida em {lidoEm ? fmtDataHora(lidoEm) : '—'}. Só os anúncios que mudam entram no arquivo; produtos sem descrição no catálogo mantêm a descrição atual do ML.</p>
+          {sim.isLoading && <p className="text-muted-foreground">Calculando…</p>}
+          {sim.error && <Alert variant="destructive"><AlertDescription>{formatError(sim.error)}</AlertDescription></Alert>}
+          {c && <div className="rounded-md border bg-card p-3 space-y-1">
+            <div className="font-medium">{sim.data!.anuncios} {sim.data!.anuncios === 1 ? 'anúncio' : 'anúncios'} · {sim.data!.celulas} células</div>
+            {op.descricao && <div>Descrição: {c.descricao} trocam · {c.descricao_igual} já iguais · {c.sem_catalogo} sem descrição no catálogo · {c.sem_produto} sem produto ligado</div>}
+            {op.retirada && <div>Retirada: {c.retirada} passam a “Não aceito” · {c.retirada_igual} já estavam</div>}
+          </div>}
+          {sim.data?.simulacao?.exemplos?.map(e => <div key={e.mlb} className="rounded-md border bg-card p-3 space-y-1">
+            <div className="text-xs text-muted-foreground font-mono">{e.mlb} · {e.sku}</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div><div className="text-xs font-medium">Catálogo</div><pre className="whitespace-pre-wrap break-words text-xs">{e.original}</pre></div>
+              <div><div className="text-xs font-medium">Vai para o ML</div><pre className="whitespace-pre-wrap break-words text-xs">{e.depois}</pre></div>
+            </div>
+          </div>)}
+        </div>}
+        <DialogFooter>
+          {feito ? <Button onClick={() => setAberto(false)}>Fechar</Button> : <>
+            <Button variant="outline" disabled={gerar.isPending} onClick={() => setAberto(false)}>Cancelar</Button>
+            <Button disabled={gerar.isPending || !sim.data?.celulas} onClick={() => gerar.mutate()}>{gerar.isPending ? 'Gerando…' : `Gerar planilha (${sim.data?.celulas ?? 0} células)`}</Button>
+          </>}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </>;
+}
+
 export function PrecoMlEditavel({ sku, valor, podeEditar }: { sku: string; valor: number | null; podeEditar: boolean }) {
   const qc = useQueryClient();
   const [editando, setEditando] = useState(false);

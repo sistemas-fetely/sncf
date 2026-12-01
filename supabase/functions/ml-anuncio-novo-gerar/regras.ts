@@ -4,6 +4,8 @@
 import type { AbaModelo, Valor } from "./modelo.ts";
 import { tituloIndividual, bloqueioTitulo } from './titulos.ts';
 import { selecionarFotos } from './fotos.ts';
+import { descricaoMl, limparDescricaoMl } from '../_shared/ml/descricao.ts';
+export { descricaoPadrao, descricaoMl } from '../_shared/ml/descricao.ts';
 export { fotosDoProduto, FOTOS_MAX, FOTO_LARGURA_MIN } from './fotos.ts';
 
 export const TITULO_MAX = 60;
@@ -16,7 +18,7 @@ export interface Midia { tipo: string; vinculo: string | null; principal: boolea
 export interface Medida { largura_cm: number | null; altura_cm: number | null; comprimento_cm: number | null; peso_kg: number | null }
 export interface Produto {
   cod_cadastro: string; sku: string; grupo: string | null; tipo: string | null; categoria_path: string;
-  nome_comercial: string | null; nome_operacional?: string | null; nome_comercial_ml?: string | null; cor_nome?: string | null; estampa?: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
+  nome_comercial: string | null; nome_operacional?: string | null; nome_comercial_ml?: string | null; cor_nome?: string | null; estampa?: string | null; descricao_produto?: string | null; colecao: string | null; linha: string | null; cor: string | null; qtd_kit: number | null; tamanho_numero: string | null;
   largura_cm: number | null; altura_cm: number | null; profundidade_cm: number | null; peso_g: number | null; fase_sncf?: string | null;
   valores: Record<string, string | null>; canais: Record<string, number | null>; preco_manual: number | null;
   midias: Midia[]; medida_ref: Medida | null; foto_produto_permitida?: boolean; fotos_produto_exclusivas?: string[];
@@ -53,12 +55,6 @@ export function abaDaCategoria(abas: AbaModelo[], categoria: string): AbaModelo 
   return abas.find((a) => norm(a.categoria) === c) ?? (!categoria.includes(">") ? abas.find((a) => norm(a.categoria).endsWith(c)) ?? null : null);
 }
 
-export function descricaoPadrao(p: Produto): string {
-  const l = [p.nome_comercial ? `${p.nome_comercial}.` : "", p.colecao ? `Coleção: ${p.colecao}.` : "", p.linha ? `Linha: ${p.linha}.` : "",
-    p.cor ? `Cor: ${p.cor}.` : "", p.qtd_kit ? `Quantidade: ${p.qtd_kit} ${p.qtd_kit === 1 ? "unidade" : "unidades"}.` : "", p.tamanho_numero ? `Medida: ${p.tamanho_numero}.` : ""];
-  return l.filter(Boolean).join("\n");
-}
-
 const cima = (n: number | null | undefined) => n == null || !(Number(n) > 0) ? null : Math.ceil(Number(n));
 /** Dimensões do produto arredondadas para cima; sem dimensão → medida de referência do grupo; sem nenhuma → null. */
 export function embalagem(p: Produto): { largura: number; altura: number; profundidade: number; peso: number } | null {
@@ -81,7 +77,8 @@ export interface Edicao { titulo?: string | null; descricao?: string | null; var
 /** Monta as linhas (uma por tipo de anúncio) de um produto numa aba. Bloqueio = motivo legível, nunca valor inventado. */
 export function montarLinhas(p: Produto, aba: AbaModelo, mapa: Atributo[], tipos: TipoAnuncio[], ed: Edicao = {}): Linha[] {
   const titulo = (ed.titulo ?? tituloIndividual(p).titulo).trim();
-  const descricao = (ed.descricao ?? descricaoPadrao(p)).trim();
+  // Regra única (_shared/ml/descricao.ts); edição manual também passa pela limpeza do ML.
+  const descricao = limparDescricaoMl(ed.descricao ?? descricaoMl(p).texto).trim();
   const fotos = selecionarFotos(p).urls;
   const emb = embalagem(p);
   return tipos.map((tipo) => {
