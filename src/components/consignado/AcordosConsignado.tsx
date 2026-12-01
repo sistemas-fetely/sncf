@@ -17,12 +17,13 @@ import { formatBRL, formatDateBR } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
 import { AcordoDialog, LancamentoAcordoDialog } from "./AcordoDialogs";
 import { AbaterTituloAcordoDialog } from "./AbaterTituloAcordoDialog";
-import { conferirRespostaAcordo, lerAcordos, lerListaConsignado, tiposAcordo, tiposLancamento, type AcordoSaldo } from "./acordos";
+import { NfParceiroDialog } from "./NfParceiroDialog";
+import { totaisLancamentosPorAcordo, conferirRespostaAcordo, lerAcordos, lerListaConsignado, tiposAcordo, tiposLancamento, type AcordoSaldo } from "./acordos";
 import { lancamentoSemTitulo, podeAbaterLancamento, podeCancelarLancamento } from "./acordoComplemento";
 
 const rotulosStatusLancamento: Record<string, string> = { lancado: "a abater", abatido: "abatido", efetivado: "baixa de estoque", cancelado: "cancelado" };
 
-interface Lancamento { id: string; data: string; tipo: string; descricao: string; valor: number; nfs_stage_id: string | null; status: string; acerto_id: string | null }
+interface Lancamento { id: string; acordo_id: string; data: string; tipo: string; descricao: string; valor: number; nfs_stage_id: string | null; status: string; acerto_id: string | null }
 
 export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: string; abrirAcerto: (id: string) => void }) {
   const qc = useQueryClient();
@@ -34,6 +35,7 @@ export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: str
   const [cancelar, setCancelar] = useState<Lancamento | null>(null);
   const [abater, setAbater] = useState<Lancamento | null>(null);
   const [motivo, setMotivo] = useState("");
+  const [bonificacao, setBonificacao] = useState(false);
   const q = useQuery({ queryKey: ["consignado-acordos", parceiroId], queryFn: async () => {
     const [saldos, dados] = await Promise.all([
       lerAcordos(parceiroId),
@@ -46,11 +48,14 @@ export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: str
   const escolhido = params.get("acordo");
   const selecionado = q.data?.find(a => a.acordo_id === escolhido) ?? null;
   const lancamentosQ = useQuery({
-    queryKey: ["consignado-acordo-lancamentos", selecionado?.acordo_id], enabled: !!selecionado,
+    queryKey: ["consignado-acordo-lancamentos", parceiroId, (q.data ?? []).map(a => a.acordo_id)], enabled: !!q.data?.length,
     queryFn: () => lerListaConsignado<Lancamento>((inicio, fim) => (supabase as any)
-      .from("consignado_acordo_lancamento").select("id,data,tipo,descricao,valor,nfs_stage_id,status,acerto_id")
-      .eq("acordo_id", selecionado?.acordo_id).order("data", { ascending: false }).order("id").range(inicio, fim)),
+      .from("consignado_acordo_lancamento").select("id,acordo_id,data,tipo,descricao,valor,nfs_stage_id,status,acerto_id,consignado_acordo!inner(parceiro_id)")
+      .eq("consignado_acordo.parceiro_id", parceiroId).order("data", { ascending: false }).order("id").range(inicio, fim)),
   });
+  const nomeAcordo = new Map((q.data ?? []).map(a => [a.acordo_id, a.descricao]));
+  const lancamentosVisiveis = (lancamentosQ.data ?? []).filter(l => !selecionado || l.acordo_id === selecionado.acordo_id);
+  const totaisAcordo = totaisLancamentosPorAcordo(lancamentosVisiveis);
   const refsQ = useQuery({
     queryKey: ["consignado-acordo-referencias", lancamentosQ.data], enabled: !!lancamentosQ.data?.length,
     queryFn: async () => {
@@ -80,9 +85,9 @@ export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: str
     onSuccess: async () => { await qc.invalidateQueries(); toast.success("Lançamento cancelado"); setCancelar(null); },
     onError: (e: Error) => toast.error(e.message),
   });
-  const escolher = (id: string) => { const next = new URLSearchParams(params); next.set("acordo", id); setParams(next, { replace: true }); };
+  const escolher = (id: string | null) => { const next = new URLSearchParams(params); if (id) next.set("acordo", id); else next.delete("acordo"); setParams(next, { replace: true }); };
   return <section className="space-y-5">
-    <div className="flex items-center justify-between gap-3"><h2 className="font-display text-xl">Acordos de investimento</h2><Button disabled={!permitido} onClick={() => { setEditar(null); setDialog(true); }}><Plus className="h-4 w-4" />Novo acordo</Button></div>
+    <div className="flex items-center justify-between gap-3"><h2 className="font-display text-xl">Acordos de investimento</h2><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!permitido} onClick={() => setBonificacao(true)}>Lançar bonificação (NF do parceiro)</Button><Button disabled={!permitido} onClick={() => { setEditar(null); setDialog(true); }}><Plus className="h-4 w-4" />Novo acordo</Button></div></div>
     {q.error ? <p role="alert" className="text-sm text-destructive">{q.error.message}</p> : q.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : !q.data?.length ? <p className="py-6 text-center text-sm text-muted-foreground">Nenhum acordo registrado.</p> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {q.data.map(a => <Card key={a.acordo_id} className={cn("card-shadow min-w-0", selecionado?.acordo_id === a.acordo_id && "border-primary")}>
         <CardContent className="p-4 space-y-3">
@@ -95,25 +100,31 @@ export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: str
         </CardContent>
       </Card>)}
     </div>}
-    {selecionado && <section className="space-y-3">
-      <h3 className="font-medium break-words">Lançamentos · {selecionado.descricao}</h3>
-      {lancamentosQ.error ? <p role="alert" className="text-sm text-destructive">{lancamentosQ.error.message}</p> : lancamentosQ.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : !lancamentosQ.data?.length ? <p className="py-5 text-sm text-muted-foreground">Sem lançamentos neste acordo.</p> : <div className="border-y border-border bg-card">
+    {!!q.data?.length && <section className="space-y-3">
+      <h3 className="font-display text-lg">Extrato dos acordos</h3>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por acordo"><Button size="sm" variant={!selecionado ? "default" : "outline"} aria-pressed={!selecionado} onClick={() => escolher(null)}>Todos</Button>{q.data.map(a => <Button key={a.acordo_id} size="sm" variant={selecionado?.acordo_id === a.acordo_id ? "default" : "outline"} aria-pressed={selecionado?.acordo_id === a.acordo_id} className="h-auto whitespace-normal text-left" onClick={() => escolher(a.acordo_id)}>{a.descricao}</Button>)}</div>
+      {lancamentosQ.error ? <p role="alert" className="text-sm text-destructive">{lancamentosQ.error.message}</p> : lancamentosQ.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : !lancamentosVisiveis.length ? <p className="py-5 text-sm text-muted-foreground">Sem lançamentos.</p> : <div className="border-y border-border bg-card">
         {refsQ.error && <p role="alert" className="p-3 text-sm text-destructive">{refsQ.error.message}</p>}
-        <Table className="w-full table-fixed"><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Tipo</TableHead><TableHead>Descrição</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>NF do parceiro</TableHead><TableHead>Status</TableHead><TableHead>Acerto</TableHead><TableHead className="w-36">Ações</TableHead></TableRow></TableHeader><TableBody>
-          {lancamentosQ.data.map(l => <TableRow key={l.id} className="consignado-acordo-linha">
-            <TableCell data-label="Data" className="text-xs">{formatDateBR(l.data)}</TableCell><TableCell data-label="Tipo" className="text-xs">{tiposLancamento[l.tipo as keyof typeof tiposLancamento] ?? l.tipo}</TableCell>
-            <TableCell data-label="Descrição" className="break-words text-xs">{l.descricao}</TableCell><TableCell data-label="Valor" className="text-right text-xs tabular-nums">{formatBRL(l.valor)}</TableCell>
-            <TableCell data-label="NF do parceiro" className="text-xs break-words">{l.nfs_stage_id ? refsQ.isFetching ? "…" : refsQ.data?.nfs[l.nfs_stage_id] ?? "—" : "—"}</TableCell><TableCell data-label="Status"><Badge variant="outline" className={cn("text-xs whitespace-normal", l.status === "efetivado" && "border-consignado-bonificacao/40 bg-consignado-bonificacao/10 text-consignado-bonificacao")}>{rotulosStatusLancamento[l.status] ?? l.status}</Badge></TableCell>
-            <TableCell data-label="Acerto" className="break-words text-xs">{lancamentoSemTitulo(l) ? "— sem título" : l.acerto_id ? <Button variant="link" className="h-auto p-0 whitespace-normal text-left text-xs" onClick={() => { if (l.acerto_id) abrirAcerto(l.acerto_id); }}>{refsQ.data?.acertos[l.acerto_id] ?? "Abrir acerto"}</Button> : "—"}</TableCell>
+        <Table className="w-full table-fixed"><TableHeader><TableRow><TableHead>Data</TableHead><TableHead>Acordo</TableHead><TableHead>Tipo</TableHead><TableHead>Documento</TableHead><TableHead>Descrição</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>Status</TableHead><TableHead className="w-36">Ações</TableHead></TableRow></TableHeader><TableBody>
+          {lancamentosVisiveis.map(l => <TableRow key={l.id} className="consignado-acordo-linha">
+            <TableCell data-label="Data" className="text-xs">{formatDateBR(l.data)}</TableCell>
+            <TableCell data-label="Acordo" className="break-words text-xs">{nomeAcordo.get(l.acordo_id) ?? "—"}</TableCell>
+            <TableCell data-label="Tipo" className="text-xs">{l.tipo === "produto" ? "Bonificação em produto" : tiposLancamento[l.tipo as keyof typeof tiposLancamento] ?? l.tipo}</TableCell>
+            <TableCell data-label="Documento" className="break-words text-xs">{l.nfs_stage_id ? `NF ${refsQ.isFetching ? "…" : refsQ.data?.nfs[l.nfs_stage_id] ?? "—"}` : lancamentoSemTitulo(l) ? "— sem título" : l.acerto_id ? <Button variant="link" className="h-auto p-0 whitespace-normal text-left text-xs" onClick={() => { if (l.acerto_id) abrirAcerto(l.acerto_id); }}>{refsQ.data?.acertos[l.acerto_id] ?? "Abrir acerto"}</Button> : "—"}</TableCell>
+            <TableCell data-label="Descrição" className="break-words text-xs">{l.descricao}</TableCell>
+            <TableCell data-label="Valor" className="text-right text-xs tabular-nums">{formatBRL(l.valor)}</TableCell>
+            <TableCell data-label="Status"><Badge variant="outline" className={cn("text-xs whitespace-normal", l.status === "efetivado" && "border-consignado-bonificacao/40 bg-consignado-bonificacao/10 text-consignado-bonificacao")}>{rotulosStatusLancamento[l.status] ?? l.status}</Badge></TableCell>
             <TableCell>{(podeAbaterLancamento(l) || podeCancelarLancamento(l)) && <div className="flex flex-wrap items-center gap-1">{podeAbaterLancamento(l) && <Button variant="outline" size="sm" className="h-auto whitespace-normal text-xs" disabled={!permitido} onClick={() => setAbater(l)}>Abater em título</Button>}{podeCancelarLancamento(l) && <Button variant="ghost" size="icon" disabled={!permitido} title="Cancelar lançamento" aria-label={`Cancelar lançamento ${l.descricao}`} onClick={() => { setCancelar(l); setMotivo(""); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</div>}</TableCell>
           </TableRow>)}
         </TableBody></Table>
+        <div className="space-y-1 border-t border-border p-3 text-xs">{q.data.filter(a => !selecionado || a.acordo_id === selecionado.acordo_id).map(a => <div key={a.acordo_id} className="flex flex-wrap justify-between gap-2"><span className="break-words">{a.descricao}</span><span className="tabular-nums">Total {formatBRL(totaisAcordo[a.acordo_id] ?? 0)} · Teto disponível {formatBRL(a.teto_disponivel)}</span></div>)}</div>
       </div>}
     </section>}
+    {bonificacao && <NfParceiroDialog parceiroId={parceiroId} classeInicial="bonificacao" fechar={() => setBonificacao(false)} />}
     <AcordoDialog aberto={dialog} fechar={() => setDialog(false)} parceiroId={parceiroId} acordo={editar} />
     <AbaterTituloAcordoDialog parceiroId={parceiroId} lancamento={abater} fechar={() => setAbater(null)} />
     {selecionado && <LancamentoAcordoDialog aberto={lancar} fechar={() => setLancar(false)} parceiroId={parceiroId} acordo={selecionado} />}
     <Dialog open={!!cancelar} onOpenChange={v => { if (!v && !cancelarM.isPending) setCancelar(null); }}><DialogContent><DialogHeader><DialogTitle>Cancelar lançamento</DialogTitle><DialogDescription>{cancelar?.descricao} · {formatBRL(cancelar?.valor)}</DialogDescription></DialogHeader><Label htmlFor="cancelar-acordo-motivo">Motivo</Label><Textarea id="cancelar-acordo-motivo" value={motivo} onChange={e => setMotivo(e.target.value)} /><DialogFooter><Button variant="outline" disabled={cancelarM.isPending} onClick={() => setCancelar(null)}>Voltar</Button><Button variant="destructive" disabled={!motivo.trim() || !permitido || cancelarM.isPending} onClick={() => cancelarM.mutate()}>{cancelarM.isPending && <Loader2 className="h-4 w-4 animate-spin" />}Cancelar lançamento</Button></DialogFooter></DialogContent></Dialog>
-    <style>{`@media(max-width:640px){table:has(.consignado-acordo-linha),table:has(.consignado-acordo-linha) tbody{display:block}table:has(.consignado-acordo-linha) thead{display:none}.consignado-acordo-linha{display:grid;grid-template-columns:1fr 1fr;padding:8px}.consignado-acordo-linha td{display:block;text-align:left}.consignado-acordo-linha td:before{content:attr(data-label);display:block;font-size:10px;opacity:.7}.consignado-acordo-linha td:nth-child(3){grid-column:1/-1}}`}</style>
+    <style>{`@media(max-width:640px){table:has(.consignado-acordo-linha),table:has(.consignado-acordo-linha) tbody{display:block}table:has(.consignado-acordo-linha) thead{display:none}.consignado-acordo-linha{display:grid;grid-template-columns:1fr 1fr;padding:8px}.consignado-acordo-linha td{display:block;text-align:left}.consignado-acordo-linha td:before{content:attr(data-label);display:block;font-size:10px;opacity:.7}.consignado-acordo-linha td:nth-child(5){grid-column:1/-1}}`}</style>
   </section>;
 }

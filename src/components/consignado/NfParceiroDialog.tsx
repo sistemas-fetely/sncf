@@ -19,14 +19,14 @@ import { lerAcordos, lerListaConsignado } from "./acordos";
 import { escolhaCompleta, parametrosClassificacao, podeConfirmarNf, linhasPrevia, mensagemTrava, travasPrevia, type ClasseNfParceiro, type ItemNfParceiro, type PreviaNfParceiro } from "./nfParceiro";
 
 interface Nota { id: string; nf_numero: string; nf_data_emissao: string | null; valor: number | null }
-export function NfParceiroDialog({ parceiroId, stageInicial, fechar }: { parceiroId: string; stageInicial?: string; fechar: () => void }) {
+export function NfParceiroDialog({ parceiroId, stageInicial, classeInicial, fechar }: { parceiroId: string; stageInicial?: string; classeInicial?: ClasseNfParceiro; fechar: () => void }) {
   const qc = useQueryClient();
   const { permitido } = usePermissaoAcao("acao.consignado_ciclo_fechar");
   const [passo, setPasso] = useState(stageInicial ? 2 : 1);
   const [stageId, setStageId] = useState(stageInicial ?? "");
   const [origem, setOrigem] = useState("qive");
   const [arquivo, setArquivo] = useState<File | null>(null);
-  const [classe, setClasse] = useState<ClasseNfParceiro>("devolucao");
+  const [classe, setClasse] = useState<ClasseNfParceiro>(classeInicial ?? "devolucao");
   const [centro, setCentro] = useState(""); const [acordo, setAcordo] = useState(""); const [acerto, setAcerto] = useState(""); const [motivo, setMotivo] = useState("");
   const escolha = { stageId, classe, centro, acordo, acerto, motivo };
   const notas = useQuery({ queryKey: ["consignado-nf-parceiro-origens", parceiroId], queryFn: () => lerListaConsignado<Nota>((a, b) => (supabase as any).from("nfs_stage").select("id,nf_numero,nf_data_emissao,valor").eq("parceiro_id", parceiroId).eq("status", "nao_vinculada").order("nf_data_emissao", { ascending: false }).order("id").range(a, b)) });

@@ -33,6 +33,21 @@ export function lerAcordos(parceiroId: string) {
 export function abatimentoPrevisto(acordos: AcordoSaldo[]) {
   return Math.round(acordos.filter(a => a.status === "ativo").reduce((s, a) => s + Number(a.a_abater ?? 0), 0) * 100) / 100;
 }
+// Running balances accumulate oldest → newest; input/output stay in display order (newest first).
+export function saldosAcumulados<T extends ExtratoConsignado>(linhas: T[]): (T & { saldo_mercadoria: number; saldo_a_receber: number })[] {
+  let m = 0, r = 0;
+  const cronologico = [...linhas].reverse().map(l => {
+    m = Math.round((m + Number(l.mercadoria ?? 0)) * 100) / 100;
+    r = Math.round((r + Number(l.a_receber ?? 0)) * 100) / 100;
+    return { ...l, saldo_mercadoria: m, saldo_a_receber: r };
+  });
+  return cronologico.reverse();
+}
+export function totaisLancamentosPorAcordo(lancamentos: { acordo_id: string; valor: number; status: string }[]) {
+  const total: Record<string, number> = {};
+  for (const l of lancamentos) if (l.status !== "cancelado") total[l.acordo_id] = Math.round(((total[l.acordo_id] ?? 0) + Number(l.valor ?? 0)) * 100) / 100;
+  return total;
+}
 export function totaisExtrato(linhas: ExtratoConsignado[]) {
   const mercadoria = Math.round(linhas.reduce((s, l) => s + Number(l.mercadoria ?? 0), 0) * 100) / 100;
   const aReceber = Math.round(linhas.reduce((s, l) => s + Number(l.a_receber ?? 0), 0) * 100) / 100;

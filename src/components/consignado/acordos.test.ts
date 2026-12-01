@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abatimentoPrevisto, conferirRespostaAcordo, lerListaConsignado, totaisExtrato, validarItensAcordo, valorProdutos, valoresAcertoAcordo, type AcordoSaldo, type ExtratoConsignado } from "./acordos";
+import { saldosAcumulados, totaisLancamentosPorAcordo, abatimentoPrevisto, conferirRespostaAcordo, lerListaConsignado, totaisExtrato, validarItensAcordo, valorProdutos, valoresAcertoAcordo, type AcordoSaldo, type ExtratoConsignado } from "./acordos";
 
 describe("acordos do consignado", () => {
   it("soma a abater somente dos acordos ativos", () => {
@@ -34,5 +34,13 @@ describe("acordos do consignado", () => {
     const resultado = await lerListaConsignado((inicio, fim) => Promise.resolve({ data: registros.slice(inicio, fim + 1), error: null }));
     expect(resultado).toHaveLength(502);
     expect(resultado[501]).toEqual({ id: 501 });
+  });
+  it("acumula saldos do mais antigo ao mais novo mantendo o mais novo no topo", () => {
+    const l = (data: string, mercadoria: number, a_receber: number) => ({ data, tipo: "x", documento: null, descricao: null, ref_id: data, mercadoria, a_receber });
+    const r = saldosAcumulados([l("03", -50, 50), l("02", 0, -20), l("01", 100, 0)]);
+    expect(r.map(x => [x.data, x.saldo_mercadoria, x.saldo_a_receber])).toEqual([["03", 50, 30], ["02", 100, -20], ["01", 100, 0]]);
+  });
+  it("totaliza lançamentos por acordo sem os cancelados", () => {
+    expect(totaisLancamentosPorAcordo([{ acordo_id: "a", valor: 10, status: "lancado" }, { acordo_id: "a", valor: 5, status: "cancelado" }, { acordo_id: "b", valor: 2.5, status: "efetivado" }])).toEqual({ a: 10, b: 2.5 });
   });
 });

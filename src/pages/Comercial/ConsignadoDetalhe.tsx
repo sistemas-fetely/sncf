@@ -1609,50 +1609,13 @@ export default function ConsignadoDetalhe() {
             </>
           )}
           {ehVendaFora && parceiroId ? <DocumentosVendaFora parceiroId={parceiroId} /> : <>
-          <section className="space-y-3">
-            <h2 className="font-display text-xl font-normal">Remessas</h2>
-            {valorDuplicidade > 0 && (
-              <Alert className="border-warning/50 bg-warning/10">
-                <Copy className="h-4 w-4 text-warning" />
-                <AlertDescription className="text-sm text-warning">
-                  {nDuplicidades || "Algumas"} nota(s) com valor e itens idênticos a outra(s) — o saldo conta as duas ({formatBRL(valorDuplicidade)}), alguém precisa decidir.
-                </AlertDescription>
-              </Alert>
-            )}
-            <Card>
-              <CardContent className="overflow-x-auto p-0">
-                {remessasQ.isError ? <ErroBloco error={remessasQ.error} /> : remessasQ.isLoading ? <Carregando /> : (remessasQ.data ?? []).length === 0 ? (
-                  <p className="p-6 text-center text-sm text-muted-foreground">Nenhuma remessa encontrada.</p>
-                ) : (
-                  <Table>
-                    <TableHeader><TableRow><TableHead>NF</TableHead><TableHead>Emissão</TableHead><TableHead className="text-right">Itens</TableHead><TableHead className="text-right">Valor</TableHead></TableRow></TableHeader>
-                    <TableBody>
-                      {(remessasQ.data ?? []).map((nf) => (
-                        <TableRow key={nf.id}>
-                          <TableCell className="text-xs tabular-nums">
-                            <div className="flex items-center gap-2">
-                              <span>{nf.numero ?? "—"}{nf.serie ? ` / ${nf.serie}` : ""}</span>
-                              {duplicidadesIds.has(nf.id) && <Badge variant="outline" className="border-warning/40 text-warning">duplicidade?</Badge>}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-xs">{formatDateBR(nf.data_emissao)}</TableCell>
-                          <TableCell className="text-right text-sm tabular-nums">{nItensRemessa(nf.itens_json)}</TableCell>
-                          <TableCell className="text-right text-sm tabular-nums">{formatBRL(nf.valor_nota)}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </CardContent>
-            </Card>
-          </section>
+          {parceiroId && <ExtratoUnicoConsignado parceiroId={parceiroId} />}
 
 
           </>}
         </TabsContent>
 
         <TabsContent value="acordos" className="space-y-4">
-          {parceiroId && <ExtratoUnicoConsignado parceiroId={parceiroId} />}
           {parceiroId && <AcordosConsignado parceiroId={parceiroId} abrirAcerto={setAcertoAbertoId} />}
         </TabsContent>
 
