@@ -131,7 +131,33 @@ export function EstacaoSeparacao({ itens: linhas, carregando, pedido, identidade
            </p>
          )}
         </div>
-        <div style={{ borderBottom: "2px dashed #000", marginBottom: "10mm" }} />
+        <div style={{ borderBottom: "2px dashed #000", marginBottom: "6mm" }} />
+
+        {/* ── Referência do pedido na picking list ── */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "baseline",
+          }}
+        >
+          <p
+            style={{
+              fontSize: "48px",
+              fontWeight: 700,
+              lineHeight: 1.1,
+              textAlign: "left",
+              margin: "0 0 6mm",
+            }}
+          >
+            {pedido?.id_externo ?? "—"}
+          </p>
+          <p style={{ fontSize: "12pt", fontWeight: 400, margin: 0 }}>
+            {ehTransferenciaMesa(pedido?.canal)
+              ? `${pedido?.cd_rotulo ?? "—"} → ${pedido?.destino_interno ?? "—"}`
+              : pedido?.cliente_nome ?? "cliente sem nome"}
+          </p>
+        </div>
 
         {/* ── Picking list ── */}
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11pt" }}>
