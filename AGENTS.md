@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- Commercial catalog descriptions use verbatim comparison values and the existing Product/FOP application path; the catalog mirror preserves nonempty text without trimming, because ML cleanup must never rewrite the source or change destination distribution.
 - Partner consignment NFs enter only through the statement dialog: user-JWT RPCs own classification and live stock checks, while a protected PDF ingestion RPC and Qive share document-identity locking and EAN enrichment; never duplicate classification rules or modify the legacy return RPC to hide source incompatibilities.
 - Authorized Resend dispatchers share a pure key helper: record namespace + final-subject SHA-256 (16 hex) + queue attempt, or a timestamp captured when the pending send is queued; transactional normalization is scoped to billing/boleto/accountant templates so unrelated emails and send behavior remain unchanged.
 - Consignment investment UI reads paginated agreement balances and the signed unified statement; tested helpers calculate previews and restrict retroactive choices to partner-owned open ACE titles, while existing permission-guarded RPCs alone own NF item resolution, ceilings and deductions. Qive's local tested EAN selector preserves cEAN then cEANTrib without historical reprocessing.

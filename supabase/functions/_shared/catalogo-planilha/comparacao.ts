@@ -29,6 +29,8 @@ export function slugPorRotulo(v: unknown): string | null {
 /** Long texts keep their line breaks (only \r\n → \n and the outer trim). */
 export const CAMPOS_TEXTO_LONGO = new Set(['descricao_tecnica']);
 export const TIPO_TEXTO_LONGO = 'texto_longo';
+// Commercial description is stored verbatim; cleanup belongs only to destination exports.
+export const TIPO_TEXTO_INTEGRAL = 'texto_integral';
 /** Agrupamento Meli accepts only Sim/Não (any case, with or without accent); anything else is a row error. */
 export function analisarAgrupamentoMeli(base: unknown, planilha: unknown, sistema: unknown, linha: number) {
   const t = String(planilha ?? '').trim();
@@ -52,6 +54,7 @@ export function tiposColunasProduto(schema: { definitions?: Record<string, { pro
 }
 export function normalizarValor(v: unknown, tipoColuna = "text"): string | null {
   if (vazio(v)) return null;
+  if (tipoColuna === TIPO_TEXTO_INTEGRAL) return String(v);
   if (tipoColuna === TIPO_TEXTO_LONGO) return String(v).replace(/\r\n?/g, "\n").trim();
   const texto = String(v).trim().replace(/\s+/g, " ");
   if (["boolean", "bool"].includes(tipoColuna)) {
@@ -103,9 +106,9 @@ export function donoCampo(campo: CampoCatalogo): "operacoes" | "produto" {
   return campo.onde_resolver === "SNCF" && ["ncm", "cest", "origem_fisc", "origem_prod"].includes(campo.campo) ? "operacoes" : "produto";
 }
 export const DONO_CONSULTA = "sistema · consulta";
-export const AVISO_DESCRICAO = "Descrição e meta descrição ainda não são gravadas pela v2";
-// v2 sends plain text converted from Shopify HTML; comparing it with stored HTML would flood false changes.
-export const CAMPOS_TEXTO_V2 = ["descricao_produto", "meta_descricao"];
+export const AVISO_DESCRICAO = "Meta descrição ainda não é gravada pela v2";
+// Commercial description follows the existing Product comparison/application path.
+export const CAMPOS_TEXTO_V2 = ["meta_descricao"];
 /** Columns of the catalog sheet that are read but never compared nor written. Loja columns are compared separately (lojas.ts). */
 export function colunasNaoComparadas(slugs: string[], donos: unknown[], v2: boolean) {
   const ignorar = new Set<string>(), avisos: string[] = [];

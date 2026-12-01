@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AVISO_DESCRICAO, colunasNaoComparadas, linhaSoNascimento, validarSlugs } from "../../supabase/functions/_shared/catalogo-planilha/comparacao";
+import { colunasNaoComparadas, linhaSoNascimento, validarSlugs } from "../../supabase/functions/_shared/catalogo-planilha/comparacao";
 const C = "Sistema · consulta";
 // Mirrors COLS of catalogo-planilha-gerar-v2 (slug, dono).
 const V2: [string, string][] = [["cod_cadastro","Operações"],["_codigo_externo",C],["ean",C],["dun",C],["inner_qtd",C],["marca","Produto"],["ncm","Operações"],["cest","Operações"],["origem_fisc","Operações"],["origem_prod","Operações"],["grupo_tributario_bling",C],["_fase_sncf",C],["loja_b2b","Produto"],["loja_site","Produto"],["loja_ml","Produto"],["loja_shopee","Produto"],["loja_tiktok","Produto"],
@@ -24,9 +24,9 @@ describe("leitura da planilha v2", () => {
     for (const s of LOJAS) expect(r.colunas_ignoradas).not.toContain(s);
   });
   it("loja fora de loja_dim quebra o layout (fail-loud)", () => expect(() => validarSlugs(slugs, ficha, [], nc.ignorar)).toThrow(/loja_b2b/));
-  it("descrição e meta descrição não são comparadas na v2, com aviso único", () => {
-    expect(nc.ignorar.has("descricao_produto") && nc.ignorar.has("meta_descricao")).toBe(true);
-    expect(nc.avisos.filter(a => a === AVISO_DESCRICAO)).toHaveLength(1);
+  it("descrição comercial é comparada na v2 e meta descrição continua ignorada", () => {
+    expect(nc.ignorar.has("descricao_produto")).toBe(false);
+    expect(nc.ignorar.has("meta_descricao")).toBe(true);
   });
   it("na v1 a descrição continua comparável", () => expect(colunasNaoComparadas(["cod_cadastro","descricao_produto"], ["Operações","Produto"], false).ignorar.has("descricao_produto")).toBe(false));
   it("colunas da v1 ausentes da v2 não são exigidas nem viram campo apagado", () => {

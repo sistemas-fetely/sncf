@@ -11,7 +11,7 @@ import { camposDaLeitura, mapearLotes } from "../_shared/catalogo-planilha/leitu
 import { resolverLeituraConteudo } from "../_shared/catalogo-planilha/referencia.ts";
 import { ABA_CODIGOS, classificarPropostas, type Cartorio, type LinhaCatalogoNova, type LinhaCodigos } from "../_shared/catalogo-planilha/nascimento.ts";
 import { analisarCelulaLoja, type LojaDim } from "../_shared/catalogo-planilha/lojas.ts";
-import { analisarCelula, analisarNomeMeli, analisarAgrupamentoMeli, slugPorRotulo, CAMPOS_TEXTO_LONGO, TIPO_TEXTO_LONGO, slugCabecalhoCatalogo, colunasNaoComparadas, linhaSoNascimento, donoCampo, normalizarCodigo, somenteLeitura, tiposColunasProduto, validarSlugs, vazio, type CampoCatalogo } from "../_shared/catalogo-planilha/comparacao.ts";
+import { analisarCelula, analisarNomeMeli, analisarAgrupamentoMeli, slugPorRotulo, CAMPOS_TEXTO_LONGO, TIPO_TEXTO_LONGO, TIPO_TEXTO_INTEGRAL, slugCabecalhoCatalogo, colunasNaoComparadas, linhaSoNascimento, donoCampo, normalizarCodigo, somenteLeitura, tiposColunasProduto, validarSlugs, vazio, type CampoCatalogo } from "../_shared/catalogo-planilha/comparacao.ts";
 
 const Body = z.object({ acao: z.enum(["ler", "testar"]).default("ler"), reprocessar: z.boolean().default(false), arquivo_teste: z.string().regex(/^testes\/[\w./-]+\.xlsx$/).optional(), aba: z.string().min(1).max(100).optional(), cenario_teste: z.record(z.record(z.unknown())).optional() }).strict();
 const ERRO_INTERROMPIDA = "Leitura interrompida antes de concluir (limite do servidor). Rode de novo.";
@@ -204,7 +204,7 @@ Deno.serve(async req => {
         const fake = body.cenario_teste?.[key];
         const sistema = fake && "sistema" in fake ? fake.sistema : produto[campo.campo];
         const base = fake && "base" in fake ? fake.base : bases.has(key) ? bases.get(key) : sistema;
-        const tipoColuna = CAMPOS_TEXTO_LONGO.has(campo.campo) ? TIPO_TEXTO_LONGO : tiposProduto[campo.campo] ?? "text";
+        const tipoColuna = campo.campo === 'descricao_produto' ? TIPO_TEXTO_INTEGRAL : CAMPOS_TEXTO_LONGO.has(campo.campo) ? TIPO_TEXTO_LONGO : tiposProduto[campo.campo] ?? "text";
         const celula = campo.campo === 'nome_comercial_ml' ? analisarNomeMeli(base, linha.valores[campo.campo], sistema, linha.linha)
           : campo.campo === 'agrupamento_meli' ? analisarAgrupamentoMeli(base, linha.valores[campo.campo], sistema, linha.linha)
           : analisarCelula(base, linha.valores[campo.campo], sistema, tipoColuna);

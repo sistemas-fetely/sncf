@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { slugPorRotulo, slugCabecalhoCatalogo, analisarNomeMeli, analisarAgrupamentoMeli, analisarCelula, TIPO_TEXTO_LONGO } from "./comparacao.ts";
+import { slugPorRotulo, slugCabecalhoCatalogo, analisarNomeMeli, analisarAgrupamentoMeli, analisarCelula, TIPO_TEXTO_LONGO, TIPO_TEXTO_INTEGRAL, colunasNaoComparadas } from "./comparacao.ts";
 
 Deno.test("cabeçalhos literais da v2 (como o time criou) viram os campos certos", () => {
   assertEquals(slugPorRotulo("Nome Comercial - Meli."), "nome_comercial_ml");
@@ -29,4 +29,22 @@ Deno.test("Descrição técnica preserva quebras de linha", () => {
 Deno.test("célula vazia é ignorada: não gera mudança nem apaga o valor do sistema", () => {
   assertEquals(analisarCelula("antigo", "  ", "antigo", TIPO_TEXTO_LONGO).tipo, null);
   assertEquals(analisarAgrupamentoMeli(true, null, true, 5).tipo, null);
+});
+Deno.test("Descrição Comercial v2 entra na comparação de Produto e conserva o texto integral", () => {
+  const campo = slugPorRotulo("Descrição Comercial");
+  assertEquals(campo, "descricao_produto");
+  const { ignorar } = colunasNaoComparadas([String(campo), "meta_descricao"], ["Produto", "Produto"], true);
+  assertEquals(ignorar.has(String(campo)), false);
+  assertEquals(ignorar.has("meta_descricao"), true);
+  const texto = "  Celebre ♻️ → festa -> mesa\r\n\r\n*Luxo* — com  alegria\n ";
+  const celula = analisarCelula("anterior", texto, "anterior", TIPO_TEXTO_INTEGRAL);
+  assertEquals(celula.tipo, "mudanca");
+  assertEquals(celula.valor_planilha, texto);
+});
+Deno.test("Descrição Comercial vazia é ignorada sem apagar a descrição do sistema", () => {
+  for (const vazio of [null, undefined, "", " \r\n\t "]) {
+    const celula = analisarCelula("Descrição atual\nSegunda linha", vazio, "Descrição atual\nSegunda linha", TIPO_TEXTO_INTEGRAL);
+    assertEquals(celula.tipo, null);
+    assertEquals(celula.valor_sistema, "Descrição atual\nSegunda linha");
+  }
 });

@@ -1016,6 +1016,13 @@
       "when": 1796158936147,
       "tag": "0144_trocar_motivo_devolucao_preserva_categoria",
       "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796162818790,
+      "tag": "0145_catalogo_descricao_comercial_integral",
+      "breakpoints": true
     }
   ]
 }
