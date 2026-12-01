@@ -1599,7 +1599,6 @@ export default function ConsignadoDetalhe() {
         </TabsContent>
 
         <TabsContent value="remessas" className="space-y-6">
-          {parceiroId && <ExtratoUnicoConsignado parceiroId={parceiroId} />}
           {ehVendaFora && parceiroId && (
             <>
               <RemessasAVincularPainel parceiroId={parceiroId} parceiroNome={parceiroQ.data?.razao_social ?? "Parceiro"} ocultarSemPendencia />
@@ -1650,6 +1649,7 @@ export default function ConsignadoDetalhe() {
         </TabsContent>
 
         <TabsContent value="acordos" className="space-y-4">
+          {parceiroId && <ExtratoUnicoConsignado parceiroId={parceiroId} />}
           {parceiroId && <AcordosConsignado parceiroId={parceiroId} abrirAcerto={setAcertoAbertoId} />}
         </TabsContent>
 

@@ -974,6 +974,13 @@
       "when": 1796079533163,
       "tag": "0138_comissao_pago_conciliado",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796091173723,
+      "tag": "0139_consignado_nf_parceiro_pdf",
+      "breakpoints": true
     }
   ]
 }

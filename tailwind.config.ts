@@ -18,6 +18,7 @@ export default {
         sans: ['"DM Sans"', "system-ui", "-apple-system", "sans-serif"],
       },
       colors: {
+        "consignado-bonificacao": "hsl(var(--consignado-bonificacao))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         "input-background": "hsl(var(--input-background))",

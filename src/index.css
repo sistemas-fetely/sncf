@@ -40,6 +40,7 @@
     --success: 150 33% 32%;         /* #376D52 verde Fetély */
     --success-foreground: 36 50% 96%;
     --success-strong: 150 33% 26%;
+    --consignado-bonificacao: 78 38% 30%;
     --warning: 38 70% 34%;          /* #93671A âmbar Fetély */
     --warning-foreground: 36 50% 96%;
     --warning-strong: 38 75% 26%;
@@ -122,6 +123,7 @@
     --success: 150 30% 50%;
     --success-foreground: 0 0% 4%;
     --success-strong: 150 30% 62%;
+    --consignado-bonificacao: 78 38% 64%;
     --warning: 38 65% 50%;
     --warning-foreground: 0 0% 4%;
     --warning-strong: 38 70% 75%;

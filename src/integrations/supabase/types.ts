@@ -27716,6 +27716,7 @@ export type Database = {
           titulo_id: string | null
           updated_at: string
           valor_abatimento: number
+          valor_abatimento_acordo: number
           valor_total: number
         }
         Insert: {
@@ -27744,6 +27745,7 @@ export type Database = {
           titulo_id?: string | null
           updated_at?: string
           valor_abatimento?: number
+          valor_abatimento_acordo?: number
           valor_total?: number
         }
         Update: {
@@ -27772,6 +27774,7 @@ export type Database = {
           titulo_id?: string | null
           updated_at?: string
           valor_abatimento?: number
+          valor_abatimento_acordo?: number
           valor_total?: number
         }
         Relationships: [
@@ -29208,6 +29211,848 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_consignado_serie_ciclo"
             referencedColumns: ["acerto_id"]
+          },
+        ]
+      }
+      consignado_acordo: {
+        Row: {
+          atualizado_em: string
+          contrato_id: string | null
+          criado_em: string
+          criado_por: string | null
+          descricao: string
+          id: string
+          observacao: string | null
+          parceiro_id: string
+          status: string
+          tipo: string
+          valor_teto: number
+          vigencia_fim: string | null
+          vigencia_inicio: string
+        }
+        Insert: {
+          atualizado_em?: string
+          contrato_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          descricao: string
+          id?: string
+          observacao?: string | null
+          parceiro_id: string
+          status?: string
+          tipo: string
+          valor_teto: number
+          vigencia_fim?: string | null
+          vigencia_inicio?: string
+        }
+        Update: {
+          atualizado_em?: string
+          contrato_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          descricao?: string
+          id?: string
+          observacao?: string | null
+          parceiro_id?: string
+          status?: string
+          tipo?: string
+          valor_teto?: number
+          vigencia_fim?: string | null
+          vigencia_inicio?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consignado_acordo_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "consignado_contrato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "parceiros_comerciais"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "v_credito_resumo_financeiro"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_limite"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_parceiro_resumo"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_valor_a_acertar"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_conta_corrente_cliente"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_estimado_parceiro"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_limite_a_vencer"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_oportunidades_comercial"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_parceiro_historico_comercial"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_parceiro_nome"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_recebivel_por_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_socio_conta_corrente"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_direta_gestao"
+            referencedColumns: ["cliente_id"]
+          },
+        ]
+      }
+      consignado_acordo_lancamento: {
+        Row: {
+          acerto_id: string | null
+          acordo_id: string
+          atualizado_em: string
+          conta_pagar_id: string | null
+          criado_em: string
+          criado_por: string | null
+          data: string
+          descricao: string
+          id: string
+          itens: Json | null
+          nf_bonificacao_id: string | null
+          nf_entrada_id: string | null
+          nfs_stage_id: string | null
+          status: string
+          tipo: string
+          valor: number
+        }
+        Insert: {
+          acerto_id?: string | null
+          acordo_id: string
+          atualizado_em?: string
+          conta_pagar_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          data?: string
+          descricao: string
+          id?: string
+          itens?: Json | null
+          nf_bonificacao_id?: string | null
+          nf_entrada_id?: string | null
+          nfs_stage_id?: string | null
+          status?: string
+          tipo: string
+          valor: number
+        }
+        Update: {
+          acerto_id?: string | null
+          acordo_id?: string
+          atualizado_em?: string
+          conta_pagar_id?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          data?: string
+          descricao?: string
+          id?: string
+          itens?: Json | null
+          nf_bonificacao_id?: string | null
+          nf_entrada_id?: string | null
+          nfs_stage_id?: string | null
+          status?: string
+          tipo?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consignado_acordo_lancamento_acerto_id_fkey"
+            columns: ["acerto_id"]
+            isOneToOne: false
+            referencedRelation: "consignado_acerto"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_acerto_id_fkey"
+            columns: ["acerto_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_parceiro_resumo"
+            referencedColumns: ["acerto_vivo_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_acerto_id_fkey"
+            columns: ["acerto_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_serie_ciclo"
+            referencedColumns: ["acerto_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_acordo_id_fkey"
+            columns: ["acordo_id"]
+            isOneToOne: false
+            referencedRelation: "consignado_acordo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_acordo_id_fkey"
+            columns: ["acordo_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_acordo_saldo"
+            referencedColumns: ["acordo_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "nfs_emitidas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_braspress_rastreio_fila"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_titulo"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_a_apurar"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_candidata"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_detalhe"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_contabil_vendas_plataforma"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_vinculo_mesa"
+            referencedColumns: ["nf_saida_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fato_faturamento"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_faturamento_nf"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_braspress_rastreio"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_nf_fora_do_cd"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_frete_pedido"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_frete_pedido_link"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_duplicidade_suspeita"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_em_pedido_cancelado"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_estado"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_fetely_orfa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_orfa_candidata"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_pedido_resolvido"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_substituicao_sugerida"
+            referencedColumns: ["nf_substituida_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_substituicao_sugerida"
+            referencedColumns: ["nf_substituta_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_vinculo_excecao"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_vs_boleto_divergencia"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nfs_entrada_devolucao"
+            referencedColumns: ["nf_venda_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_nf_arquivo"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedidos_fiscais"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_reg_remessa_saldo"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_reg_remessa_saldo_item"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_regularizacao_trs_nf"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_remessa_venda_fora_sem_vinculo"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_trs_nf_natureza_divergente"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_bonificacao_id_fkey"
+            columns: ["nf_bonificacao_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_fora_documento"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "nfs_emitidas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_braspress_rastreio_fila"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_ciclo_titulo"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_a_apurar"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_candidata"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_detalhe"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_contabil_vendas_plataforma"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_devolucao_vinculo_mesa"
+            referencedColumns: ["nf_saida_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fato_faturamento"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_faturamento_nf"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_braspress_rastreio"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_nf_fora_do_cd"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_frete_pedido"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_frete_pedido_link"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_duplicidade_suspeita"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_em_pedido_cancelado"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_estado"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_fetely_orfa"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_orfa_candidata"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_pedido_resolvido"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_substituicao_sugerida"
+            referencedColumns: ["nf_substituida_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_substituicao_sugerida"
+            referencedColumns: ["nf_substituta_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_vinculo_excecao"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_vs_boleto_divergencia"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nfs_entrada_devolucao"
+            referencedColumns: ["nf_venda_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedido_nf_arquivo"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pedidos_fiscais"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_reg_remessa_saldo"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_reg_remessa_saldo_item"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_regularizacao_trs_nf"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_remessa_venda_fora_sem_vinculo"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_trs_nf_natureza_divergente"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_fora_documento"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "nfs_stage"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_comissao_nf_sem_extrato"
+            referencedColumns: ["nfs_stage_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_conciliacao_furos"
+            referencedColumns: ["sugestao_stage_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_retorno_sem_baixa"
+            referencedColumns: ["stage_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_contas_pagar_consolidado"
+            referencedColumns: ["nf_stage_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_cpr_indevida_alvo"
+            referencedColumns: ["stage_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_despesas_match_nf_sugestoes"
+            referencedColumns: ["stage_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_documentos_envio_estados"
+            referencedColumns: ["nf_stage_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fila_nfs_mercadoria"
+            referencedColumns: ["nfs_stage_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_a_gerar_titulo"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_sem_titulo_fila"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_vinculo_pessoa"
+            referencedColumns: ["stage_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nfs_entrada_devolucao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nfs_stage_completude"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nfs_stage_lista"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nfs_stage_mercadoria_pendente"
+            referencedColumns: ["nfs_stage_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nfs_stage_roteada"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_pj_notas_fiscais"
+            referencedColumns: ["nf_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_lancamento_nfs_stage_id_fkey"
+            columns: ["nfs_stage_id"]
+            isOneToOne: false
+            referencedRelation: "vw_sugestao_amarra_cartao"
+            referencedColumns: ["nf_stage_id"]
           },
         ]
       }
@@ -32013,6 +32858,8 @@ export type Database = {
           ativo: boolean | null
           banco: string
           banco_codigo: string | null
+          chave_pix: string | null
+          chave_pix_tipo: string | null
           cor: string | null
           created_at: string | null
           data_saldo_inicial: string | null
@@ -32035,6 +32882,8 @@ export type Database = {
           ativo?: boolean | null
           banco: string
           banco_codigo?: string | null
+          chave_pix?: string | null
+          chave_pix_tipo?: string | null
           cor?: string | null
           created_at?: string | null
           data_saldo_inicial?: string | null
@@ -32057,6 +32906,8 @@ export type Database = {
           ativo?: boolean | null
           banco?: string
           banco_codigo?: string | null
+          chave_pix?: string | null
+          chave_pix_tipo?: string | null
           cor?: string | null
           created_at?: string | null
           data_saldo_inicial?: string | null
@@ -61623,6 +62474,8 @@ export type Database = {
       nf_email_cliente_fila: {
         Row: {
           assunto: string | null
+          cc: string[] | null
+          contexto: string
           destinatario: string | null
           enfileirado_em: string
           enviado_em: string | null
@@ -61637,6 +62490,8 @@ export type Database = {
         }
         Insert: {
           assunto?: string | null
+          cc?: string[] | null
+          contexto?: string
           destinatario?: string | null
           enfileirado_em?: string
           enviado_em?: string | null
@@ -61651,6 +62506,8 @@ export type Database = {
         }
         Update: {
           assunto?: string | null
+          cc?: string[] | null
+          contexto?: string
           destinatario?: string | null
           enfileirado_em?: string
           enviado_em?: string | null
@@ -141059,6 +141916,122 @@ export type Database = {
           },
         ]
       }
+      vw_consignado_acordo_saldo: {
+        Row: {
+          a_abater: number | null
+          abatido: number | null
+          acordo_id: string | null
+          descricao: string | null
+          lancado: number | null
+          parceiro_id: string | null
+          status: string | null
+          teto_disponivel: number | null
+          tipo: string | null
+          valor_teto: number | null
+          vigencia_fim: string | null
+          vigencia_inicio: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "parceiros_comerciais"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "v_credito_resumo_financeiro"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_limite"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_parceiro_resumo"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_valor_a_acertar"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_conta_corrente_cliente"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_estimado_parceiro"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_limite_a_vencer"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_oportunidades_comercial"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_parceiro_historico_comercial"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_parceiro_nome"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_recebivel_por_conta"
+            referencedColumns: ["conta_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_socio_conta_corrente"
+            referencedColumns: ["parceiro_id"]
+          },
+          {
+            foreignKeyName: "consignado_acordo_parceiro_id_fkey"
+            columns: ["parceiro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_venda_direta_gestao"
+            referencedColumns: ["cliente_id"]
+          },
+        ]
+      }
       vw_consignado_estoque_parceiro: {
         Row: {
           centro: string | null
@@ -141181,6 +142154,20 @@ export type Database = {
             referencedColumns: ["codigo"]
           },
         ]
+      }
+      vw_consignado_extrato_parceiro: {
+        Row: {
+          a_receber: number | null
+          data: string | null
+          descricao: string | null
+          documento: string | null
+          mercadoria: number | null
+          parceiro_id: string | null
+          ref_id: string | null
+          tipo: string | null
+          valor: number | null
+        }
+        Relationships: []
       }
       vw_consignado_kpi_parceiro: {
         Row: {
@@ -168467,14 +169454,14 @@ export type Database = {
           },
           {
             foreignKeyName: "nfs_stage_plano_contas_id_fkey"
-            columns: ["categoria_id"]
+            columns: ["plano_contas_id"]
             isOneToOne: false
             referencedRelation: "plano_contas"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "nfs_stage_plano_contas_id_fkey"
-            columns: ["plano_contas_id"]
+            columns: ["categoria_id"]
             isOneToOne: false
             referencedRelation: "plano_contas"
             referencedColumns: ["id"]
@@ -170197,13 +171184,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
-            columns: ["conta_origem_id"]
-            isOneToOne: false
-            referencedRelation: "contas_bancarias"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
             columns: ["conta_destino_id"]
             isOneToOne: false
             referencedRelation: "contas_bancarias"
@@ -170212,13 +171192,20 @@ export type Database = {
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
             columns: ["conta_origem_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
+            columns: ["conta_destino_id"]
             isOneToOne: false
             referencedRelation: "vw_conta_saldo_vigente"
             referencedColumns: ["conta_bancaria_id"]
           },
           {
             foreignKeyName: "movimentacoes_bancarias_conta_bancaria_id_fkey"
-            columns: ["conta_destino_id"]
+            columns: ["conta_origem_id"]
             isOneToOne: false
             referencedRelation: "vw_conta_saldo_vigente"
             referencedColumns: ["conta_bancaria_id"]
@@ -194323,14 +195310,14 @@ export type Database = {
           },
           {
             foreignKeyName: "tarefas_status_fkey"
-            columns: ["bloqueador_status"]
+            columns: ["bloqueada_status"]
             isOneToOne: false
             referencedRelation: "tarefa_status_dim"
             referencedColumns: ["codigo"]
           },
           {
             foreignKeyName: "tarefas_status_fkey"
-            columns: ["bloqueada_status"]
+            columns: ["bloqueador_status"]
             isOneToOne: false
             referencedRelation: "tarefa_status_dim"
             referencedColumns: ["codigo"]
@@ -206515,6 +207502,47 @@ export type Database = {
         Args: { p_order_id: string }
         Returns: number
       }
+      fn_consignado_acordo_abater_titulo: {
+        Args: { p_lancamento_id: string; p_titulo_id: string }
+        Returns: Json
+      }
+      fn_consignado_acordo_cancelar_lancamento: {
+        Args: { p_lancamento_id: string; p_motivo: string }
+        Returns: Json
+      }
+      fn_consignado_acordo_lancar: {
+        Args: {
+          p_acordo_id: string
+          p_data?: string
+          p_descricao: string
+          p_itens?: Json
+          p_nfs_stage_id?: string
+          p_tipo: string
+          p_valor: number
+        }
+        Returns: Json
+      }
+      fn_consignado_acordo_lancar_nf_parceiro: {
+        Args: {
+          p_acordo_id: string
+          p_descricao?: string
+          p_nfs_stage_id: string
+        }
+        Returns: Json
+      }
+      fn_consignado_acordo_salvar: {
+        Args: {
+          p_acordo_id?: string
+          p_descricao: string
+          p_observacao?: string
+          p_parceiro_id: string
+          p_tipo: string
+          p_valor_teto: number
+          p_vigencia_fim?: string
+          p_vigencia_inicio?: string
+        }
+        Returns: Json
+      }
       fn_consignado_cobranca_salvar: {
         Args: {
           p_instrumento: string
@@ -206544,6 +207572,26 @@ export type Database = {
           p_vigencia_inicio: string
           p_vigencia_meses: number
         }
+        Returns: Json
+      }
+      fn_consignado_nf_parceiro_classificar: {
+        Args: {
+          p_acerto_id?: string
+          p_acordo_id?: string
+          p_centro_destino?: string
+          p_classe: string
+          p_dry_run?: boolean
+          p_motivo?: string
+          p_stage_id: string
+        }
+        Returns: Json
+      }
+      fn_consignado_nf_parceiro_itens: {
+        Args: { p_stage_id: string }
+        Returns: Json
+      }
+      fn_consignado_nf_parceiro_pdf_gravar: {
+        Args: { p_nota: Json; p_parceiro_id: string }
         Returns: Json
       }
       fn_consignado_nf_retorno_candidatas: {
@@ -208359,6 +209407,10 @@ export type Database = {
       fn_nf_itens_hash: { Args: { p_itens: Json }; Returns: string }
       fn_nf_itens_normaliza_sku: { Args: { p: Json }; Returns: Json }
       fn_nf_natureza_divergente: { Args: { p_nf_id: string }; Returns: string }
+      fn_nf_parceiro_completar_itens: {
+        Args: { p_atual: Json; p_novo: Json }
+        Returns: Json
+      }
       fn_nf_pos_rateio: { Args: { p_nf_id: number }; Returns: Json }
       fn_nf_titulo_automatico: { Args: { p_nf_id: string }; Returns: Json }
       fn_nf_titulos_automaticos: {
@@ -208675,6 +209727,16 @@ export type Database = {
           p_nome: string
           p_txid: string
           p_uso_unico?: boolean
+          p_valor: number
+        }
+        Returns: string
+      }
+      fn_pix_brcode_estatico: {
+        Args: {
+          p_chave: string
+          p_cidade?: string
+          p_nome?: string
+          p_txid: string
           p_valor: number
         }
         Returns: string
