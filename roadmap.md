@@ -314,3 +314,8 @@
 - [ ] Atualizar fn_termo_rotear_devolucao sem backfill.
 - [ ] Testar termo sintético NF 1057 em PostgreSQL isolado: saldo zero, sem tarefa, sem reabertura.
 - [ ] Conferir função aplicada e commit; não alterar dados existentes.
+
+## ML aviso de cor divergente — 01/12/2026
+- [ ] Aviso por produto na edge, sem alterar agrupamento ou dados.
+- [ ] Badge na linha/família e contador no topo, sem bloqueio.
+- [ ] Testes unitários, verificar tela, implantar edge e commit; não publicar.
