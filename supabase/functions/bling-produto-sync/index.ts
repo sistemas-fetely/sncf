@@ -1,4 +1,6 @@
 // Repositório de Mídia · F3 (mapa-repositorio-midia-v1, 28/11/2026): fotos de produto_midia entram como campo fotos.
+// Regra Flávio (01/12/2026): comparação em lote (diff/incremental/automatico) só gera diferença de fotos
+// se Bling tem zero fotos (externas ∪ internas ∪ imagensURL) e SNCF tem ≥1; previa/corrigir mantêm a comparação individual.
 // Regra Flávio (28/11/2026): aplicar/automatico só preenchem fotos quando o GET fresco do Bling tem zero imagens;
 // com fotos existentes, o campo fica ignorado e os demais seguem. previa/corrigir podem sobrescrever como antes.
 // BLING-MOTOR-UNICO-2 (26/11/2026): único motor que lê e escreve cadastro de produto no Bling.
@@ -212,7 +214,7 @@ Deno.serve(async (req) => {
         try {
           const resolvido = await resolverProduto(codigoBling({ ...p.fonte, sku: p.sku }), cache.get(p.sku), p.bling_id, bl.get);
           const fonte = { ...enriquecerFonte({ ...p.fonte, ...inners.get(p.sku), fotos: fotosLote.get(p.fonte?.cod_cadastro) ?? [] }, faseDestino), resolucao_bling: { ...resolvido.resolucao, unidade_medida: resolvido.detalhe?.dimensoes?.unidadeMedida ?? null } };
-          const itens = resolvido.detalhe ? comparar(fonte, resolvido.detalhe, campos, ctx) : [];
+          const itens = resolvido.detalhe ? comparar(fonte, resolvido.detalhe, campos, ctx, { fotosSoSeBlingVazio: true }) : [];
           return { p, resolvido, fonte, itens, erro: null as string | null };
         } catch (e) { return { p, resolvido: null, fonte: p.fonte, itens: [], erro: msg(e) }; }
       })).filter((x): x is NonNullable<typeof x> => x != null);

@@ -86,7 +86,8 @@ export function decidirEnvioFotos(acao: string, atual: Record<string, any>): { s
   return ignorar ? { status: "ignorado", erro: ERRO_FOTOS_MASSA } : { status: "enviar", erro: null };
 }
 export const resumoFotos = (l: string[]) => l.length ? `${l.length} foto${l.length > 1 ? "s" : ""} · ${l[0]}` : "sem fotos";
-export function comparar(fonte: Record<string, any>, bling: Record<string, any>, campos: Campo[], ctx: Contexto = {}): Diferenca[] {
+export type OpcoesComparacao = { fotosSoSeBlingVazio?: boolean };
+export function comparar(fonte: Record<string, any>, bling: Record<string, any>, campos: Campo[], ctx: Contexto = {}, opcoes: OpcoesComparacao = {}): Diferenca[] {
   const diferencas = campos.flatMap((c): Diferenca[] => {
     if (!DESTINOS.has(c.destino)) throw new Error(`Campo fora do motor: ${c.destino}`);
     if (c.tipo === "origem") {
@@ -97,6 +98,7 @@ export function comparar(fonte: Record<string, any>, bling: Record<string, any>,
       const sncf = linksFotos(fonte.fotos);
       if (!sncf.length) return []; // SNCF sem foto: nunca apaga foto do Bling.
       const atual = fotosDoBling(bling);
+      if (opcoes.fotosSoSeBlingVazio && atual.length > 0) return [];
       // Por quantidade: o Bling reescreve os links, então links diferentes com a mesma quantidade não são diferença.
       return sncf.length === atual.length ? [] : [{ campo: c.campo, destino: c.destino, valor_sncf: resumoFotos(sncf), valor_bling: resumoFotos(atual) }];
     }

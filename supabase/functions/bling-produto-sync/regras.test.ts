@@ -83,6 +83,28 @@ describe("Cadastro SNCF → Bling F1", () => {
 });describe("Repositório de Mídia F3 — fotos no Bling", () => {
   const cFotos: Campo[] = [{ campo: "fotos", origem: "fotos", destino: "midia.imagens.externas", tipo: "fotos" }];
   const bling = (links: string[]) => ({ midia: { imagens: { externas: links.map((link) => ({ link })) } } });
+  test("lote: Bling zero fotos e SNCF com fotos gera diferença", () => {
+    expect(comparar({ fotos: ["nova"] }, bling([]), cFotos, {}, { fotosSoSeBlingVazio: true }).map(d => d.campo)).toEqual(["fotos"]);
+    expect(comparar({ fotos: [] }, bling([]), cFotos, {}, { fotosSoSeBlingVazio: true })).toEqual([]);
+  });
+  test("lote: qualquer foto em externas, internas ou imagensURL impede diferença de fotos", () => {
+    for (const origem of ["externas", "internas", "imagensURL"]) {
+      for (const links of [[{ link: "antiga" }], [{ link: "antiga" }, { link: "outra" }]]) {
+        expect(comparar({ fotos: ["nova1", "nova2", "nova3"] }, { midia: { imagens: { [origem]: links } } }, cFotos, {}, { fotosSoSeBlingVazio: true })).toEqual([]);
+      }
+    }
+  });
+  test("prévia/correção individual continuam comparando quantidades distintas com Bling não vazio", () => {
+    const fonte = { fotos: ["nova1", "nova2"] };
+    const atual = bling(["antiga"]);
+    expect(comparar(fonte, atual, cFotos).map(d => d.campo)).toEqual(["fotos"]);
+    expect(comparar(fonte, atual, cFotos, {}, { fotosSoSeBlingVazio: false }).map(d => d.campo)).toEqual(["fotos"]);
+    expect(comparar(fonte, atual, cFotos, {}, { fotosSoSeBlingVazio: true })).toEqual([]);
+    expect(comparar(fonte, atual, cFotos).map(d => d.campo)).toEqual(["fotos"]);
+  });
+  test("lote: ignorar fotos não suprime diferenças dos demais campos", () => {
+    expect(comparar({ fotos: ["nova1", "nova2"], marca: "Fetély" }, bling(["antiga"]), [...cFotos, ...campos.filter(c => c.campo === "marca")], {}, { fotosSoSeBlingVazio: true }).map(d => d.campo)).toEqual(["marca"]);
+  });
   test("mesmas fotos na mesma ordem: sem diferença", () => { expect(comparar({ fotos: ["a", "b"] }, bling(["a", "b"]), cFotos)).toEqual([]); });
   test("leitura cai em imagensURL quando externas vem vazio", () => {
     expect(fotosDoBling({ midia: { imagens: { externas: [], imagensURL: [{ link: "u" }] } } })).toEqual(["u"]);
