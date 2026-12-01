@@ -319,3 +319,8 @@
 - [x] Aviso por produto na edge, sem alterar agrupamento ou dados.
 - [x] Badge na linha/família e contador no topo, sem bloqueio.
 - [x] Testes unitários, verificar tela, implantar edge e commit; não publicar.
+
+## Destinatário NF reenvio B2C — 01/12/2026
+- [x] Migração: destinatário escalar e parceiro da devolução ou pedido; fallback original preservado.
+- [x] Testar sem parceiro na devolução, fallback e falta de CPF/CNPJ; confirmar retry erro.
+- [x] Validar payload STABLE da DEV-B2C-1423 em leitura; não chamar Bling nem gerar NF; commit.
