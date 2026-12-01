@@ -42,8 +42,12 @@ const COLS: Col[] = [
   ["nome_operacional", "Nome operacional (Bling/XPM)", "Comercial", C, v("nome_operacional")],
   ["qtd_kit", "Qtd. kit", "Comercial", "Produto", v("qtd_kit"), "n"],
   ["material_descritivo", "Material (comercial)", "Comercial", "Produto", v("material_descritivo")],
-  ["descricao_produto", "Descrição", "Comercial", "Produto", desc],
   ["meta_descricao", "Meta descrição", "Comercial", "Produto", v("meta_descricao")],
+  // Bloco do time (v2, nesta ordem e com estes rótulos literais); a descrição comercial é a única coluna de descricao_produto.
+  ["nome_comercial_ml", "Nome Comercial - Meli.", "Comercial", "Produto", v("nome_comercial_ml")],
+  ["agrupamento_meli", "Agrupamento Meli", "Comercial", "Produto", simNao("agrupamento_meli")],
+  ["descricao_tecnica", "Descrição Tecnica", "Comercial", "Produto", v("descricao_tecnica")],
+  ["descricao_produto", "Descrição Comercial", "Comercial", "Produto", desc],
 ];
 // Aba "Códigos e EAN": controle editável do par código↔EAN e do inner; EAN/DUN/situação são consulta.
 const COLS_CODIGOS: Col[] = [
@@ -72,7 +76,7 @@ function montarAba(cols: Col[], linhas: Row[]) {
       if (x == null || x === "") return;
       const s: Record<string, unknown> = {};
       if (consulta) s.fill = { patternType: "solid", fgColor: { rgb: CINZA } };
-      if (slug === "descricao_produto") s.alignment = { wrapText: true, vertical: "top" };
+      if (slug === "descricao_produto" || slug === "descricao_tecnica") s.alignment = { wrapText: true, vertical: "top" };
       const num = tipo === "n" ? Number(x) : NaN;
       const cell = tipo === "n" && Number.isFinite(num) ? { t: "n", v: num } : typeof x === "number" && tipo !== "t" ? { t: "n", v: x } : { t: "s", v: String(x), ...(tipo === "t" ? { z: "@" } : {}) };
       ws[XLSX.utils.encode_cell({ r: i + 4, c })] = { ...cell, s };
@@ -81,7 +85,7 @@ function montarAba(cols: Col[], linhas: Row[]) {
   const ultima = XLSX.utils.encode_cell({ r: Math.max(3, linhas.length + 3), c: cols.length - 1 });
   ws["!ref"] = `A1:${ultima}`;
   ws["!autofilter"] = { ref: `A4:${ultima}` };
-  ws["!cols"] = cols.map(([slug, rotulo]) => ({ wch: slug === "descricao_produto" ? 60 : slug === "meta_descricao" ? 40 : Math.min(32, Math.max(12, rotulo.length + 2)) }));
+  ws["!cols"] = cols.map(([slug, rotulo]) => ({ wch: slug === "descricao_produto" || slug === "descricao_tecnica" ? 60 : slug === "meta_descricao" ? 40 : Math.min(32, Math.max(12, rotulo.length + 2)) }));
   ws["!freeze"] = { xSplit: 1, ySplit: 4 };
   ws["!views"] = [{ state: "frozen", xSplit: 1, ySplit: 4, topLeftCell: "B5" }];
   return ws;
@@ -111,6 +115,15 @@ Deno.serve(async req => {
       if (q.data.length < 1000) break;
     }
     for (const l of linhas) l._lojas = porCod.get(String(l.cod_cadastro)) ?? {};
+    // Campos do bloco Meli vêm direto de sncf_produtos (a view da v2 não os expõe).
+    const meli = new Map<string, Row>();
+    for (let de = 0; ; de += 1000) {
+      const q = await sb.from("sncf_produtos").select("cod_cadastro,nome_comercial_ml,agrupamento_meli,descricao_tecnica").order("cod_cadastro").range(de, de + 999);
+      if (q.error) throw q.error;
+      for (const x of q.data ?? []) meli.set(String(x.cod_cadastro), x as Row);
+      if ((q.data?.length ?? 0) < 1000) break;
+    }
+    for (const l of linhas) Object.assign(l, { nome_comercial_ml: null, agrupamento_meli: null, descricao_tecnica: null, ...meli.get(String(l.cod_cadastro)), cod_cadastro: l.cod_cadastro });
     const codigos: Row[] = [];
     for (let de = 0; ; de += 1000) {
       const q = await sb.from("vw_catalogo_planilha_v2_codigos").select("*").order("banco_ean", { nullsFirst: false }).order("ean").range(de, de + 999);

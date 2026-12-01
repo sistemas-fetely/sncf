@@ -24691,6 +24691,31 @@ export type Database = {
           },
         ]
       }
+      complemento_abreviacao_dim: {
+        Row: {
+          abreviacao: string
+          ativo: boolean
+          criado_em: string
+          ordem: number
+          padrao: string
+        }
+        ComputedFields: never
+        Insert: {
+          abreviacao: string
+          ativo?: boolean
+          criado_em?: string
+          ordem?: number
+          padrao: string
+        }
+        Update: {
+          abreviacao?: string
+          ativo?: boolean
+          criado_em?: string
+          ordem?: number
+          padrao?: string
+        }
+        Relationships: []
+      }
       compra_categoria: {
         Row: {
           ativo: boolean
@@ -104152,6 +104177,7 @@ export type Database = {
       }
       sncf_produtos: {
         Row: {
+          agrupamento_meli: boolean | null
           altura_cm: number | null
           ativo: boolean
           atualizado_em: string
@@ -104167,6 +104193,7 @@ export type Database = {
           departamento: string | null
           descricao_colecao: string | null
           descricao_produto: string | null
+          descricao_tecnica: string | null
           dun: string | null
           ean: string | null
           estampa: string | null
@@ -104216,6 +104243,7 @@ export type Database = {
         }
         ComputedFields: "fn_produto_formato_violacoes"
         Insert: {
+          agrupamento_meli?: boolean | null
           altura_cm?: number | null
           ativo?: boolean
           atualizado_em?: string
@@ -104231,6 +104259,7 @@ export type Database = {
           departamento?: string | null
           descricao_colecao?: string | null
           descricao_produto?: string | null
+          descricao_tecnica?: string | null
           dun?: string | null
           ean?: string | null
           estampa?: string | null
@@ -104273,6 +104302,7 @@ export type Database = {
           tipo_embalagem?: string | null
         }
         Update: {
+          agrupamento_meli?: boolean | null
           altura_cm?: number | null
           ativo?: boolean
           atualizado_em?: string
@@ -104288,6 +104318,7 @@ export type Database = {
           departamento?: string | null
           descricao_colecao?: string | null
           descricao_produto?: string | null
+          descricao_tecnica?: string | null
           dun?: string | null
           ean?: string | null
           estampa?: string | null
@@ -209627,6 +209658,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      fn_catalogo_aplicar_locais: {
+        Args: { p_ator: string; p_ids: string[] }
+        Returns: Json
+      }
       fn_catalogo_aplicar_lojas: {
         Args: { p_ator: string; p_ids: string[] }
         Returns: Json
@@ -209900,6 +209935,14 @@ export type Database = {
       fn_comissao_retificar: {
         Args: { p_apuracao_id: string; p_dry_run?: boolean; p_motivo: string }
         Returns: Json
+      }
+      fn_complemento_cabe: {
+        Args: { p_compl: string; p_max?: number }
+        Returns: {
+          ajuste: string
+          compl: string
+          obs: string
+        }[]
       }
       fn_completar_parceiro_b2c: { Args: { p_id: string }; Returns: Json }
       fn_comprovante_saida_registrar: {

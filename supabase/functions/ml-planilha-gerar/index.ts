@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
       const skus = [...new Set(lidas.map((l) => l.sku).filter((s): s is string => !!s))];
       const produtos = new Map<string, ProdutoDescricao>();
       for (let i = 0; i < skus.length; i += 200) {
-        const { data, error } = await sb.from("sncf_produtos").select("sku,descricao_produto,nome_comercial,colecao,linha,cor,qtd_kit,tamanho_numero").in("sku", skus.slice(i, i + 200));
+        const { data, error } = await sb.from("sncf_produtos").select("sku,descricao_produto,descricao_tecnica,nome_comercial,colecao,linha,cor,qtd_kit,tamanho_numero").in("sku", skus.slice(i, i + 200));
         if (error) throw new Error(`sncf_produtos: ${error.message}`);
         for (const r of data ?? []) produtos.set(r.sku, r);
       }

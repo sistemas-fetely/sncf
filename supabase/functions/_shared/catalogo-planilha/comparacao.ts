@@ -15,7 +15,29 @@ export function vazio(v: unknown) { return v == null || (typeof v === "string" &
 export function slugCabecalhoCatalogo(v: unknown): string {
   const texto = String(v ?? '').trim();
   const n = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s*[-–—]\s*/g, ' ').replace(/\s+/g, ' ');
-  return n.startsWith('nome comercial meli') ? 'nome_comercial_ml' : texto;
+  return slugPorRotulo(texto) ?? texto;
+}
+/** Catalog v2 columns the team created by label only (row 4, no slug in row 3); literal headers: "Nome Comercial - Meli.", "Agrupamento Meli", "Descrição Tecnica", "Descrição Comercial". */
+export function slugPorRotulo(v: unknown): string | null {
+  const n = String(v ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s*[-–—]\s*/g, ' ').replace(/[.:]+$/, '').replace(/\s+/g, ' ').trim();
+  if (n.startsWith('nome comercial meli')) return 'nome_comercial_ml';
+  if (n === 'agrupamento meli') return 'agrupamento_meli';
+  if (n === 'descricao tecnica') return 'descricao_tecnica';
+  if (n === 'descricao comercial') return 'descricao_produto';
+  return null;
+}
+/** Long texts keep their line breaks (only \r\n → \n and the outer trim). */
+export const CAMPOS_TEXTO_LONGO = new Set(['descricao_tecnica']);
+export const TIPO_TEXTO_LONGO = 'texto_longo';
+/** Agrupamento Meli accepts only Sim/Não (any case, with or without accent); anything else is a row error. */
+export function analisarAgrupamentoMeli(base: unknown, planilha: unknown, sistema: unknown, linha: number) {
+  const t = String(planilha ?? '').trim();
+  const n = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (t && n !== 'sim' && n !== 'nao') {
+    const celula = analisarCelula(base, null, sistema, 'boolean');
+    return { ...celula, valor_planilha: t, tipo: 'erro' as const, erro: `Linha ${linha}: Agrupamento Meli aceita só Sim ou Não (veio "${t}").` };
+  }
+  return analisarCelula(base, planilha, sistema, 'boolean');
 }
 export function analisarNomeMeli(base: unknown, planilha: unknown, sistema: unknown, linha: number) {
   const n = Array.from(String(planilha ?? '').trim()).length;
@@ -30,6 +52,7 @@ export function tiposColunasProduto(schema: { definitions?: Record<string, { pro
 }
 export function normalizarValor(v: unknown, tipoColuna = "text"): string | null {
   if (vazio(v)) return null;
+  if (tipoColuna === TIPO_TEXTO_LONGO) return String(v).replace(/\r\n?/g, "\n").trim();
   const texto = String(v).trim().replace(/\s+/g, " ");
   if (["boolean", "bool"].includes(tipoColuna)) {
     const booleano = texto.toLocaleLowerCase("pt-BR");

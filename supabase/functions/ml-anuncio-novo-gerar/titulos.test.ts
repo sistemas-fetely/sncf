@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { bloqueioTitulo, nomeSemCor, tituloIndividual, titulosDosProdutos, type ProdutoTitulo } from './titulos.ts';
+import { bloqueioTitulo, nomeSemCor, tituloIndividual, titulosDosProdutos, identidadeFamilia, bloqueiosAgrupamentoNao, AVISO_SIM_SOZINHO, type ProdutoTitulo } from './titulos.ts';
 const azul: ProdutoTitulo = { sku: '01010', categoria_path: 'Velas', nome_comercial: 'NÃO usar comercial', nome_operacional: 'Vela Frost Glow Nº 0, cor Plain Blue, 5 cm (1un.)', nome_comercial_ml: null, grupo: 'Vela', colecao: 'Frost Glow', cor: 'Azul', cor_nome: 'Plain Blue', qtd_kit: 1, tamanho_numero: '5 cm' };
 const verde: ProdutoTitulo = { ...azul, sku: '01020', nome_operacional: 'Vela Frost Glow Nº 0, cor Plain Green, 5 cm (1un.)', cor: 'Verde', cor_nome: 'Plain Green' };
 Deno.test('nome Meli preenchido tem prioridade e conserva o texto', () => {
@@ -50,4 +50,26 @@ Deno.test('título comercial comum longo bloqueia todas as cores da família', (
   const r = titulosDosProdutos([{ ...azul, nome_operacional: nome + ', cor Plain Blue' }, { ...verde, nome_operacional: nome + ', cor Plain Green' }], true);
   assertEquals([...r.values()].map(x => x.titulo), [nome, nome]);
   assertEquals([...r.values()].every(x => !!bloqueioTitulo(x.titulo)), true);
+});
+Deno.test('Agrupamento Sim: agrupa só com outros Sim do mesmo nome Meli; sozinho gera com aviso', () => {
+  const a = { ...azul, nome_comercial_ml: 'Vela Frost Glow 5cm', agrupamento_meli: true };
+  const v = { ...verde, nome_comercial_ml: 'Vela Frost Glow 5cm', agrupamento_meli: true };
+  const outro = { ...verde, sku: '01030', nome_comercial_ml: 'Vela Frost Glow 5cm', agrupamento_meli: null };
+  assertEquals(identidadeFamilia(a), identidadeFamilia(v));
+  assertEquals(identidadeFamilia(a) === identidadeFamilia(outro), false);
+  const r = titulosDosProdutos([a, v], true);
+  assertEquals([r.get(a.sku)?.titulo, r.get(v.sku)?.titulo], ['Vela Frost Glow 5cm', 'Vela Frost Glow 5cm']);
+  assertEquals(titulosDosProdutos([a], true).get(a.sku)?.aviso, AVISO_SIM_SOZINHO);
+});
+Deno.test('Agrupamento Não: fica sozinho e bloqueia título igual ao de outro elegível', () => {
+  const a = { ...azul, cod_cadastro: '01010', nome_comercial_ml: 'Vela X', agrupamento_meli: false };
+  const v = { ...verde, cod_cadastro: '01020', nome_comercial_ml: 'Vela X', agrupamento_meli: false };
+  assertEquals(identidadeFamilia(a), 'produto:01010');
+  const titulos = new Map([[a.sku, 'Vela X'], [v.sku, 'vela x ']]);
+  assertEquals(bloqueiosAgrupamentoNao([a, v], titulos).get(a.sku), 'Agrupamento = Não, mas o nome é igual ao do produto 01020; diferencie o Nome Comercial - Meli');
+  assertEquals(bloqueiosAgrupamentoNao([a, { ...v, agrupamento_meli: true }], titulos).has(v.sku), false);
+  assertEquals(bloqueiosAgrupamentoNao([a, v], new Map([[a.sku, 'Vela X'], [v.sku, 'Vela Y']])).size, 0);
+});
+Deno.test('Agrupamento nulo mantém a família pelo nome operacional sem a cor', () => {
+  assertEquals(identidadeFamilia(azul), identidadeFamilia(verde));
 });

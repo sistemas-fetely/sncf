@@ -25,3 +25,16 @@ Deno.test("comparação ignora só fim de linha e pontas", () => {
   assertEquals(mesmaDescricao("A\r\nB ", "A\nB"), true);
   assertEquals(mesmaDescricao("A B", "A  B"), false);
 });
+Deno.test("seta ASCII -> vira dois-pontos; · • “ ” ’ — – ficam", () => {
+  assertEquals(limparDescricaoMl("Cor -> Rosa"), "Cor: Rosa");
+  const t = "• Item · “Festa” d’água — 10–12 *cm*";
+  assertEquals(limparDescricaoMl(t), t);
+});
+Deno.test("bloco técnico depois da comercial ou do padrão", () => {
+  const base = { nome_comercial: "Vela", colecao: null, linha: null, cor: null, qtd_kit: null, tamanho_numero: null };
+  assertEquals(descricaoMl({ ...base, descricao_produto: "Linda 🎉", descricao_tecnica: "Altura -> 5 cm" }),
+    { texto: "Linda\n\nInformações técnicas:\nAltura: 5 cm", origem: "catalogo" });
+  assertEquals(descricaoMl({ ...base, descricao_produto: null, descricao_tecnica: "Parafina" }),
+    { texto: "Vela.\n\nInformações técnicas:\nParafina", origem: "catalogo" });
+  assertEquals(descricaoMl({ ...base, descricao_produto: null, descricao_tecnica: " " }), { texto: "Vela.", origem: "padrao" });
+});

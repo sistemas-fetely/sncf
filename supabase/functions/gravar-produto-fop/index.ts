@@ -101,13 +101,16 @@ serve(async (req) => {
     // 2) Whitelist vem da matriz, nunca de lista no codigo
     const { data: matriz, error: errMatriz } = await supabase
       .from("produto_ficha_nascimento")
-      .select("campo, dono, importavel_planilha");
+      .select("campo, dono, importavel_planilha, porta_escrita");
     if (errMatriz) {
       console.error("[gravar-produto-fop] erro lendo produto_ficha_nascimento", errMatriz);
       return json({ ok: false, erro: errMatriz.message }, 500);
     }
     const importavel = new Map<string, boolean>(
       (matriz ?? []).map((m: any) => [String(m.campo), m.importavel_planilha === true]),
+    );
+    const portaDoCampo = new Map<string, string>(
+      (matriz ?? []).map((m: any) => [String(m.campo), String(m.porta_escrita ?? "")]),
     );
     const donoDoCampo = new Map<string, string>(
       (matriz ?? []).map((m: any) => [String(m.campo), String(m.dono ?? "")]),
@@ -121,6 +124,11 @@ serve(async (req) => {
           { ok: false, campo, erro: `campo \`${campo}\` é campo de identidade — só muda pelo cartório` },
           403,
         );
+      }
+      // Campos locais do SNCF (porta_escrita = 'sncf') nunca vão ao FOP: só a leitura do catálogo grava (fn_catalogo_aplicar_locais).
+      if (portaDoCampo.get(campo) === "sncf") {
+        console.error("[gravar-produto-fop] recusa: campo local do SNCF", { codCadastro, campo });
+        return json({ ok: false, campo, erro: `campo \`${campo}\` é gravado só no SNCF (planilha do catálogo) e não vai ao FOP` }, 403);
       }
       const dono = donoDoCampo.get(campo);
       if (dono === undefined) {

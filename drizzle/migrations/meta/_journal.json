@@ -1002,6 +1002,13 @@
       "when": 1796157770924,
       "tag": "0142_devolucao_reenvio_b2c",
       "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1796158550010,
+      "tag": "0143_catalogo_v2_agrupamento_descricao_tecnica",
+      "breakpoints": true
     }
   ]
 }

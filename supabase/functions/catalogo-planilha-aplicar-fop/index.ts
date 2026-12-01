@@ -108,6 +108,30 @@ Deno.serve(async req => {
       if (!ids.length) return json({ ok: true, ...(cron ? { automatico: true } : {}), ...resumoLoja });
     }
 
+    // Campos locais do SNCF (produto_ficha_nascimento.porta_escrita = 'sncf', ex.: agrupamento_meli, descricao_tecnica)
+    // nunca vão ao FOP: gravados no SNCF por fn_catalogo_aplicar_locais, com a mesma marcação, base e auditoria.
+    const locaisQ = await sb.from("produto_ficha_nascimento").select("campo").eq("porta_escrita", "sncf");
+    if (locaisQ.error) throw locaisQ.error;
+    const camposLocais = new Set((locaisQ.data ?? []).map(l => l.campo as string));
+    const idsLocais = celulas.filter(c => camposLocais.has(c.campo)).map(c => c.id);
+    const resumoLocal = { aplicadas: 0, erros: 0, motivos: [] as string[] };
+    if (idsLocais.length) {
+      await trava?.verificar();
+      const r = await sb.rpc("fn_catalogo_aplicar_locais", { p_ids: idsLocais, p_ator: quem.id });
+      if (r.error) throw new Error(`Campos do SNCF: ${r.error.message}`);
+      const d = r.data as { feitas: number; resultados: { ok: boolean; erro?: string }[] };
+      resumoLocal.aplicadas = d.feitas;
+      const falhas = d.resultados.filter(x => !x.ok);
+      resumoLocal.erros = falhas.length;
+      if (falhas.length) resumoLocal.motivos.push(`Campos do SNCF: ${agruparMensagens(falhas.map(x => x.erro))}`);
+      const fora = new Set(idsLocais);
+      ids = ids.filter(id => !fora.has(id));
+      celulas.splice(0, celulas.length, ...celulas.filter(c => !fora.has(c.id)));
+    }
+    resumoLoja.aplicadas += resumoLocal.aplicadas; resumoLoja.erros += resumoLocal.erros; resumoLoja.motivos.push(...resumoLocal.motivos);
+    if (idsLocais.length) resumoLoja.lotes += 1;
+    if (!ids.length) return json({ ok: true, ...(cron ? { automatico: true } : {}), ...resumoLoja });
+
     const cfg = await sb.from("integracoes_config").select("config").eq("sistema", "fop").maybeSingle();
     if (cfg.error) throw cfg.error;
     const base = String((cfg.data?.config as Record<string, unknown> | null)?.fop_base_url ?? "").replace(/\/+$/, "");

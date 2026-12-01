@@ -1,6 +1,6 @@
 // Same operational-name family identity and title resolution for UI, generation and counts.
 export interface ProdutoTitulo {
-  sku: string; categoria_path: string; nome_comercial: string | null; nome_operacional?: string | null; nome_comercial_ml?: string | null; estampa?: string | null;
+  sku: string; categoria_path: string; nome_comercial: string | null; nome_operacional?: string | null; nome_comercial_ml?: string | null; agrupamento_meli?: boolean | null; estampa?: string | null;
   grupo: string | null; colecao: string | null; cor: string | null; cor_nome?: string | null;
   qtd_kit: number | null; tamanho_numero: string | null;
 }
@@ -25,7 +25,26 @@ export function nomeSemCor(p: ProdutoTitulo): string {
   });
   return partes.join(', ');
 }
-export const identidadeFamilia = (p: ProdutoTitulo) => nomeSemCor(p) || `produto:${p.sku}`;
+/** Agrupamento Meli (planilha do catálogo) manda quando informado: Sim agrupa só com outros Sim do mesmo título Meli;
+ *  Não fica sozinho; nulo mantém a família pelo nome operacional sem a variação. */
+export function identidadeFamilia(p: ProdutoTitulo): string {
+  if (p.agrupamento_meli === true) return `meli:${normalizar(tituloIndividual(p).titulo)}`;
+  if (p.agrupamento_meli === false) return `produto:${p.sku}`;
+  return nomeSemCor(p) || `produto:${p.sku}`;
+}
+export const AVISO_SIM_SOZINHO = 'Agrupamento = Sim, mas nenhum outro produto com este nome';
+/** Não: o ML agrupa sozinho títulos iguais, então título coincidente com outro produto elegível bloqueia. */
+export function bloqueiosAgrupamentoNao<T extends ProdutoTitulo>(produtos: T[], titulos: Map<string, string>): Map<string, string> {
+  const porTitulo = new Map<string, T[]>();
+  for (const p of produtos) { const t = normalizar(titulos.get(p.sku) ?? ''); if (t) porTitulo.set(t, [...(porTitulo.get(t) ?? []), p]); }
+  const r = new Map<string, string>();
+  for (const p of produtos) {
+    if (p.agrupamento_meli !== false) continue;
+    const outro = (porTitulo.get(normalizar(titulos.get(p.sku) ?? '')) ?? []).find(o => o.sku !== p.sku);
+    if (outro) r.set(p.sku, `Agrupamento = Não, mas o nome é igual ao do produto ${(outro as T & { cod_cadastro?: string }).cod_cadastro ?? outro.sku}; diferencie o Nome Comercial - Meli`);
+  }
+  return r;
+}
 
 export function tituloIndividual(p: ProdutoTitulo): TituloResolvido {
   if (p.nome_comercial_ml?.trim()) return { titulo: p.nome_comercial_ml, origem: 'Meli', aviso: null };
@@ -41,7 +60,7 @@ export function titulosDosProdutos<T extends ProdutoTitulo>(produtos: T[], agrup
   }
   const resultado = new Map<string, TituloResolvido>();
   for (const cores of familias.values()) {
-    if (cores.length === 1) { resultado.set(cores[0].sku, tituloIndividual(cores[0])); continue; }
+    if (cores.length === 1) { const t = tituloIndividual(cores[0]); resultado.set(cores[0].sku, cores[0].agrupamento_meli === true ? { ...t, aviso: AVISO_SIM_SOZINHO } : t); continue; }
     const meli = cores.map(p => p.nome_comercial_ml ?? '');
     const comum = (nomes: string[]) => nomes.every(n => !!n.trim() && n === nomes[0]);
     const comercial = cores.map(nomeSemCor);
