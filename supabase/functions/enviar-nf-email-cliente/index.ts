@@ -3,6 +3,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { sendResendEmail } from "../_shared/resend-send.ts";
 import { montarEmailNf, type AcertoEmail, type TituloEmail, type ContaEmail } from "./template.ts";
+import { gerarQrPix } from "./pix.ts";
 
 // Mesmo trilho da NF XPM: porta de máquina, anexos do cache e Resend idempotente.
 const cors = {
@@ -59,7 +60,7 @@ Deno.serve(async (req) => {
     }
 
     let q = sb.from("nf_email_cliente_fila")
-      .select("id, nf_id, pedido_id, destinatario, cc, contexto, assunto, tentativas, enfileirado_em");
+      .select("id, nf_id, pedido_id, destinatario, cc, contexto, assunto, tentativas, enfileirado_em, enviado_em");
     if (typeof filaId === "string") q = q.eq("id", filaId);
     else q = q.in("status", ["pendente", "erro"]).lt("tentativas", MAX_TENTATIVAS).order("enfileirado_em").limit(20);
     const { data: itens, error: eFila } = await q;
@@ -96,7 +97,7 @@ Deno.serve(async (req) => {
           continue;
         }
         const { data: pedido, error: ePedido } = await sb.from("pedidos")
-          .select("id_externo, parceiro_id").eq("id", item.pedido_id).single();
+          .select("id_externo, parceiro_id, nf_email_enviado_em").eq("id", item.pedido_id).single();
         conferir(ePedido, "ler pedido");
         if (!pedido?.id_externo) throw new Error("Pedido sem referência id_externo.");
         const { data: cliente, error: eCliente } = await sb.from("parceiros_comerciais")
@@ -126,11 +127,21 @@ Deno.serve(async (req) => {
           conferir(eContrato, "ler contrato consignado");
           if (contrato?.conta_recebimento_id) {
             const { data: c, error: eConta } = await sb.from("contas_bancarias")
-              .select("nome_exibicao, banco, numero_conta").eq("id", contrato.conta_recebimento_id).single();
+              .select("nome_exibicao, banco, numero_conta, agencia, chave_pix, chave_pix_tipo").eq("id", contrato.conta_recebimento_id).single();
             conferir(eConta, "ler conta de recebimento");
             conta = c;
           }
         }
+
+        const numero = String(nf.numero ?? "").trim() || "s/n";
+        const pedidoRef = String(pedido.id_externo);
+        const dadosEmail = {
+          contexto: item.contexto, assunto: item.assunto, numeroNf: numero, pedidoRef,
+          cliente: cliente.razao_social, acerto, titulo, conta,
+          envioAnterior: item.enviado_em ?? pedido.nf_email_enviado_em,
+        };
+        const qr = await gerarQrPix(dadosEmail);
+        const corpo = montarEmailNf({ ...dadosEmail, qrCid: qr?.content_id });
 
         if (!nf.xml_storage_path || !nf.pdf_storage_path) throw new Error("NF sem XML ou PDF guardado no storage.");
         const { data: xmlBlob, error: eXml } = await sb.storage.from("contabil").download(nf.xml_storage_path);
@@ -147,12 +158,6 @@ Deno.serve(async (req) => {
 
         const { data: apiKey, error: eKey } = await sb.rpc("get_vault_secret", { p_name: "RESEND_API_KEY" });
         if (eKey || !apiKey) throw new Error(`RESEND_API_KEY ausente no vault${eKey ? `: ${eKey.message}` : ""}`);
-        const numero = String(nf.numero ?? "").trim() || "s/n";
-        const pedidoRef = String(pedido.id_externo);
-        const corpo = montarEmailNf({
-          contexto: item.contexto, assunto: item.assunto, numeroNf: numero, pedidoRef,
-          cliente: cliente.razao_social, emitenteCnpj: nf.emitente_cnpj, acerto, titulo, conta,
-        });
         const { assunto, html, text } = corpo;
         const resp = await sendResendEmail({
           apiKey: String(apiKey), to: email, subject: assunto, html,
@@ -161,6 +166,7 @@ Deno.serve(async (req) => {
           attachments: [
             { filename: `NF_${numero}.pdf`, content: encodeBase64(pdfBytes) },
             { filename: `NF_${numero}.xml`, content: encodeBase64(xmlBytes) },
+            ...(qr ? [qr] : []),
           ],
         });
         if (!resp?.id) throw new Error("Resend não retornou o id do e-mail enviado.");
