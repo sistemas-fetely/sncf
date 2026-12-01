@@ -309,3 +309,8 @@
 - Regra: produto nasce só pela planilha do catálogo (Conciliação › Novos); caminhos de tela antigos removidos em 28/11/2026.
 - [x] Central do Produto: Mercado Livre na Mesa (selo M, colunas, gaveta) e lista por anúncio no padrão Bling (29/11/2026); B2 (escrita) pendente.
 - ML F1: primeira escrita real em `bling-anuncio-acao` aguarda o Flávio escolher o anúncio; decidir antes sobre imagens S3 assinadas e campos estoques/categoria/mercadoLivre que o GET não traz.
+
+## Termo espelho de correção NF — 01/12/2026
+- [ ] Atualizar fn_termo_rotear_devolucao sem backfill.
+- [ ] Testar termo sintético NF 1057 em PostgreSQL isolado: saldo zero, sem tarefa, sem reabertura.
+- [ ] Conferir função aplicada e commit; não alterar dados existentes.
