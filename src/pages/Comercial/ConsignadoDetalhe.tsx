@@ -57,6 +57,8 @@ import { AcertosTabela } from "./consignado/AcertosTabela";
 import { AcordosConsignado } from "@/components/consignado/AcordosConsignado";
 import { ExtratoUnicoConsignado } from "@/components/consignado/ExtratoUnicoConsignado";
 import { ResumoAcordosAcerto } from "@/components/consignado/ResumoAcordosAcerto";
+import { BotaoAbaterComAcordo } from "@/components/consignado/AbaterComAcordo";
+import type { TituloAcordo } from "@/components/consignado/acordoComplemento";
 
 /**
  * MESA ÚNICA DO CONSIGNADO.
@@ -1356,6 +1358,7 @@ export default function ConsignadoDetalhe() {
                   </div>
                 )}
                 {acertoDoCiclo?.status === "confirmado" && !acertoDoCiclo.nf_id && <NfVendaDoAcerto acerto={acertoDoCiclo} />}
+                {acertoDoCiclo && parceiroId && <TitulosDoAcerto acerto={acertoDoCiclo} parceiroId={parceiroId} />}
     
                 {rascunho && (
                   <>
@@ -1590,7 +1593,7 @@ export default function ConsignadoDetalhe() {
                 ) : (acertosQ.data ?? []).length === 0 ? (
                   <p className="p-6 text-sm text-muted-foreground text-center">Nenhum acerto registrado.</p>
                 ) : (
-                  <AcertosTabela acertos={acertosQ.data ?? []} vivoId={acertoDoCiclo?.id} abrir={setAcertoAbertoId} />
+                  parceiroId && <AcertosTabela acertos={acertosQ.data ?? []} vivoId={acertoDoCiclo?.id} abrir={setAcertoAbertoId} parceiroId={parceiroId} />
                 )}
               </div>
             </section>
@@ -2211,8 +2214,8 @@ export default function ConsignadoDetalhe() {
               {acertoAberto.consignado_modelo === "consignacao_fiscal" && (acertoAberto.status === "confirmado" || acertoAberto.nf_id) && (
                 <NfVendaDoAcerto acerto={acertoAberto} />
               )}
-              {acertoAberto.status === "confirmado" && acertoAberto.titulo_acerto_id && (
-                <TituloDoAcerto tituloId={acertoAberto.titulo_acerto_id} />
+              {acertoAberto.status === "confirmado" && parceiroId && (
+                <TitulosDoAcerto acerto={acertoAberto} parceiroId={parceiroId} />
               )}
 
               {acertoAberto.status === "confirmado" && (
@@ -2311,22 +2314,22 @@ function NfVendaDoAcerto({ acerto }: { acerto: AcertoRow }) {
  * Título de cobrança gerado pelo acerto (filho do rotativo).
  * O rotativo já aparece líquido deste valor — quem paga é este título.
  */
-function TituloDoAcerto({ tituloId }: { tituloId: string }) {
+function TitulosDoAcerto({ acerto, parceiroId }: { acerto: Pick<AcertoRow, "titulo_id" | "titulo_acerto_id">; parceiroId: string }) {
+  const ids = [...new Set([acerto.titulo_id, acerto.titulo_acerto_id].filter((id): id is string => !!id))];
+  return <>{ids.map(id => <TituloDoAcerto key={id} tituloId={id} parceiroId={parceiroId} />)}</>;
+}
+
+function TituloDoAcerto({ tituloId, parceiroId }: { tituloId: string; parceiroId: string }) {
   const q = useQuery({
     queryKey: ["titulo-do-acerto", tituloId],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
-        .from("titulo_a_receber")
-        .select("id, numero_titulo, data_vencimento_atual, valor_bruto")
-        .eq("id", tituloId)
+        .from("vw_titulo_estado")
+        .select("titulo_id,pedido_id,parceiro_id,numero_titulo,vencimento,status,valor,saldo_a_receber")
+        .eq("titulo_id", tituloId)
         .maybeSingle();
       if (error) throw error;
-      return data as {
-        id: string;
-        numero_titulo: string | null;
-        data_vencimento_atual: string | null;
-        valor_bruto: number | null;
-      } | null;
+      return data as TituloAcordo | null;
     },
   });
 
@@ -2351,15 +2354,15 @@ function TituloDoAcerto({ tituloId }: { tituloId: string }) {
       <p className="text-sm font-medium">Título de cobrança do acerto</p>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Link
-          to={urlTitulo(q.data.id)}
+          to={urlTitulo(q.data.titulo_id)}
           className="font-mono text-primary hover:underline"
         >
           {q.data.numero_titulo ?? "—"}
         </Link>
         <span className="text-muted-foreground">
-          vence {formatDateBR(q.data.data_vencimento_atual)} ·{" "}
-          {formatBRL(q.data.valor_bruto)}
+          vence {formatDateBR(q.data.vencimento)} · saldo {formatBRL(q.data.saldo_a_receber)}
         </span>
+        <BotaoAbaterComAcordo parceiroId={parceiroId} titulo={q.data} />
       </div>
       <p className="text-[11px] text-muted-foreground">
         Este é o título que o parceiro deve pagar. O rotativo já aparece líquido

@@ -18,6 +18,9 @@ import { cn } from "@/lib/utils";
 import { AcordoDialog, LancamentoAcordoDialog } from "./AcordoDialogs";
 import { AbaterTituloAcordoDialog } from "./AbaterTituloAcordoDialog";
 import { conferirRespostaAcordo, lerAcordos, lerListaConsignado, tiposAcordo, tiposLancamento, type AcordoSaldo } from "./acordos";
+import { lancamentoSemTitulo, podeAbaterLancamento, podeCancelarLancamento } from "./acordoComplemento";
+
+const rotulosStatusLancamento: Record<string, string> = { lancado: "a abater", abatido: "abatido", efetivado: "baixa de estoque", cancelado: "cancelado" };
 
 interface Lancamento { id: string; data: string; tipo: string; descricao: string; valor: number; nfs_stage_id: string | null; status: string; acerto_id: string | null }
 
@@ -100,9 +103,9 @@ export function AcordosConsignado({ parceiroId, abrirAcerto }: { parceiroId: str
           {lancamentosQ.data.map(l => <TableRow key={l.id} className="consignado-acordo-linha">
             <TableCell data-label="Data" className="text-xs">{formatDateBR(l.data)}</TableCell><TableCell data-label="Tipo" className="text-xs">{tiposLancamento[l.tipo as keyof typeof tiposLancamento] ?? l.tipo}</TableCell>
             <TableCell data-label="Descrição" className="break-words text-xs">{l.descricao}</TableCell><TableCell data-label="Valor" className="text-right text-xs tabular-nums">{formatBRL(l.valor)}</TableCell>
-            <TableCell data-label="NF do parceiro" className="text-xs break-words">{l.nfs_stage_id ? refsQ.isFetching ? "…" : refsQ.data?.nfs[l.nfs_stage_id] ?? "—" : "—"}</TableCell><TableCell data-label="Status"><Badge variant="outline" className="text-xs">{l.status}</Badge></TableCell>
-            <TableCell data-label="Acerto" className="break-words text-xs">{l.acerto_id ? <Button variant="link" className="h-auto p-0 whitespace-normal text-left text-xs" onClick={() => { if (l.acerto_id) abrirAcerto(l.acerto_id); }}>{refsQ.data?.acertos[l.acerto_id] ?? "Abrir acerto"}</Button> : "—"}</TableCell>
-            <TableCell>{l.status === "lancado" && <div className="flex flex-wrap items-center gap-1"><Button variant="outline" size="sm" className="h-auto whitespace-normal text-xs" disabled={!permitido} onClick={() => setAbater(l)}>Abater em título</Button><Button variant="ghost" size="icon" disabled={!permitido} title="Cancelar lançamento" aria-label={`Cancelar lançamento ${l.descricao}`} onClick={() => { setCancelar(l); setMotivo(""); }}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>}</TableCell>
+            <TableCell data-label="NF do parceiro" className="text-xs break-words">{l.nfs_stage_id ? refsQ.isFetching ? "…" : refsQ.data?.nfs[l.nfs_stage_id] ?? "—" : "—"}</TableCell><TableCell data-label="Status"><Badge variant="outline" className={cn("text-xs whitespace-normal", l.status === "efetivado" && "border-consignado-bonificacao/40 bg-consignado-bonificacao/10 text-consignado-bonificacao")}>{rotulosStatusLancamento[l.status] ?? l.status}</Badge></TableCell>
+            <TableCell data-label="Acerto" className="break-words text-xs">{lancamentoSemTitulo(l) ? "— sem título" : l.acerto_id ? <Button variant="link" className="h-auto p-0 whitespace-normal text-left text-xs" onClick={() => { if (l.acerto_id) abrirAcerto(l.acerto_id); }}>{refsQ.data?.acertos[l.acerto_id] ?? "Abrir acerto"}</Button> : "—"}</TableCell>
+            <TableCell>{(podeAbaterLancamento(l) || podeCancelarLancamento(l)) && <div className="flex flex-wrap items-center gap-1">{podeAbaterLancamento(l) && <Button variant="outline" size="sm" className="h-auto whitespace-normal text-xs" disabled={!permitido} onClick={() => setAbater(l)}>Abater em título</Button>}{podeCancelarLancamento(l) && <Button variant="ghost" size="icon" disabled={!permitido} title="Cancelar lançamento" aria-label={`Cancelar lançamento ${l.descricao}`} onClick={() => { setCancelar(l); setMotivo(""); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</div>}</TableCell>
           </TableRow>)}
         </TableBody></Table>
       </div>}
