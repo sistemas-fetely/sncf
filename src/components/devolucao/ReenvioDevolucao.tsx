@@ -1,6 +1,6 @@
 // REENVIO-B2C (01/12/2026): gaveta da devolução — endereço e NF de reenvio, troca de desfecho/motivo por admin.
 // Etapa e rótulos vêm de vw_devolucao_reenvio + devolucao_reenvio_etapa; o banco recusa estados inválidos.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatError } from "@/lib/format-error";
+import { fetchCep } from "@/lib/viacep";
 import { chamarEdge } from "@/lib/pedidos/edgePagamento";
 import { DESFECHO_ROTULO } from "@/lib/devolucao/naoEntregue";
 import { ENDERECO_VAZIO, podeEditarEnderecoReenvio, podeForcarReenvio, podeGerarNfReenvio, validarEnderecoReenvio, type EnderecoReenvio } from "@/lib/devolucao/reenvio";
@@ -79,7 +80,51 @@ export function ReenvioPainel({ r, onMudou }: { r: ReenvioLinha; onMudou: () => 
   const [rodando, setRodando] = useState<string | null>(null);
   const [forcar, setForcar] = useState(false);
   const [motivoForcar, setMotivoForcar] = useState("");
-  useEffect(() => { setEnd({ ...ENDERECO_VAZIO, ...(r.endereco_reenvio ?? {}) } as EnderecoReenvio); setEditando(!r.endereco_reenvio); }, [r.id, r.endereco_reenvio]);
+  const [buscandoCep, setBuscandoCep] = useState(false);
+  const [avisoCep, setAvisoCep] = useState("");
+  const numeroRef = useRef<HTMLInputElement>(null);
+  const consultaCep = useRef(0);
+  const cepAtual = useRef("");
+  const cepEmBusca = useRef("");
+  const cepPreenchido = useRef("");
+  useEffect(() => {
+    const endereco = { ...ENDERECO_VAZIO, ...(r.endereco_reenvio ?? {}) } as EnderecoReenvio;
+    const digitos = endereco.cep.replace(/\D/g, "").slice(0, 8);
+    endereco.cep = digitos.replace(/^(\d{5})(\d)/, "$1-$2");
+    setEnd(endereco); setEditando(!r.endereco_reenvio);
+    cepAtual.current = digitos; cepEmBusca.current = ""; cepPreenchido.current = "";
+    consultaCep.current += 1; setBuscandoCep(false); setAvisoCep("");
+    return () => { consultaCep.current += 1; };
+  }, [r.id, r.endereco_reenvio]);
+
+  const buscarCep = async (valor: string) => {
+    const cep = valor.replace(/\D/g, "");
+    if (cep.length !== 8 || cepEmBusca.current === cep || cepPreenchido.current === cep) return;
+    const consulta = ++consultaCep.current;
+    cepEmBusca.current = cep; setBuscandoCep(true); setAvisoCep("");
+    try {
+      const resultado = await fetchCep(cep);
+      if (consulta !== consultaCep.current || cepAtual.current !== cep) return;
+      if (!resultado) { setAvisoCep("CEP não encontrado ou busca indisponível. Digite o endereço à mão."); return; }
+      setEnd(anterior => ({ ...anterior, logradouro: resultado.logradouro ?? "", bairro: resultado.bairro ?? "", cidade: resultado.localidade ?? "", uf: resultado.uf ?? "" }));
+      cepPreenchido.current = cep;
+      numeroRef.current?.focus();
+    } catch {
+      if (consulta === consultaCep.current) setAvisoCep("Busca de CEP indisponível. Digite o endereço à mão.");
+    } finally {
+      if (consulta === consultaCep.current) { cepEmBusca.current = ""; setBuscandoCep(false); }
+    }
+  };
+  const alterarCep = (valor: string) => {
+    const digitos = valor.replace(/\D/g, "").slice(0, 8);
+    if (digitos !== cepAtual.current) {
+      consultaCep.current += 1; cepEmBusca.current = ""; cepPreenchido.current = "";
+      setBuscandoCep(false); setAvisoCep("");
+    }
+    cepAtual.current = digitos;
+    setEnd(anterior => ({ ...anterior, cep: digitos.replace(/^(\d{5})(\d)/, "$1-$2") }));
+    if (digitos.length === 8) void buscarCep(digitos);
+  };
 
   const atualizar = async () => { await qc.invalidateQueries(); await onMudou(); };
   const executar = async (chave: string, fn: () => Promise<unknown>, ok: string) => {
@@ -93,7 +138,7 @@ export function ReenvioPainel({ r, onMudou }: { r: ReenvioLinha; onMudou: () => 
   const campo = (k: keyof EnderecoReenvio, rotulo: string, cls = "") => (
     <div className={cn("space-y-1", cls)}>
       <Label className="text-xs" htmlFor={`reenvio-${k}`}>{rotulo}</Label>
-      <Input id={`reenvio-${k}`} className="h-8" value={end[k]} disabled={!editando} onChange={(e) => setEnd({ ...end, [k]: e.target.value })} />
+      <Input id={`reenvio-${k}`} ref={k === "numero" ? numeroRef : undefined} className="h-8" value={end[k]} disabled={!editando} onChange={(e) => setEnd(anterior => ({ ...anterior, [k]: e.target.value }))} />
     </div>
   );
 
@@ -106,18 +151,23 @@ export function ReenvioPainel({ r, onMudou }: { r: ReenvioLinha; onMudou: () => 
       {r.etapa_descricao && <div className="text-xs text-muted-foreground">{r.etapa_descricao}</div>}
       <div className="text-xs text-muted-foreground">Retorno conferido: {r.qtd_retornada ?? 0} de {r.qtd_declarada ?? 0}{r.reenvio_forcado_em ? " · liberado por admin" : ""}</div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+        <div className="col-span-2 space-y-1 sm:col-span-6">
+          <Label className="text-xs" htmlFor="reenvio-cep">CEP</Label>
+          <Input id="reenvio-cep" className="h-8 sm:max-w-40" value={end.cep} disabled={!editando} inputMode="numeric" placeholder="00000-000" maxLength={9}
+            onChange={(e) => alterarCep(e.target.value)} onBlur={() => { if (editando) void buscarCep(end.cep); }} />
+          <div aria-live="polite" className="text-xs text-muted-foreground">{buscandoCep ? "buscando…" : avisoCep}</div>
+        </div>
         {campo("logradouro", "Logradouro", "col-span-2 sm:col-span-4")}
         {campo("numero", "Número", "sm:col-span-1")}
         {campo("complemento", "Complemento", "sm:col-span-1")}
         {campo("bairro", "Bairro", "col-span-2 sm:col-span-2")}
         {campo("cidade", "Cidade", "sm:col-span-2")}
         {campo("uf", "UF", "sm:col-span-1")}
-        {campo("cep", "CEP", "sm:col-span-1")}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {editavel && !editando && <Button size="sm" variant="outline" onClick={() => setEditando(true)}>Editar endereço</Button>}
         {editavel && editando && (
-          <Button size="sm" disabled={!!erroEnd || rodando !== null}
+          <Button size="sm" disabled={!!erroEnd || rodando !== null || buscandoCep}
             onClick={() => void executar("end", () => rpc("fn_devolucao_reenvio_salvar_endereco", { p_devolucao_id: r.id, p_endereco: end }), "Endereço de reenvio salvo (pedido atualizado).").then((ok) => ok && setEditando(false))}>
             {rodando === "end" && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}Salvar endereço
           </Button>
