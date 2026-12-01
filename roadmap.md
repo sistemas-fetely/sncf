@@ -327,4 +327,9 @@
 
 ## Vínculo Bling por códigos alternativos — 01/12/2026
 - [x] Ajustar resolução e confirmação em todas as ações; 73 testes aprovados.
-- [ ] Implantar e conferir após e86a72ff atingir concluido; bloqueada em aplicando (39 itens pendentes na última consulta), sem interferir no envio atual.
+- [x] Implantar após e86a72ff concluido; prévia real confirmou card 16668802238 para VELBASMED.LM.12/01588, sem escrita no Bling.
+
+## Reenvio B2C — escolha do CD antes da NF
+- [x] Escolha e auditoria do CD; saldo disponível informativo; geração respeita CD e fixa o padrão.
+- [x] Roteamento dimensional XPM/Mesa SP; descarte na edge existente, confirmação remota e lease exclusivo.
+- [x] Migração 0149 aplicada; 50 testes aprovados; formulário real desktop/mobile e validação da edge conferidos. DEV-B2C-1423/NF 001206 intacta; nenhum descarte/geração real, sem publicação.

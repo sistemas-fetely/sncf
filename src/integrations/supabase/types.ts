@@ -19455,6 +19455,7 @@ export type Database = {
           posse: string | null
           prazo_contagem_dias: number | null
           razao_remetente: string | null
+          rota_expedicao_b2c: string | null
           rota_recebimento_compra: string | null
           rotulo_curto: string | null
           telefone: string | null
@@ -19489,6 +19490,7 @@ export type Database = {
           posse?: string | null
           prazo_contagem_dias?: number | null
           razao_remetente?: string | null
+          rota_expedicao_b2c?: string | null
           rota_recebimento_compra?: string | null
           rotulo_curto?: string | null
           telefone?: string | null
@@ -19522,6 +19524,7 @@ export type Database = {
           posse?: string | null
           prazo_contagem_dias?: number | null
           razao_remetente?: string | null
+          rota_expedicao_b2c?: string | null
           rota_recebimento_compra?: string | null
           rotulo_curto?: string | null
           telefone?: string | null
@@ -37837,6 +37840,7 @@ export type Database = {
           nf_retorno_emitente_por: string | null
           nf_sub_atualizado_em: string | null
           nf_sub_bling_id: number | null
+          nf_sub_descarte_token: string | null
           nf_sub_erro: string | null
           nf_sub_numero: string | null
           nf_sub_status: string | null
@@ -37906,6 +37910,7 @@ export type Database = {
           nf_retorno_emitente_por?: string | null
           nf_sub_atualizado_em?: string | null
           nf_sub_bling_id?: number | null
+          nf_sub_descarte_token?: string | null
           nf_sub_erro?: string | null
           nf_sub_numero?: string | null
           nf_sub_status?: string | null
@@ -37974,6 +37979,7 @@ export type Database = {
           nf_retorno_emitente_por?: string | null
           nf_sub_atualizado_em?: string | null
           nf_sub_bling_id?: number | null
+          nf_sub_descarte_token?: string | null
           nf_sub_erro?: string | null
           nf_sub_numero?: string | null
           nf_sub_status?: string | null
@@ -210771,6 +210777,28 @@ export type Database = {
       fn_devolucao_reembolso_executado: {
         Args: { p_devolucao_id: string }
         Returns: boolean
+      }
+      fn_devolucao_reenvio_cd: {
+        Args: { p_devolucao_id: string }
+        Returns: string
+      }
+      fn_devolucao_reenvio_cd_info: {
+        Args: { p_centro?: string; p_devolucao_id: string }
+        Returns: Json
+      }
+      fn_devolucao_reenvio_descartar_registrar: {
+        Args: {
+          p_acao: string
+          p_bling_id?: number
+          p_devolucao_id: string
+          p_operador: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      fn_devolucao_reenvio_escolher_cd: {
+        Args: { p_centro: string; p_devolucao_id: string }
+        Returns: Json
       }
       fn_devolucao_reenvio_exigir_pronta: {
         Args: { p_devolucao_id: string }

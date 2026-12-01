@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- B2C resend CD selection uses audited permission-guarded RPCs and live available stock as advice; issuer routing is configured per CD, while remote draft deletion shares the NF edge and a service-only lease before clearing local references to prevent duplicate generation.
 - Bling product sync shares one ordered exact-code list for resolution and confirmation in every action; canonical/cache IDs accept any list member, ordered searches reject duplicates, and resolution records the matched code without renaming cards.
 - Substitute-NF recipients use nullable scalars and the return partner then order partner, falling back to the original NF contact; isolated SQL tests preserve retry gates and never generate fiscal documents.
 - Term routing recognizes correction mirrors before all return heuristics, using the correction NF and original-NF reversal ledger; isolate tests against the actual SQL migration so physical-return branches remain unchanged and no live cases are reprocessed.

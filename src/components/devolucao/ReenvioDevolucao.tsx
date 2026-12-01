@@ -17,6 +17,7 @@ import { formatError } from "@/lib/format-error";
 import { fetchCep } from "@/lib/viacep";
 import { chamarEdge } from "@/lib/pedidos/edgePagamento";
 import { DESFECHO_ROTULO } from "@/lib/devolucao/naoEntregue";
+import { ReenvioCd } from "./ReenvioCd";
 import { ENDERECO_VAZIO, podeEditarEnderecoReenvio, podeForcarReenvio, podeGerarNfReenvio, validarEnderecoReenvio, type EnderecoReenvio } from "@/lib/devolucao/reenvio";
 
 const sb = supabase as any;
@@ -80,6 +81,7 @@ export function ReenvioPainel({ r, onMudou }: { r: ReenvioLinha; onMudou: () => 
   const [rodando, setRodando] = useState<string | null>(null);
   const [forcar, setForcar] = useState(false);
   const [motivoForcar, setMotivoForcar] = useState("");
+  const [centroReenvio, setCentroReenvio] = useState("");
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [avisoCep, setAvisoCep] = useState("");
   const numeroRef = useRef<HTMLInputElement>(null);
@@ -164,6 +166,7 @@ export function ReenvioPainel({ r, onMudou }: { r: ReenvioLinha; onMudou: () => 
         {campo("cidade", "Cidade", "sm:col-span-2")}
         {campo("uf", "UF", "sm:col-span-1")}
       </div>
+      <ReenvioCd id={r.id} ocupado={rodando !== null} onCentro={setCentroReenvio} executar={executar} />
       <div className="flex flex-wrap items-center gap-1.5">
         {editavel && !editando && <Button size="sm" variant="outline" onClick={() => setEditando(true)}>Editar endereço</Button>}
         {editavel && editando && (
@@ -174,8 +177,11 @@ export function ReenvioPainel({ r, onMudou }: { r: ReenvioLinha; onMudou: () => 
         )}
         {editando && erroEnd && <span className="text-xs text-muted-foreground">{erroEnd}</span>}
         {podeGerarNfReenvio(r.etapa) && (
-          <Button size="sm" disabled={rodando !== null}
-            onClick={() => void executar("nf", () => chamarEdge("refaturar-gerar-nf-substituta", { devolucao_id: r.id }), "NF de reenvio criada em rascunho no Bling.")}>
+          <Button size="sm" disabled={rodando !== null || !centroReenvio}
+            onClick={() => void executar("nf", async () => {
+              await rpc("fn_devolucao_reenvio_escolher_cd", { p_devolucao_id: r.id, p_centro: centroReenvio });
+              return chamarEdge("refaturar-gerar-nf-substituta", { devolucao_id: r.id });
+            }, "NF de reenvio criada em rascunho no Bling.")}>
             {rodando === "nf" && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}Gerar NF de reenvio
           </Button>
         )}

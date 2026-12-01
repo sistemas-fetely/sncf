@@ -114,6 +114,7 @@ export type BlingClient = {
   post: (endpoint: string, body: any, opts?: BlingPostOpts) => Promise<any>;
   put: (endpoint: string, body: any, opts?: BlingPostOpts) => Promise<any>;
   patch: (endpoint: string, body: any, opts?: BlingPostOpts) => Promise<any>;
+  delete: (endpoint: string, opts?: BlingPostOpts) => Promise<any>;
   currentToken: () => string;
 };
 
@@ -168,9 +169,9 @@ export function makeBlingClient(supabase: any, cfg: BlingConfig, initialToken: s
     return res.json();
   }
 
-  // PUT/PATCH: mesma semântica do POST; corpo vazio (204) devolve null.
+  // PUT/PATCH/DELETE: mesma semântica do POST; corpo vazio (204) devolve null.
   async function enviar(
-    metodo: "PUT" | "PATCH",
+    metodo: "PUT" | "PATCH" | "DELETE",
     endpoint: string,
     body: any,
     opts?: BlingPostOpts,
@@ -207,6 +208,7 @@ export function makeBlingClient(supabase: any, cfg: BlingConfig, initialToken: s
     post,
     put: (e, b, o) => enviar("PUT", e, b, o),
     patch: (e, b, o) => enviar("PATCH", e, b, o),
+    delete: (e, o) => enviar("DELETE", e, undefined, o),
     currentToken: () => token,
   };
 }
