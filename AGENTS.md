@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- Term routing recognizes correction mirrors before all return heuristics, using the correction NF and original-NF reversal ledger; isolate tests against the actual SQL migration so physical-return branches remain unchanged and no live cases are reprocessed.
 - B2C XPM address correction sends only changed fields through one permission-guarded transactional RPC; the existing XPM payload alone validates before audit/requeue, so customer records and unrelated delivery attributes remain untouched and UI counters never authorize submission.
 - Commercial catalog descriptions use verbatim comparison values and the existing Product/FOP application path; the catalog mirror preserves nonempty text without trimming, because ML cleanup must never rewrite the source or change destination distribution.
 - Partner consignment NFs enter only through the statement dialog: user-JWT RPCs own classification and live stock checks, while a protected PDF ingestion RPC and Qive share document-identity locking and EAN enrichment; never duplicate classification rules or modify the legacy return RPC to hide source incompatibilities.
