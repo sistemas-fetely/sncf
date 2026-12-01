@@ -981,6 +981,13 @@
       "when": 1796091173723,
       "tag": "0139_consignado_nf_parceiro_pdf",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796137402457,
+      "tag": "0140_mesa_sp_b2c_confere_cd_atual",
+      "breakpoints": true
     }
   ]
 }
