@@ -9,6 +9,7 @@ import { exigirAcao } from '../_shared/permissao-acao.ts'
 import { podeLembrar, validadeLinkLembrete } from './lembrete.ts'
 import { RESEND_FROM_ADDRESS, sendResendEmail } from '../_shared/resend-send.ts'
 import { assunto, diaMes, montarHtml } from './email.ts'
+import { chaveIdempotenciaResend } from '../_shared/resend-idempotencia.ts'
 
 const TEMPLATE_NAME = 'extrato-comissao'
 // Mesma URL de entrada do link mágico (portal-representante/index.ts).
@@ -109,10 +110,11 @@ Deno.serve(async (req) => {
       const subject = assunto(e, corpo.cobranca)
       const messageId = crypto.randomUUID()
       const meta = { extrato_id: extratoId, por: userId, cobranca: corpo.cobranca, habilitou_portal: (emitido as any)?.habilitou_portal ?? null }
+      const enfileiradoEm = new Date().toISOString()
       const { error: pendingError } = await supabase.from('email_send_log').insert({ message_id: messageId, template_name: TEMPLATE_NAME, recipient_email: email, status: 'pending', metadata: meta })
       if (pendingError) throw new Error(`Falha ao registrar o envio: ${pendingError.message}`)
       try {
-        await sendResendEmail({ apiKey: apiKey as string, from: RESEND_FROM_ADDRESS, to: email, subject, html, idempotencyKey: corpo.cobranca ? `comissao-lembrete-${extratoId}-${e.ultimo_lembrete_em ?? 'primeiro'}` : messageId })
+        await sendResendEmail({ apiKey: apiKey as string, from: RESEND_FROM_ADDRESS, to: email, subject, html, idempotencyKey: await chaveIdempotenciaResend(`${corpo.cobranca ? 'comissao-lembrete' : 'comissao-extrato'}-${extratoId}`, subject, enfileiradoEm) })
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
         const { error: failedError } = await supabase.from('email_send_log').insert({ message_id: messageId, template_name: TEMPLATE_NAME, recipient_email: email, status: 'failed', error_message: msg, metadata: meta })

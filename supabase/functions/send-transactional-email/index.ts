@@ -6,6 +6,7 @@ import QRCode from 'npm:qrcode'
 import { TEMPLATES } from '../_shared/transactional-email-templates/registry.ts'
 import { RESEND_FROM_ADDRESS, sendResendEmail } from '../_shared/resend-send.ts'
 import { ehCodigoPix } from '../_shared/pix-cobranca.ts'
+import { chaveDoEnvio } from './idempotencia.ts'
 
 
 const corsHeaders = {
@@ -242,6 +243,8 @@ Deno.serve(async (req) => {
   const textWithFooter = plainText + `\n\nPara deixar de receber: ${unsubscribeUrl}`
 
   // Log pending
+  const enfileiradoEm = new Date().toISOString()
+  idempotencyKey = await chaveDoEnvio(templateName, idempotencyKey, resolvedSubject, enfileiradoEm)
   await supabase.from('email_send_log').insert({
     message_id: messageId, template_name: templateName,
     recipient_email: effectiveRecipient, status: 'pending', metadata: emailMetadata,

@@ -3,6 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { RESEND_FROM_ADDRESS, sendResendEmail } from '../_shared/resend-send.ts'
 import { assuntoPosicao, diaMes, montarHtmlPosicao } from './email.ts'
+import { chaveIdempotenciaResend } from '../_shared/resend-idempotencia.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -82,9 +83,10 @@ Deno.serve(async (req) => {
       const subject = assuntoPosicao(competencia)
       const messageId = crypto.randomUUID()
       const meta = { vendedor_id: vendedorId, competencia, por: u.user.id, force, habilitou_portal: (emitido as any)?.habilitou_portal ?? null }
+      const enfileiradoEm = new Date().toISOString()
       await supabase.from('email_send_log').insert({ message_id: messageId, template_name: TEMPLATE_NAME, recipient_email: email, status: 'pending', metadata: meta })
       try {
-        await sendResendEmail({ apiKey: apiKey as string, from: RESEND_FROM_ADDRESS, to: email, subject, html, idempotencyKey: messageId })
+        await sendResendEmail({ apiKey: apiKey as string, from: RESEND_FROM_ADDRESS, to: email, subject, html, idempotencyKey: await chaveIdempotenciaResend(`comissao-posicao-${vendedorId}-${competencia}`, subject, enfileiradoEm) })
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
         await supabase.from('email_send_log').insert({ message_id: messageId, template_name: TEMPLATE_NAME, recipient_email: email, status: 'failed', error_message: msg, metadata: meta })

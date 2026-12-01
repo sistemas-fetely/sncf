@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { sendResendEmail } from "../_shared/resend-send.ts";
+import { chaveIdempotenciaResend } from "../_shared/resend-idempotencia.ts";
 
 // E-MAIL DE NF DE SAÍDA PARA A XPM (12/11/2026, OK Flavio).
 // Lê nf_email_xpm_fila, anexa XML + PDF guardados no storage e envia pelo
@@ -172,7 +173,7 @@ Deno.serve(async (req) => {
           subject: assunto,
           html,
           text,
-          idempotencyKey: `nf-email-xpm-${item.id}-${destinatarios.join(",")}`.slice(0, 250),
+          idempotencyKey: await chaveIdempotenciaResend(`nf-email-xpm-${item.id}`, assunto, tentativa),
           attachments: [
             { filename: `NF_${numero}.xml`, content: encodeBase64(xmlBytes) },
             { filename: `NF_${numero}.pdf`, content: encodeBase64(pdfBytes) },
