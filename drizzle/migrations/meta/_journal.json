@@ -1009,6 +1009,13 @@
       "when": 1796158550010,
       "tag": "0143_catalogo_v2_agrupamento_descricao_tecnica",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796158936147,
+      "tag": "0144_trocar_motivo_devolucao_preserva_categoria",
+      "breakpoints": true
     }
   ]
 }
