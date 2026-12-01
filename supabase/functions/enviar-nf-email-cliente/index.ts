@@ -4,6 +4,7 @@ import { encodeBase64 } from "https://deno.land/std@0.224.0/encoding/base64.ts";
 import { sendResendEmail } from "../_shared/resend-send.ts";
 import { montarEmailNf, type AcertoEmail, type TituloEmail, type ContaEmail } from "./template.ts";
 import { gerarQrPix } from "./pix.ts";
+import { chaveIdempotenciaNf } from "./idempotencia.ts";
 
 // Mesmo trilho da NF XPM: porta de máquina, anexos do cache e Resend idempotente.
 const cors = {
@@ -162,7 +163,7 @@ Deno.serve(async (req) => {
         const resp = await sendResendEmail({
           apiKey: String(apiKey), to: email, subject: assunto, html,
           text, cc: item.cc?.length ? item.cc : undefined,
-          idempotencyKey: `nf-email-cliente-${item.id}`,
+          idempotencyKey: await chaveIdempotenciaNf(item.id, assunto, tentativa),
           attachments: [
             { filename: `NF_${numero}.pdf`, content: encodeBase64(pdfBytes) },
             { filename: `NF_${numero}.xml`, content: encodeBase64(xmlBytes) },
