@@ -1,3 +1,5 @@
+// Vínculo Bling (01/12/2026): codigo_externo → sku → cod_cadastro, sem vazios/repetidos;
+// todas as ações aceitam qualquer código exato da lista, sem renomear cards no Bling.
 // Repositório de Mídia · F3 (mapa-repositorio-midia-v1, 28/11/2026): fotos de produto_midia entram como campo fotos.
 // Regra Flávio (01/12/2026): comparação em lote (diff/incremental/automatico) só gera diferença de fotos
 // se Bling tem zero fotos (externas ∪ internas ∪ imagensURL) e SNCF tem ≥1; previa/corrigir mantêm a comparação individual.
@@ -14,7 +16,7 @@ import { z } from "npm:zod@3.25.76";
 import { BlingHttpError, ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
 import { carregarFaseDestino, carregarGruposBling } from "../_shared/bling/montar-valores-produto.ts";
 import { comparar, montarPatch, confirmarAposPatch, exigirEscrita, dentroDoFiltro, confirmarCodigo, camposDoBanco, camposEmMassa, enriquecerFonte, fiscaisPreservados, decidirEnvioFotos, ROTULOS, AVISO_FOTOS_PROCESSANDO, type Contexto, type Diferenca } from "./regras.ts";
-import { resolverProduto, codigoBling } from "./resolver.ts";
+import { resolverProduto, codigosBling } from "./resolver.ts";
 import { fonteComInner, innersEmLote } from "./inner.ts";
 import { fotosEmLote, fotosParaBling } from "../_shared/bling/fotos-produto.ts";
 import { portaCronPermite } from "./porta.ts";
@@ -119,11 +121,12 @@ Deno.serve(async (req) => {
         const fonte = enriquecerFonte({ ...ficha, ...inners.get(sku), fotos: fotos.get(ficha.cod_cadastro) ?? [] }, faseDestino);
         const avisos = [...fonte.avisos];
         try {
-          const codigo = codigoBling(ficha);
-          const r = await resolverProduto(codigo, cache.get(sku), xw.get(sku), bl.get);
+          const codigos = codigosBling(ficha);
+          const r = await resolverProduto(codigos, cache.get(sku), xw.get(sku), bl.get);
           if (!r.detalhe || !r.bling_id) return { sku, status: "sem_cadastro_no_bling", de_para: [], avisos };
           if (r.resolucao.id_desatualizado) avisos.push(`Card canônico ${r.resolucao.id_original} não conferiu; usado ${r.bling_id} pelo código.`);
           const e1 = await espelho(r.bling_id, r.detalhe); if (e1) avisos.push(e1);
+          confirmarCodigo(r.detalhe, codigos, r.bling_id);
           const difs = comparar(fonte, r.detalhe, campos, ctx);
           if (!escrever) {
             for (const d of difs.filter((x) => x.campo === "grupoTributario")) { try { montarPatch([d], fonte, ctx); } catch (e) { avisos.push(msg(e)); } }
@@ -141,7 +144,7 @@ Deno.serve(async (req) => {
           const blingId = r.bling_id;
           const { depois, restantes } = await confirmarAposPatch(async () => (await bl.get(`/produtos/${encodeURIComponent(blingId)}`))?.data, fonte, campos, ctx, pedidos, avisos);
           if (!depois?.id) throw new Error("PATCH concluído, mas leitura de confirmação vazia.");
-          confirmarCodigo(depois, codigo, r.bling_id);
+          confirmarCodigo(depois, codigos, r.bling_id);
           const e2 = await espelho(r.bling_id, depois, true); if (e2) avisos.push(e2);
           if (restantes.length) throw new Error(`Bling não confirmou os campos: ${restantes.map((d) => d.campo).join(", ")}`);
           fiscaisPreservados(r.detalhe, depois, pedidos);
@@ -158,7 +161,7 @@ Deno.serve(async (req) => {
       const produtos = [];
       for (const p of produtosR.data ?? []) {
         const detalhe = (await bl.get(`/produtos/${encodeURIComponent(p.bling_id)}`))?.data;
-        confirmarCodigo(detalhe, codigoBling({ ...p.fonte, sku: p.sku }), p.bling_id);
+        confirmarCodigo(detalhe, codigosBling({ ...p.fonte, sku: p.sku }), p.bling_id);
         produtos.push({ sku: p.sku, bling_id: p.bling_id, codigo: detalhe.codigo, dimensoes: detalhe.dimensoes, itensPorCaixa: detalhe.itensPorCaixa });
       }
       return json({ ok: true, produtos });
@@ -212,7 +215,8 @@ Deno.serve(async (req) => {
       const feitos = (await emParalelo(linhas, PARALELO, async (p) => {
         if (Date.now() - inicioMs > ORCAMENTO_MS) return null;
         try {
-          const resolvido = await resolverProduto(codigoBling({ ...p.fonte, sku: p.sku }), cache.get(p.sku), p.bling_id, bl.get);
+          const resolvido = await resolverProduto(codigosBling({ ...p.fonte, sku: p.sku }), cache.get(p.sku), p.bling_id, bl.get);
+          if (resolvido.detalhe) confirmarCodigo(resolvido.detalhe, codigosBling({ ...p.fonte, sku: p.sku }), resolvido.bling_id);
           const fonte = { ...enriquecerFonte({ ...p.fonte, ...inners.get(p.sku), fotos: fotosLote.get(p.fonte?.cod_cadastro) ?? [] }, faseDestino), resolucao_bling: { ...resolvido.resolucao, unidade_medida: resolvido.detalhe?.dimensoes?.unidadeMedida ?? null } };
           const itens = resolvido.detalhe ? comparar(fonte, resolvido.detalhe, campos, ctx, { fotosSoSeBlingVazio: true }) : [];
           return { p, resolvido, fonte, itens, erro: null as string | null };
@@ -289,9 +293,9 @@ Deno.serve(async (req) => {
         const execProdutoR = await sb.from("bling_produto_sync_produto").select("bling_id").eq("execucao_id", execucaoId).eq("sku", sku).single(); check(execProdutoR);
         const blingId = execProdutoR.data?.bling_id;
         if (!blingId || itens.some((i: any) => String(i.bling_id) !== String(blingId))) throw new Error("ID resolvido inconsistente na execução; refaça a comparação.");
-        const codigo = codigoBling(fonteR.data);
+        const codigos = codigosBling(fonteR.data);
         const atual = (await bl.get(`/produtos/${encodeURIComponent(blingId)}`))?.data;
-        confirmarCodigo(atual, codigo, blingId);
+        confirmarCodigo(atual, codigos, blingId);
         const decisaoFotos = decidirEnvioFotos(body.acao, atual);
         if (camposSelecionados.includes("fotos") && decisaoFotos.status === "ignorado") {
           check(await sb.from("bling_produto_sync_item").update({ status: "ignorado", erro: decisaoFotos.erro, atualizado_em: agora() })
@@ -309,7 +313,7 @@ Deno.serve(async (req) => {
           ({ depois: detalhe, restantes: restantesBling } = await confirmarAposPatch(async () => (await bl.get(`/produtos/${encodeURIComponent(blingId)}`))?.data, fonte, campos, ctx, aplicar.map((d) => d.campo), avisosFotos));
         }
         if (!detalhe?.id) throw new Error("PATCH concluído, mas leitura de confirmação vazia.");
-        confirmarCodigo(detalhe, codigo, blingId);
+        confirmarCodigo(detalhe, codigos, blingId);
         if (!Object.keys(patch).length) restantesBling = comparar(fonte, detalhe, campos, ctx).filter((d) => camposSelecionados.includes(d.campo));
         for (const a of avisosFotos) console.warn("Confirmação Bling:", sku, a);
         if (restantesBling.length) throw new Error(`Bling não confirmou os campos: ${restantesBling.map((i) => i.campo).join(", ")}`);

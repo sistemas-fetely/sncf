@@ -324,3 +324,7 @@
 - [x] Migração: destinatário escalar e parceiro da devolução ou pedido; fallback original preservado.
 - [x] Testar sem parceiro na devolução, fallback e falta de CPF/CNPJ; confirmar retry erro.
 - [x] Validar payload STABLE da DEV-B2C-1423 em leitura; não chamar Bling nem gerar NF; commit.
+
+## Vínculo Bling por códigos alternativos — 01/12/2026
+- [x] Ajustar resolução e confirmação em todas as ações; 73 testes aprovados.
+- [ ] Implantar e conferir após e86a72ff atingir concluido; bloqueada em aplicando (39 itens pendentes na última consulta), sem interferir no envio atual.

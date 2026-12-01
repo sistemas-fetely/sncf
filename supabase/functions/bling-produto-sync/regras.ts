@@ -128,8 +128,8 @@ export type FiltroAplicacao = { skus?: string[]; campos?: string[] };
 export function dentroDoFiltro(item: { sku: string; campo: string }, filtro: FiltroAplicacao): boolean {
   return (filtro.skus === undefined || filtro.skus.includes(item.sku)) && (filtro.campos === undefined || filtro.campos.includes(item.campo));
 }
-export function confirmarCodigo(atual: Record<string, any> | null, codigo: string, id: unknown): void {
-  if (!atual?.id || String(atual.id) !== String(id) || String(atual.codigo ?? "") !== codigo) throw new Error(`Vínculo Bling mudou: esperado ${codigo} (${id}); refaça a comparação.`);
+export function confirmarCodigo(atual: Record<string, any> | null, codigos: readonly string[], id: unknown): void {
+  if (!atual?.id || String(atual.id) !== String(id) || !codigos.includes(String(atual.codigo ?? ""))) throw new Error(`Vínculo Bling mudou: esperado ${codigos.join(" / ")} (${id}); refaça a comparação.`);
 }
 /** Monta o PATCH só dos itens pedidos. Com `atual`, o bloco tributacao parte do GET atual e troca só o pedido. */
 export function montarPatch(itens: Diferenca[], fonte: Record<string, any> = {}, ctx: Contexto = {}, atual?: Record<string, any>): Record<string, any> {

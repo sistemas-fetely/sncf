@@ -76,9 +76,9 @@ describe("Cadastro SNCF → Bling F1", () => {
   });
   test("dimensões incompletas recusam PATCH em vez de zerar medidas", () => { expect(() => montarPatch([{ campo: "unidadeMedida", destino: "dimensoes.unidadeMedida", valor_sncf: 1, valor_bling: 2 }], { altura_cm: 21.2 })).toThrow("Dimensão SNCF inválida"); });
   test("confirma ID resolvido e código externo sem vínculo legado", () => {
-    expect(() => confirmarCodigo({ id: 16668802225, codigo: "01886" }, "01886", "16668802225")).not.toThrow();
-    expect(() => confirmarCodigo({ id: 16668802225, codigo: "OUTRO" }, "01886", "16668802225")).toThrow("Vínculo Bling mudou");
-    expect(() => confirmarCodigo({ id: 1, codigo: "01886" }, "01886", "16668802225")).toThrow("Vínculo Bling mudou");
+    expect(() => confirmarCodigo({ id: 16668802225, codigo: "01886" }, ["01886"], "16668802225")).not.toThrow();
+    expect(() => confirmarCodigo({ id: 16668802225, codigo: "OUTRO" }, ["01886"], "16668802225")).toThrow("Vínculo Bling mudou");
+    expect(() => confirmarCodigo({ id: 1, codigo: "01886" }, ["01886"], "16668802225")).toThrow("Vínculo Bling mudou");
   });
 });describe("Repositório de Mídia F3 — fotos no Bling", () => {
   const cFotos: Campo[] = [{ campo: "fotos", origem: "fotos", destino: "midia.imagens.externas", tipo: "fotos" }];
@@ -137,4 +137,11 @@ describe("Cadastro SNCF → Bling F1", () => {
     const r = await confirmarAposPatch(async () => ({ id: 1, midia: { imagens: { internas: ++leituras > 1 ? [{ link: "cdn" }] : [] } } }), { fotos: ["a"] }, cFotos, {}, ["fotos"], avisos, async () => {});
     expect(r.restantes).toEqual([]); expect(avisos).toEqual([]);
   });
+});
+
+test("confirmarCodigo aceita qualquer candidato e recusa código fora da lista", () => {
+  const codigos = ["01588", "VELBASMED.LM.12/01588", "CAD"];
+  for (const codigo of codigos) expect(() => confirmarCodigo({ id: 16668802238, codigo }, codigos, "16668802238")).not.toThrow();
+  expect(() => confirmarCodigo({ id: 16668802238, codigo: "OUTRO" }, codigos, "16668802238")).toThrow("Vínculo Bling mudou");
+  expect(() => confirmarCodigo({ id: 1, codigo: "CAD" }, codigos, "16668802238")).toThrow("Vínculo Bling mudou");
 });
