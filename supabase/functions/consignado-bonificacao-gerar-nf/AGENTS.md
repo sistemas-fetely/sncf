@@ -1,0 +1,2 @@
+# Consignment bonification NF
+- Consignment bonification NFs are created only by `consignado-bonificacao-gerar-nf` (claim in `consignado_bonificacao_nf`, flag in `consignado_bonificacao_nf_config`, Bling natureza from `naturezas_operacao_cd` by canal+CD), never via `natureza_nf_direta`, because enabling that natureza there would block the B2B bonification orders sent by `enviar-pedido-bling`; `trg_baixa_estoque_nf` skips these NFs (`fn_nf_e_bonificacao_consignado`) since stock already left the CONSIG centre.
