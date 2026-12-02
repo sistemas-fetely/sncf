@@ -1032,13 +1032,14 @@ function QuadroBancada({
   selecionadoId: string | null;
   onSelecionar: (id: string) => void;
 }) {
-  const cartao = (p: PedidoMesa) => (
+  const cartao = (p: PedidoMesa, agendado = false) => (
                   <button
                     type="button"
                     onClick={() => onSelecionar(p.id)}
                     className={cn(
                       "w-full rounded border px-1 py-0.5 text-left text-[11px] leading-tight transition-colors hover:bg-accent",
                       p.estourou_limite && "border-warning/60 bg-warning/10",
+                      agendado && "border-l-4 border-info bg-info/10 hover:bg-info/20",
                       p.id === selecionadoId && "border-primary bg-accent",
                     )}
                   >
@@ -1068,7 +1069,15 @@ function QuadroBancada({
           <span>A chegar e agendados</span><span>{aChegarCarregando || aChegarErro ? "—" : aChegar.length + agendadosFila.length}</span>
         </p>
         <ul className="h-[180px] space-y-0.5 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
-          {aChegarCarregando ? <li><Skeleton className="h-16 w-full" /></li> : aChegarErro ? <li className="text-xs text-destructive">{formatError(aChegarErro)}</li> : aChegar.length + agendadosFila.length === 0 ? <li className="text-xs text-muted-foreground">Nada a chegar nem agendado</li> : aChegar.map((p) => (
+          {aChegarCarregando ? <li><Skeleton className="h-16 w-full" /></li> : aChegarErro ? <li className="text-xs text-destructive">{formatError(aChegarErro)}</li> : aChegar.length + agendadosFila.length === 0 ? <li className="text-xs text-muted-foreground">Nada a chegar nem agendado</li> : <>
+          {agendadosFila.length > 0 && (
+            <>
+              <li><p className="pb-0.5 text-xs font-medium text-info">Agendados</p></li>
+              {agendadosFila.map((p) => <li key={p.id}>{cartao(p, true)}</li>)}
+              {aChegar.length > 0 && <li><p className="border-t pt-2 text-xs font-medium text-muted-foreground">A chegar</p></li>}
+            </>
+          )}
+          {aChegar.map((p) => (
             <li key={p.pedido_id} data-foco-id={p.pedido_id}>
               <Tooltip>
               <TooltipTrigger asChild>
@@ -1089,12 +1098,7 @@ function QuadroBancada({
               </Tooltip>
             </li>
           ))}
-          {!aChegarCarregando && !aChegarErro && agendadosFila.length > 0 && (
-            <>
-              <li><p className="border-t pt-2 text-xs font-medium text-warning-strong">Agendados</p></li>
-              {agendadosFila.map((p) => <li key={p.id}>{cartao(p)}</li>)}
-            </>
-          )}
+          </>}
         </ul>
       </div>
       {colunas.map((c) => {
