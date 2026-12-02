@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { garantirFilaFresca } from "@/hooks/useConciliacaoFilaFrescor";
+import { FilaAtualizadaEm } from "@/components/acervo/FilaAtualizadaEm";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { DivergenciasMlGrade } from "@/components/acervo/DivergenciasMlGrade";
 import { useEstadoTela, useFocoAoVoltar, useRestaurarScroll, montarFrom, resolverAcao } from "@/lib/navegacao";
@@ -255,10 +257,11 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
   // 1.000 com ordem única e estável (linha_id) até a página vir incompleta.
   // (sku, regra) não é único — a mesma regra emite duas linhas do mesmo produto
   // e o corte na borda da página podia duplicar/omitir linha.
-  // Uma chamada: fn_conciliacao_fila() devolve TODAS as linhas de vw_conciliacao_fila (sem corte de 1.000).
+  // Uma chamada: fn_conciliacao_fila() devolve TODAS as linhas de vw_conciliacao_fila, que lê mv_conciliacao_fila; garantirFilaFresca atualiza antes se houver pendência.
   const fila = useQuery({
     queryKey: ["conciliacao-fila"],
     queryFn: async () => {
+      await garantirFilaFresca();
       const { data, error } = await supabase.rpc("fn_conciliacao_fila" as never);
       if (error) throw error;
       if (!Array.isArray(data)) throw new Error("fn_conciliacao_fila não devolveu uma lista.");
@@ -292,6 +295,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
   const pendCad = useQuery({
     queryKey: ["conciliacao-pendencias-cadastro"],
     queryFn: async () => {
+      await garantirFilaFresca();
       const { data, error } = await supabase.rpc("fn_conciliacao_pendencias_cadastro" as never);
       if (error) throw error;
       if (!Array.isArray(data)) throw new Error("fn_conciliacao_pendencias_cadastro não devolveu uma lista.");
@@ -561,9 +565,10 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
             <Button variant="ghost" size="sm" className="justify-start" onClick={() => { setMenuPlanilha(false); setExportCad(true); }}><Download className="mr-2 h-4 w-4" />Exportar planilha de cadastro</Button>
           </DropdownMenuContent>
         </DropdownMenu>
+        <FilaAtualizadaEm />
       </> : <>
         <Button variant="outline" size="sm" onClick={exportar} disabled={!recorte.length}><Download className="mr-2 h-4 w-4" />Exportar CSV</Button>
-        <Button size="sm" disabled={atualizando} onClick={async () => { await Promise.all([fila.refetch(), qc.invalidateQueries({ queryKey: ["conciliacao-divergencia-celulas"] })]); }}><RefreshCw className={cn("mr-2 h-4 w-4", atualizando && "animate-spin")} />Atualizar</Button>
+        <FilaAtualizadaEm />
       </>}
     />
 

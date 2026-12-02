@@ -27714,6 +27714,31 @@ export type Database = {
           },
         ]
       }
+      conciliacao_fila_refresh: {
+        Row: {
+          atualizado_em: string | null
+          duracao_ms: number | null
+          id: boolean
+          origem: string | null
+          seq_refresh: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string | null
+          duracao_ms?: number | null
+          id?: boolean
+          origem?: string | null
+          seq_refresh?: number
+        }
+        Update: {
+          atualizado_em?: string | null
+          duracao_ms?: number | null
+          id?: boolean
+          origem?: string | null
+          seq_refresh?: number
+        }
+        Relationships: []
+      }
       condicoes_pagamento: {
         Row: {
           ativo: boolean
@@ -129850,6 +129875,45 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      mv_conciliacao_fila: {
+        Row: {
+          bling_codigo: string | null
+          camada: string | null
+          camada_nome: string | null
+          camada_ordem: number | null
+          campo_destino: string | null
+          campo_matriz: string | null
+          cod_cadastro: string | null
+          colecao: string | null
+          consequencia: string | null
+          fase: string | null
+          grupo: string | null
+          handle: string | null
+          linha_id: string | null
+          nome_comercial: string | null
+          o_que_fazer: string | null
+          onde_resolver: string | null
+          qtd_divergencias: number | null
+          regra: string | null
+          regra_nome: string | null
+          rota_resolver: string | null
+          sistema: string | null
+          sku: string | null
+          valor_destino: string | null
+          valor_matriz: string | null
+          xpm_codigo: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "divergencia_regra_camada_fkey"
+            columns: ["camada"]
+            isOneToOne: false
+            referencedRelation: "divergencia_camada_dim"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
       mv_foto_pedido_liberacao: {
         Row: {
           codigo: string | null
@@ -210049,6 +210113,26 @@ export type Database = {
         }[]
       }
       fn_conciliacao_fila: { Args: Record<PropertyKey, never>; Returns: Json }
+      fn_conciliacao_fila_marcar: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      fn_conciliacao_fila_refresh: {
+        Args: {
+          p_esperar?: boolean
+          p_origem?: string
+          p_so_se_pendente?: boolean
+        }
+        Returns: Json
+      }
+      fn_conciliacao_fila_seq_atual: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      fn_conciliacao_fila_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       fn_conciliacao_pendencias_cadastro: {
         Args: Record<PropertyKey, never>
         Returns: Json
