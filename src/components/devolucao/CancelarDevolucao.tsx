@@ -1,5 +1,5 @@
 // Desistência da devolução: a RPC pronta decide se pode cancelar e mantém/restaura a venda e os boletos.
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,8 +17,13 @@ export function podeConfirmarDesistencia(info: DesistirInfo | undefined, motivo:
   return info?.pode === true && motivo.trim().length >= 5 && !ocupado;
 }
 
-export function CancelarDevolucao({ devolucaoId, numero, onCancelou }: {
+export type GatilhoCancelar = { abrir: () => void; desabilitado: boolean; bloqueio: string | null };
+export function CancelarDevolucao({ devolucaoId, numero, onCancelou, motivoInicial = "", renderTrigger }: {
   devolucaoId: string; numero: string | null; onCancelou: () => void | Promise<void>;
+  /** Motivo pré-preenchido ao abrir o diálogo (editável). */
+  motivoInicial?: string;
+  /** Gatilho externo; sem ele, o botão padrão "Cancelar devolução". */
+  renderTrigger?: (g: GatilhoCancelar) => ReactNode;
 }) {
   const motivoId = useId();
   const [aberto, setAberto] = useState(false);
@@ -59,17 +64,18 @@ export function CancelarDevolucao({ devolucaoId, numero, onCancelou }: {
     : permissao.carregando ? "Consultando permissão…"
     : !permissao.permitido ? "Sem permissão para cancelar devolução." : null;
 
+  const abrir = () => { setMotivo(motivoInicial); setAberto(true); };
   return (
     <>
-      <Tooltip>
+      {renderTrigger ? renderTrigger({ abrir, desabilitado: !!bloqueio || cancelar.isPending, bloqueio }) : <Tooltip>
         <TooltipTrigger asChild>
           <span className="inline-flex" tabIndex={bloqueio ? 0 : undefined}>
             <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-destructive" disabled={!!bloqueio || cancelar.isPending}
-              onClick={() => { setMotivo(""); setAberto(true); }}>Cancelar devolução</Button>
+              onClick={abrir}>Cancelar devolução</Button>
           </span>
         </TooltipTrigger>
         {bloqueio && <TooltipContent className="max-w-xs">{bloqueio}</TooltipContent>}
-      </Tooltip>
+      </Tooltip>}
       {infoQ.isError && <span role="alert" className="text-xs text-destructive">{rawMessage(infoQ.error)}</span>}
       <Dialog open={aberto} onOpenChange={(v) => { if (!cancelar.isPending) setAberto(v); }}>
         <DialogContent>

@@ -57,6 +57,7 @@ import { BlocoFiscalDevolucao } from "@/components/devolucao/FiscalDevolucao";
 import { EnviarNfXpm } from "@/components/devolucao/EnviarNfXpm";
 import { EmitenteNfRetorno } from "@/components/devolucao/EmitenteNfRetorno";
 import { CancelarDevolucao } from "@/components/devolucao/CancelarDevolucao";
+import { estadoPostagem, etapaAtual } from "@/lib/devolucao/prazoPostagem";
 import { chamarRascunhoNfDevolucao } from "@/components/devolucao/NfDevolucaoBloco";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ItensGavetaDevolucao } from "@/components/devolucao/ItensGavetaDevolucao";
@@ -155,6 +156,44 @@ function FunilSteps({ d, etapas }: { d: Funil; etapas: Etapa[] }) {
         );
       })}
     </div>
+  );
+}
+
+/** Datas do funil exibidas sob a etapa (só as que o funil tem). */
+const DATA_ETAPA: Record<string, keyof Funil> = { aberta: "criado_em", recebida: "recebido_em", encerrada: "encerrado_em" };
+
+/** Stepper com nomes para a gaveta (a tabela segue com FunilSteps compacto). */
+function FunilStepper({ d, etapas, prazoPostagem }: { d: Funil; etapas: Etapa[]; prazoPostagem: number | null }) {
+  const passos = etapas.map((e) => {
+    const feito = e.campo_funil ? Boolean((d as Record<string, unknown>)[e.campo_funil]) : false;
+    return { e, feito, naoAplica: !!d.sem_retorno_fisico && !!e.nao_aplica_sem_retorno, sugerida: e.codigo === "nf_resolvida" && !feito && !!d.nf_retorno_sugerida };
+  });
+  const atual = etapaAtual(passos);
+  const vencido = estadoPostagem(d, prazoPostagem).vencido;
+  return (
+    <ol className="flex w-full items-start" aria-label="Evolução da devolução">
+      {passos.map(({ e, feito, naoAplica, sugerida }, idx) => {
+        const alerta = e.codigo === "reversa" && vencido && !feito;
+        const ehAtual = idx === atual;
+        const campoData = DATA_ETAPA[e.codigo];
+        const data = campoData ? (d[campoData] as string | null) : null;
+        return (
+          <li key={e.codigo} className="relative flex min-w-0 flex-1 flex-col items-center text-center" title={e.descricao ?? undefined}>
+            {idx > 0 && <span aria-hidden className={cn("absolute right-1/2 top-[7px] h-0.5 w-full -translate-x-2", passos[idx - 1].feito ? "bg-primary" : "bg-border")} />}
+            <span className={cn("relative z-10 h-4 w-4 rounded-full border-2",
+              alerta ? "border-destructive bg-destructive"
+                : naoAplica ? "border-dashed border-muted-foreground/40 bg-background"
+                : feito ? "border-primary bg-primary"
+                : sugerida ? "border-warning bg-warning"
+                : "border-border bg-muted",
+              ehAtual && !alerta && "ring-2 ring-primary ring-offset-2 ring-offset-background")} />
+            <span className={cn("mt-1.5 line-clamp-2 px-0.5 text-[11px] leading-tight sm:text-xs",
+              alerta ? "font-semibold text-destructive" : ehAtual ? "font-semibold text-foreground" : feito ? "text-foreground" : "text-muted-foreground")}>{e.rotulo}</span>
+            {data && <span className="text-[10px] text-muted-foreground">{fmtDiaMes(data)}</span>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -262,6 +301,17 @@ export default function RetornoDevolucao() {
   const nfResolvidaMap = useMemo(() => new Map((funilQ.data ?? []).map((d) => [d.id, !!d.e5_nf_resolvida])), [funilQ.data]);
   const rotuloFin = (c: string, padrao: string) => rotulosFinalidadeQ.data?.get(c) ?? padrao;
   const etapas = etapasQ.data ?? [];
+  // Prazo para o cliente postar a reversa: vem da regra do processo (nada fixo no código).
+  const prazoPostagemQ = useQuery({
+    queryKey: ["processo_regra", "DEV-PRZ-SEM-POSTAGEM"],
+    staleTime: 10 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await sb.from("processo_regra").select("valor").eq("codigo", "DEV-PRZ-SEM-POSTAGEM").eq("ativo", true).maybeSingle();
+      if (error) throw error;
+      return data?.valor == null ? null : Number(data.valor);
+    },
+  });
+  const prazoPostagem = prazoPostagemQ.data ?? null;
   const pendMap = useMemo(() => new Map((pendQ.data ?? []).map((p) => [p.devolucao_id, p])), [pendQ.data]);
 
   // TELA-LEMBRA-ONDE-EU-ESTAVA: busca (`q`, link antigo), canal, só abertas e página na URL.
@@ -428,7 +478,6 @@ export default function RetornoDevolucao() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
           <span className="break-words">{d.motivo_exibicao ?? "—"}</span>
           <span title={fmtDataHora(d.criado_em)}>{fmtDataCurta(d.criado_em)} · {formatNum(d.dias_desde)} d</span>
-          <FunilSteps d={d} etapas={etapas} />
         </div>
         <div className="flex flex-wrap gap-2">
           {!d.e3_recebida && ehAberta(d) ? (
@@ -438,6 +487,7 @@ export default function RetornoDevolucao() {
               onClick={() => setConferirId(d.id)}><Undo2 className="h-4 w-4" />Conferir</Button>
           ) : null}
         </div>
+        <div className="pt-2"><FunilStepper d={d} etapas={etapas} prazoPostagem={prazoPostagem} /></div>
       </SheetHeader>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
         <div className="grid min-w-0 grid-cols-1 gap-5 text-sm md:grid-cols-2">
@@ -447,7 +497,19 @@ export default function RetornoDevolucao() {
                               {d.rastreio_efetivo ? (
                                 <>
                                   <div className="font-mono">{d.rastreio_efetivo}</div>
-                                  <div className="text-muted-foreground">{d.rastreio_status ?? "Sem status de rastreio"}{d.reversa_origem ? ` · ${d.reversa_origem}` : ""}</div>
+                                  {(() => {
+                                    const ep = estadoPostagem(d, prazoPostagem);
+                                    if (!ep.aguardando) return <div className="text-muted-foreground">{d.rastreio_status ?? "Sem status de rastreio"}{d.reversa_origem ? ` · ${d.reversa_origem}` : ""}</div>;
+                                    return <>
+                                      <div className={ep.vencido ? "font-medium text-destructive" : "text-muted-foreground"}>{ep.vencido ? "Prazo de postagem vencido" : "Aguardando postagem do cliente"} · aberta há {formatNum(ep.dias)} dias · {d.reversa_origem}</div>
+                                      {ep.vencido && <Alert variant="destructive" className="py-2"><AlertDescription className="space-y-2 text-xs">
+                                        <p>Prazo de postagem vencido ({formatNum(prazoPostagem)} dias). Se o cliente não vai devolver, cancele a devolução.</p>
+                                        <CancelarDevolucao devolucaoId={d.id} numero={d.numero} motivoInicial={`Cliente não postou a reversa em ${formatNum(prazoPostagem)} dias`}
+                                          onCancelou={async () => { await invalidar(); setExpandido(null); }}
+                                          renderTrigger={({ abrir, desabilitado, bloqueio }) => <Button size="sm" variant="destructive" disabled={desabilitado} title={bloqueio ?? undefined} onClick={abrir}>Cancelar devolução</Button>} />
+                                      </AlertDescription></Alert>}
+                                    </>;
+                                  })()}
                                 </>
                               ) : naoEntregueQ.data?.nao_entregue ? null : (
                                 <Button size="sm" variant="outline" onClick={() => setReversa(d)}>Registrar etiqueta reversa</Button>
@@ -664,8 +726,8 @@ export default function RetornoDevolucao() {
           <span className="text-xs text-muted-foreground ml-auto">{formatNum(abertas.length)} em andamento · {formatNum(devolucoes.length - abertas.length)} finalizados</span>
         </div>
 
-        {(funilQ.isError || etapasQ.isError || pendQ.isError || blingNumerosQ.isError) && (
-          <Alert variant="destructive" className="mb-4"><AlertDescription>{formatError(funilQ.error ?? etapasQ.error ?? pendQ.error ?? blingNumerosQ.error)}</AlertDescription></Alert>
+        {(funilQ.isError || etapasQ.isError || pendQ.isError || blingNumerosQ.isError || prazoPostagemQ.isError) && (
+          <Alert variant="destructive" className="mb-4"><AlertDescription>{formatError(funilQ.error ?? etapasQ.error ?? pendQ.error ?? blingNumerosQ.error ?? prazoPostagemQ.error)}</AlertDescription></Alert>
         )}
 
         <div className="rounded-md border bg-card">
