@@ -16,7 +16,8 @@ import { useRegistrarEventoPedido } from "@/hooks/pedidos/useRegistrarEventoPedi
 import { confirmarEtiquetaMarketplace, type EtiquetaMarketplace } from "@/lib/logistica/etiquetaMarketplace";
 import { escolherImpressora, imprimirZpl, listarImpressoras, qzDisponivel } from "@/lib/impressao/qz";
 import { imprimirPdfBase64 } from "./useMesaSp";
-import { imprimirComprovanteColeta, imprimirEtiquetaEntrega, imprimirEtiquetaRetirada, imprimirTermoRetirada } from "./impressaoMesa";
+import { imprimirComprovanteColeta, imprimirTermoRetirada } from "./impressaoMesa";
+import { EtiquetaFetelyZebra } from "./EtiquetaFetelyZebra";
 import type { DadosImpressao, DocumentoMesa, EmbalagemRegistrada, ItemPedidoMesa, PedidoMesa } from "./tipos";
 import { SeloServicoCorreios } from "./SeloServicoCorreios";
 import { AcoesEtiquetaCorreiosZpl } from "./AcoesEtiquetaCorreiosZpl";
@@ -113,9 +114,6 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
     if (!pp && agencia.temAgencia) { setConfirmarAgencia(true); return; }
     disparar(false);
   }
-  const comServico = (x: DadosImpressao): DadosImpressao => (ehCorreios ? x : { ...x, servico_correios: null });
-  const etiquetaZebraEntrega = (x: DadosImpressao) => { if (avisoDanfe) toast.warning(avisoDanfe); return imprimirEtiquetaEntrega(comServico(x), danfeQ.data); };
-  const etiquetaZebraRetirada = (x: DadosImpressao) => { if (avisoDanfe) toast.warning(avisoDanfe); return imprimirEtiquetaRetirada(x, danfeQ.data); };
   const usaRemetente = docs.some((d) => d.tipo === "etiqueta_entrega" || d.tipo === "etiqueta_volume");
 
   function imprimir(d: DocumentoMesa, fn: (x: DadosImpressao) => boolean) {
@@ -148,14 +146,26 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
           {dadosQ.isLoading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Printer aria-hidden="true" />}{rotulo}
         </Button>
         {caixaMarcacao(d)}
-        {fn === etiquetaZebraEntrega || fn === etiquetaZebraRetirada ? (
-          danfeQ.isFetching ? <span className="text-xs text-muted-foreground">Lendo DANFE etiqueta…</span>
-          : avisoDanfe ? <span className="text-xs text-warning" title={danfeQ.error ? formatError(danfeQ.error) : undefined}>{avisoDanfe}</span> : null
-        ) : null}
       </div>
     );
   }
 
+
+  /** Etiqueta Fetely (entrega/volume/retirada): Zebra via QZ + Prévia + Abrir PDF; o checkbox segue marcando. */
+  function botaoEtiquetaFetely(d: DocumentoMesa, retirada: boolean) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <EtiquetaFetelyZebra
+          pedidoId={pedido.id} dados={dados} retirada={retirada} comServico={retirada || ehCorreios}
+          rotulo={`Imprimir etiqueta${dados?.volumes && dados.volumes > 1 ? ` (${dados.volumes})` : ""}`}
+          disabled={bloqueado} carregando={dadosQ.isLoading}
+        />
+        {caixaMarcacao(d)}
+        {danfeQ.isFetching ? <span className="text-xs text-muted-foreground">Lendo DANFE etiqueta…</span>
+          : avisoDanfe ? <span className="text-xs text-warning" title={danfeQ.error ? formatError(danfeQ.error) : undefined}>{avisoDanfe}</span> : null}
+      </div>
+    );
+  }
 
   function registrarRastreio() {
     const c = codigo.trim().toUpperCase();
@@ -323,9 +333,9 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
         );
       case "etiqueta_entrega":
       case "etiqueta_volume":
-        return botaoImprimir(d, `Imprimir etiqueta${dados?.volumes && dados.volumes > 1 ? ` (${dados.volumes})` : ""}`, etiquetaZebraEntrega);
+        return botaoEtiquetaFetely(d, false);
       case "etiqueta_retirada":
-        return botaoImprimir(d, `Imprimir etiqueta${dados?.volumes && dados.volumes > 1 ? ` (${dados.volumes})` : ""}`, etiquetaZebraRetirada);
+        return botaoEtiquetaFetely(d, true);
       case "termo_retirada":
         return botaoImprimir(d, "Imprimir termo", imprimirTermoRetirada);
       case "comprovante_coleta":

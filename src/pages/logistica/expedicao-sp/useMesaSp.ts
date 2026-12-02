@@ -1,5 +1,5 @@
 import { lerServicosCorreios, rotuloServico } from "@/hooks/pedidos/useServicosCorreios";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ehTransferenciaMesa, mensagemEntregaTi, type EntregaTransferencia } from "./transferenciaInterna";
 import { useMoverMesaSp } from "./useMoverMesaSp";
 import { dadosDaPrepostagem, montarEtiquetaCorreiosZpl } from "@/lib/logistica/etiquetaCorreiosZpl";
@@ -474,23 +474,42 @@ export function useAvisoTransportadoraNf(pedidoId: string | null) {
   });
 }
 
-/** DANFE Simplificado – Etiqueta: campos lidos do XML no servidor. Falha = etiqueta Fetely sai sozinha. */
+/** DANFE Simplificado – Etiqueta: campos lidos do XML no servidor (edge nf-danfe-etiqueta). */
+async function lerDanfeEtiqueta(pedidoId: string): Promise<DanfeEtiqueta> {
+  const { data, error } = await supabase.functions.invoke("nf-danfe-etiqueta", { body: { pedido_id: pedidoId } });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    const corpo = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => null) : null;
+    throw new Error(corpo?.error ?? error.message);
+  }
+  if (!data?.ok) throw new Error(data?.error ?? "resposta inválida da DANFE etiqueta.");
+  return data as DanfeEtiqueta;
+}
+const chaveDanfe = (pedidoId: string | null) => [...CHAVE_DOCUMENTOS_MESA, "danfe-etiqueta", pedidoId] as const;
+const atrasoDanfe = (tentativa: number) => 400 * (tentativa + 1);
+
+/** Prévia do status da DANFE na tela; erro nunca "gruda": reabrir o pedido busca de novo. */
 export function useDanfeEtiqueta(pedidoId: string | null, temNf: boolean) {
   return useQuery({
-    queryKey: [...CHAVE_DOCUMENTOS_MESA, "danfe-etiqueta", pedidoId],
+    queryKey: chaveDanfe(pedidoId),
     enabled: !!pedidoId && temNf,
-    retry: false,
+    retry: 2,
+    retryDelay: atrasoDanfe,
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<DanfeEtiqueta> => {
-      const { data, error } = await supabase.functions.invoke("nf-danfe-etiqueta", { body: { pedido_id: pedidoId } });
-      if (error) {
-        const ctx = (error as { context?: Response }).context;
-        const corpo = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => null) : null;
-        throw new Error(corpo?.error ?? error.message);
-      }
-      if (!data?.ok) throw new Error(data?.error ?? "resposta inválida da DANFE etiqueta.");
-      return data as DanfeEtiqueta;
-    },
+    refetchOnMount: (q) => (q.state.status === "error" ? "always" : true),
+    queryFn: () => lerDanfeEtiqueta(pedidoId!),
+  });
+}
+
+/** Busca a DANFE no clique de imprimir: reaproveita só sucesso em cache; erro cacheado é ignorado (até 2 novas tentativas). */
+export function buscarDanfeNaHora(qc: QueryClient, pedidoId: string): Promise<DanfeEtiqueta> {
+  const estado = qc.getQueryState(chaveDanfe(pedidoId));
+  return qc.fetchQuery({
+    queryKey: chaveDanfe(pedidoId),
+    queryFn: () => lerDanfeEtiqueta(pedidoId),
+    staleTime: estado?.status === "success" ? 5 * 60_000 : 0,
+    retry: 2,
+    retryDelay: atrasoDanfe,
   });
 }
 
@@ -1085,13 +1104,24 @@ function carregarRendererZpl() {
   return rendererZpl;
 }
 
-/** Prévia do ZPL como imagem, renderizada no navegador (8 dpmm, 10x15). Devolve data URL PNG. */
+/** Renderiza cada bloco ^XA…^XZ como PNG (data URL), 8 dpmm. Usado na Prévia e no "Abrir PDF". */
+export async function renderizarZplPng(zpl: string, larguraMm = 101.6, alturaMm = 152.4): Promise<string[]> {
+  const blocos = zpl.match(/\^XA[\s\S]*?\^XZ/g) ?? [];
+  if (!blocos.length) throw new Error("ZPL sem etiqueta para renderizar.");
+  const { zplToBase64Async } = await carregarRendererZpl();
+  const imgs: string[] = [];
+  for (const b of blocos) {
+    const b64 = await zplToBase64Async(b, larguraMm, alturaMm, 8, { grayscaleOutput: true });
+    if (!b64) throw new Error("O renderizador local não devolveu imagem para a prévia.");
+    imgs.push(`data:image/png;base64,${b64}`);
+  }
+  return imgs;
+}
+
+/** Prévia do ZPL da etiqueta Correios como imagem (8 dpmm, 10x15). */
 export async function previaZplCorreios(prepostagemId: string): Promise<string> {
   const { zpl } = await lerZplCorreios(prepostagemId);
-  const { zplToBase64Async } = await carregarRendererZpl();
-  const b64 = await zplToBase64Async(zpl, 101.6, 152.4, 8, { grayscaleOutput: true });
-  if (!b64) throw new Error("O renderizador local não devolveu imagem para a prévia.");
-  return `data:image/png;base64,${b64}`;
+  return (await renderizarZplPng(zpl))[0];
 }
 
 /** Alternativa: PDF oficial dos Correios (edge existente, ação rotulo). */
