@@ -8,7 +8,7 @@
 // Universo = vw_produto_conciliacao com xpm_codigo. Pagina e se re-encadeia no mesmo lote_id.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { difere, num, txt, vazio } from "../_shared/bling/montar-valores-produto.ts";
-import { mapaCodigoExterno, exigirCodigoExterno } from "../_shared/produto-codigo.ts";
+import { mapaCodigoSistema, exigirCodigoExterno } from "../_shared/produto-codigo.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -221,7 +221,7 @@ Deno.serve(async (req) => {
     const { data: universo, error: uErr } = await q;
     if (uErr) throw new Error(`vw_produto_conciliacao: ${uErr.message}`);
     const linhas = universo ?? [];
-    const codigosExternos = await mapaCodigoExterno(sb, linhas.map((l: Any) => String(l.sku)));
+    const codigosExternos = await mapaCodigoSistema(sb, linhas.map((l: Any) => String(l.sku)), "XPM");
 
     let lidos = 0, comDiv = 0, divs = 0, erros = 0;
     if (linhas.length) {

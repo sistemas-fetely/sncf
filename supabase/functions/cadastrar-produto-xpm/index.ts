@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     if (!pv?.passo_1_produto || !pv?.passo_2_produto_sku) {
       return json({ ok: false, erro: "payload da RPC sem passo_1_produto/passo_2_produto_sku", payload: pv }, 500);
     }
-    // SKU É SÓ INTERNO: o código no XPM é o codigo_externo (vem do payload).
+    // SKU É SÓ INTERNO: o código no XPM vem do payload (fn_produto_codigo_sistema(sku,'XPM')).
     let codigoExterno: string;
     try { codigoExterno = exigirCodigoExterno(sku, pv.passo_1_produto.codigo); }
     catch (e) { return json({ ok: false, erro: (e as Error).message }, 400); }
@@ -103,6 +103,15 @@ Deno.serve(async (req) => {
     };
     await espelho(null, {});
 
+    // CODIGO-POR-SISTEMA: o código com que o produto nasceu na XPM fica preservado (a XPM não renomeia).
+    let avisoCodigo: string | null = null;
+    {
+      const { error } = await supabase.from("produto_codigo_sistema").upsert(
+        { sku, sistema: "XPM", codigo: codigoExterno, origem: "cadastro_xpm" },
+        { onConflict: "sku,sistema", ignoreDuplicates: true });
+      if (error) { avisoCodigo = `código XPM não gravado em produto_codigo_sistema: ${error.message}`; console.error(avisoCodigo); }
+    }
+
     // Passo 2 — ProdutoSKU/Create
     const r2 = await fetch(`${base}/api/services/app/ProdutoSKU/Create`, {
       method: "POST", headers: hJson, body: JSON.stringify({ ...pv.passo_2_produto_sku, produtoId }),
@@ -121,7 +130,7 @@ Deno.serve(async (req) => {
 
     await espelho(pv.passo_2_produto_sku.codigo ?? null, { sku: j2?.result ?? null });
     await log("sucesso", { xpm_produto_id: produtoId, xpm_sku_id: skuId, aviso_corte: pv.aviso_corte ?? null });
-    return json({ ok: true, sku, xpm_produto_id: produtoId, xpm_sku_id: skuId, aviso_corte: pv.aviso_corte ?? null });
+    return json({ ok: true, sku, xpm_produto_id: produtoId, xpm_sku_id: skuId, aviso_corte: pv.aviso_corte ?? null, aviso_codigo: avisoCodigo });
   } catch (e) {
     const msg = (e as Error).message;
     await log("erro", { erro: msg });

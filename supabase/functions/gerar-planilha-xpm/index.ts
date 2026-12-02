@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import * as XLSX from "https://esm.sh/xlsx@0.18.5";
-import { mapaCodigoExterno, exigirCodigoExterno } from "../_shared/produto-codigo.ts";
+import { mapaCodigoSistema, exigirCodigoExterno } from "../_shared/produto-codigo.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 
@@ -76,7 +76,7 @@ serve(async (req) => {
         const hJson = { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" };
 
         const so = (v: unknown) => (v == null ? "" : String(v).trim());
-        const codigosExternos = await mapaCodigoExterno(supabase, skus);
+        const codigosExternos = await mapaCodigoSistema(supabase, skus, "XPM");
         for (const sku of skus) {
           let codigoExterno: string;
           try { codigoExterno = exigirCodigoExterno(sku, codigosExternos.get(sku)); }
@@ -213,7 +213,7 @@ serve(async (req) => {
           for (const c of (catMap ?? []) as any[]) codigoDoMapa.set(String(c.categoria_id), String(c.categoria_codigo));
         }
 
-        const codigosExternos = await mapaCodigoExterno(supabase, skus);
+        const codigosExternos = await mapaCodigoSistema(supabase, skus, "XPM");
         for (const sku of skus) {
           let codigoExterno: string;
           try { codigoExterno = exigirCodigoExterno(sku, codigosExternos.get(sku)); }
@@ -414,7 +414,7 @@ serve(async (req) => {
     const unidRow = ["","","","","","Kg","","","","","","","","","","","Kg","Metro","Metro","Metro","","","","R$"];
     const headerRow = ["Codigo Material","Categoria","Descrição","Descrição Reduzida","Unid. med","Peso Liquido","codigoBarras","Cod. Caixa","NF","Cod. NF","lastro","classificacaoFiscalNCM","Quantida de Caixas Master","Quantida de Caixas Inner","qtdItemSKU","descricaoEmbalagem","pesoSku","alturaSKU","larguraSKU","comprimentoSKU","Lote","Validade","Serie","Valor Unitário NF"];
 
-    const codExtCad = await mapaCodigoExterno(supabase, (data || []).map((r: any) => String(r.codigo_material)));
+    const codExtCad = await mapaCodigoSistema(supabase, (data || []).map((r: any) => String(r.codigo_material)), "XPM");
     const dataRows = (data || []).map((r: any) => [
       exigirCodigoExterno(String(r.codigo_material), codExtCad.get(String(r.codigo_material))),
       r.categoria ?? "",

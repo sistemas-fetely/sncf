@@ -2,6 +2,7 @@
 // Todo código de produto que SAI para sistema externo (Bling, XPM, Shopify) é
 // `sncf_produtos.codigo_externo`. Todo código que ENTRA vira SKU interno via
 // `fn_produto_sku_por_codigo`. Legado: codigo_externo = sku (comportamento idêntico).
+// Exceção XPM (CODIGO-POR-SISTEMA): o código da XPM vem de `mapaCodigoSistema(sb, skus, 'XPM')`.
 // Fail-loud: codigo_externo vazio recusa o item — nunca cai no sku.
 
 // deno-lint-ignore no-explicit-any
@@ -20,6 +21,28 @@ export async function mapaCodigoExterno(sb: Sb, skus: string[]): Promise<Map<str
       if (c) out.set(String(r.sku), c);
     }
   }
+  return out;
+}
+
+/**
+ * CODIGO-POR-SISTEMA (02/12/2026): SKU interno -> código do produto num sistema (ex.: 'XPM'), em lote.
+ * Lê `produto_codigo_sistema`; sem linha, cai no `codigo_externo` (mesma regra de fn_produto_codigo_sistema).
+ * SKU sem nenhum dos dois fica fora do mapa — o chamador recusa com `exigirCodigoExterno` (fail-loud).
+ */
+export async function mapaCodigoSistema(sb: Sb, skus: string[], sistema: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const lista = [...new Set(skus.filter(Boolean))];
+  for (let i = 0; i < lista.length; i += 500) {
+    const { data, error } = await sb.from("produto_codigo_sistema")
+      .select("sku, codigo").eq("sistema", sistema).in("sku", lista.slice(i, i + 500));
+    if (error) throw new Error(`produto_codigo_sistema (${sistema}): ${error.message}`);
+    for (const r of data ?? []) {
+      const c = String(r.codigo ?? "").trim();
+      if (c) out.set(String(r.sku), c);
+    }
+  }
+  const faltam = lista.filter((s) => !out.has(s));
+  if (faltam.length) for (const [k, v] of await mapaCodigoExterno(sb, faltam)) out.set(k, v);
   return out;
 }
 
