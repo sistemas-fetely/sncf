@@ -6,7 +6,7 @@ const d: DadosSubstituta = {
   destinatario: { nome: "Cliente teste", numeroDocumento: "123.456.789-01", tipoPessoa: "F" },
   loja_bling_id: 8, natureza_bling_id: 12, mesma_natureza_original: false,
   itens: [{ sku: "01895", descricao: "Vela", unidade: null, quantidade: 2, valor: 45, ncm: "3406.00.00", origem: 0 }],
-  parcelas: [{ data: "2026-11-10", valor: 100, formaPagamento: { id: 3 } }], transporte: { fretePorConta: 0 },
+  parcelas: [{ data: "2026-11-10", valor: 100, formaPagamento: { id: 3 } }], transporte: { fretePorConta: 0, volumes: [{ servico: "PAC teste" }] },
   valor_frete: 10, observacoes: "Correção teste", valor: 100,
 };
 const nf = { id: 98, numero: "000910", tipo: 1, situacao: 1, contato: d.destinatario, loja: { id: 8 }, valorNota: 100, itens: [{ codigo: "01895", quantidade: 2, valor: 45 }] };
@@ -14,6 +14,7 @@ function deps() {
   return {
     bling: { post: vi.fn().mockResolvedValue({ data: { id: 98 } }), get: vi.fn().mockResolvedValue({ data: nf }) },
     registrar: vi.fn().mockResolvedValue({ ok: true }), idsUsados: vi.fn().mockResolvedValue(new Set<number>()),
+    logistica: vi.fn().mockResolvedValue({ fretePorConta: 0, volumes: [{ servico: "PAC teste" }] }),
   };
 }
 function recuperar(x: ReturnType<typeof deps>, nfs: typeof nf[]) {
@@ -25,7 +26,7 @@ describe("NF substituta", () => {
     expect(p.tipo).toBe(1); expect(p.finalidade).toBe(1);
     expect(p).not.toHaveProperty("documentoReferenciado");
     expect(p.dataOperacao).toBe("2026-11-09 11:44:00");
-    expect(p.parcelas).toEqual(d.parcelas); expect(p.transporte).toEqual({ fretePorConta: 0, frete: 10 });
+    expect(p.parcelas).toEqual(d.parcelas); expect(p.transporte).toEqual({ ...d.transporte, frete: 10 });
     expect(p.itens[0]).toMatchObject({ codigo: "01895", unidade: "UN", tipo: "P", classificacaoFiscal: "3406.00.00" });
   });
   it("não acrescenta frete sem cobrança", () => {
@@ -38,6 +39,19 @@ describe("NF substituta", () => {
     expect(x.bling.get).toHaveBeenCalledWith("/nfe/98");
     expect(x.registrar).toHaveBeenCalledWith("rascunho", 98, "000910", null);
     expect(r.bling_nfe_id).toBe(98);
+    expect(x.bling.post.mock.calls[0][1].transporte.volumes).toEqual([{ servico: "PAC teste" }]);
+  });
+  it("sem serviço integrado registra erro e nunca faz POST", async () => {
+    const x = deps();
+    x.logistica.mockRejectedValue(new Error("NF substituta sem serviço de frete integrado — informe o serviço"));
+    await expect(gerarSubstituta(d, x)).rejects.toThrow("NF substituta sem serviço de frete integrado — informe o serviço");
+    expect(x.bling.post).not.toHaveBeenCalled();
+    expect(x.registrar).toHaveBeenCalledWith("erro", null, null, "NF substituta sem serviço de frete integrado — informe o serviço");
+  });
+  it("a criação também recusa volumes vazios retornados pelo resolvedor", async () => {
+    const x = deps(); x.logistica.mockResolvedValue({ fretePorConta: 0, volumes: [] });
+    await expect(gerarSubstituta(d, x)).rejects.toThrow("NF substituta sem serviço de frete integrado — informe o serviço");
+    expect(x.bling.post).not.toHaveBeenCalled();
   });
   it("avisa natureza original repetida", async () => {
     const r = await gerarSubstituta({ ...d, mesma_natureza_original: true }, deps());

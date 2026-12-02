@@ -1,4 +1,5 @@
 import { BlingHttpError, type BlingClient } from "../_shared/bling/bling-client.ts";
+import { exigirLogistica } from "./logistica.ts";
 
 type Item = { sku: string; descricao: string; unidade: string | null; quantidade: number; valor: number; ncm: string | null; origem: number | null };
 export type DadosSubstituta = {
@@ -16,6 +17,7 @@ export function payloadSubstituta(d: DadosSubstituta, agora = new Date()) {
   if (!d?.itens?.length) throw new Error("Correção sem itens para a NF nova.");
   if (!d.natureza_bling_id || !d.loja_bling_id || !d.destinatario?.numeroDocumento) throw new Error("NF nova sem natureza, loja ou documento do destinatário.");
   if (!Number.isFinite(Number(d.valor))) throw new Error("Valor esperado da NF nova inválido.");
+  exigirLogistica(d.transporte);
   const dataOperacao = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(agora).replace(",", "");
   return {
     tipo: 1, finalidade: 1, dataOperacao, contato: d.destinatario,
@@ -53,12 +55,13 @@ type Dependencias = {
   bling: Pick<BlingClient, "get" | "post">;
   registrar: (status: "rascunho" | "erro", id: number | null, numero: string | null, erro: string | null) => Promise<unknown>;
   idsUsados: () => Promise<Set<number>>;
+  logistica: (dados: DadosSubstituta) => Promise<Record<string, unknown>>;
 };
 export async function gerarSubstituta(d: DadosSubstituta, deps: Dependencias) {
   let id: number | null = null;
   let numero: string | null = null;
   try {
-    const payload = payloadSubstituta(d);
+    const payload = payloadSubstituta({ ...d, transporte: await deps.logistica(d) });
     let resposta: any;
     let nf: any;
     try {

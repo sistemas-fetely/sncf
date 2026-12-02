@@ -1,15 +1,17 @@
 // CORRIGIR-NF-V2: NF substituta de SAÍDA direto no Bling, somente rascunho; nunca reenviar pedido ou transmitir à SEFAZ.
+// REENVIO/REFATURAR: herdar serviço integrado da mãe, sem ID/rastreio antigo; troca de CD resolve agência/serviço do novo CD. Prévia nunca grava nem cria NF.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
-import { gerarSubstituta, type DadosSubstituta } from "./gerar.ts";
+import { gerarSubstituta, payloadSubstituta, type DadosSubstituta } from "./gerar.ts";
 import { descartarRascunho } from "./descartar.ts";
+import { objeto, SEM_SERVICO, transporteIntegrado } from "./logistica.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const mensagem = (e: unknown) => e instanceof Error ? e.message : e && typeof e === "object" && "message" in e ? String(e.message) : String(e);
-const schema = z.object({ devolucao_id: z.string().uuid(), acao: z.enum(["gerar", "descartar"]).default("gerar") }).strict();
+const schema = z.object({ devolucao_id: z.string().uuid(), acao: z.enum(["gerar", "descartar", "previa"]).default("gerar") }).strict();
 async function comPrazo<T>(acao: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try { return await Promise.race([acao, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Tempo limite na comunicação com o Bling (criação incerta).")), 25_000); })]); }
@@ -80,8 +82,13 @@ serve(async (req) => {
     if (data?.ok === false) throw new Error(data.erro ?? "Registro da NF substituta recusado.");
     return data;
   };
-  try { await registrar("gerando"); } catch (e) { return json({ ok: false, erro: mensagem(e) }, 409); }
+  const previa = parsed.data.acao === "previa";
+  if (!previa) {
+    try { await registrar("gerando"); } catch (e) { return json({ ok: false, erro: mensagem(e) }, 409); }
+  }
   let d: DadosSubstituta; let bling;
+  let logistica: (dados: DadosSubstituta) => Promise<Record<string, unknown>>;
+  let origemLogistica: "nf_mae" | "pedido_cd" | null = null;
   try {
     const { data, error } = await db.rpc("fn_refaturar_dados_nf_substituta", { p_devolucao_id: devId });
     if (error) throw error;
@@ -90,14 +97,48 @@ serve(async (req) => {
     if (cfgError) throw cfgError;
     if (!cfg?.access_token) throw new Error("Bling não conectado.");
     bling = makeBlingClient(db, cfg, await ensureFreshToken(db, cfg));
+    const clienteBling = bling;
+    const { data: dev, error: devError } = await db.from("devolucao").select("nf_original_id,pedido_id").eq("id", devId).single();
+    if (devError) throw devError;
+    const { data: original, error: originalError } = await db.from("nfs_emitidas").select("bling_id,emitente_cnpj").eq("id", dev.nf_original_id).single();
+    if (originalError) throw originalError;
+    const { data: cd, error: cdError } = await db.from("centro_distribuicao").select("codigo,cnpj_emitente").eq("codigo", String(objeto(data).centro)).single();
+    if (cdError) throw cdError;
+    const digitos = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+    logistica = (dados) => transporteIntegrado(dados.transporte, {
+      nfOriginalId: Number(original.bling_id),
+      trocaCd: digitos(original.emitente_cnpj) !== digitos(cd.cnpj_emitente),
+      origem: (fonte) => { origemLogistica = fonte; },
+      fretePedido: async () => {
+        const { data: pedido, error: pedidoError } = await db.from("pedidos").select("endereco_entrega,transportadora_id").eq("id", dev.pedido_id).single();
+        if (pedidoError) throw pedidoError;
+        const modal = String(objeto(pedido.endereco_entrega).modal ?? "").trim().toLowerCase();
+        const alias = String(objeto(cfg.config)[`b2c_servico_${modal}`] ?? "").trim();
+        if (!modal || !alias || !pedido.transportadora_id) throw new Error(SEM_SERVICO);
+        // Mesma tabela da descida B2C; jamais usar a agência antiga ao mudar o emitente.
+        const { data: agencia, error: agenciaError } = await db.from("transportadora_agencia_cd").select("agencia_id").eq("transportadora_id", pedido.transportadora_id).eq("centro_codigo", cd.codigo).eq("ativo", true).maybeSingle();
+        if (agenciaError) throw agenciaError;
+        const trocaCd = digitos(original.emitente_cnpj) !== digitos(cd.cnpj_emitente);
+        if (trocaCd && !agencia) throw new Error(SEM_SERVICO);
+        const { data: transportador, error: transportadorError } = await db.from("parceiros_comerciais").select("bling_id").eq("id", agencia?.agencia_id ?? pedido.transportadora_id).single();
+        if (transportadorError) throw transportadorError;
+        return { alias, transportadorId: Number(transportador.bling_id) };
+      },
+    }, (path) => comPrazo(clienteBling.get(path)));
   } catch (e) {
     let erro = mensagem(e);
-    try { await registrar("erro", null, null, erro); } catch (re) { erro += ` · Falha ao registrar o erro: ${mensagem(re)}`; }
+    if (!previa) {
+      try { await registrar("erro", null, null, erro); } catch (re) { erro += ` · Falha ao registrar o erro: ${mensagem(re)}`; }
+    }
     return json({ ok: false, erro }, 502);
   }
   try {
+    if (previa) {
+      const payload = payloadSubstituta({ ...d, transporte: await logistica(d) });
+      return json({ ok: true, previa: true, origem_logistica: origemLogistica, payload });
+    }
     const resultado = await gerarSubstituta(d, {
-      bling: { get: (path) => comPrazo(bling.get(path)), post: (path, body, opts) => comPrazo(bling.post(path, body, opts)) }, registrar,
+      bling: { get: (path) => comPrazo(bling.get(path)), post: (path, body, opts) => comPrazo(bling.post(path, body, opts)) }, registrar, logistica,
       idsUsados: async () => {
         const ids = new Set<number>();
         for (let inicio = 0; ; inicio += 1000) {
