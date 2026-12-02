@@ -352,9 +352,9 @@ export default function ExpedicaoSp() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_280px]">
         {/* ── Coluna 1: fila de entrada e pedidos já na bancada ───────────── */}
-        <div className="min-w-0 space-y-4 lg:col-span-3">
+        <div className="min-w-0 space-y-4">
           <Card>
             <CardContent className="space-y-3 p-4">
               <p className="text-sm font-medium">Fila · {fila.length}</p>
@@ -541,7 +541,7 @@ export default function ExpedicaoSp() {
         </div>
 
         {/* ── Coluna 2: a estação do pedido selecionado ───────────────────── */}
-        <div className="min-w-0 space-y-4 lg:col-span-6">
+        <div className="min-w-0 space-y-4">
           {!selecionado ? (
             <EstadoVazio
               icone={Inbox}
@@ -922,7 +922,7 @@ export default function ExpedicaoSp() {
         </div>
 
         {/* ── Coluna 3: trilha do pedido ──────────────────────────────────── */}
-        <div className="lg:col-span-3">
+        <div className="min-w-0">
           {selecionado && <TrilhaPedido eventos={eventosSelecionado} />}
         </div>
       </div>
