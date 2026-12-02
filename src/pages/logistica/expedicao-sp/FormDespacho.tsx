@@ -22,6 +22,7 @@ import { erroCodigoSro } from "@/lib/logistica/codigoSro";
 import { useDocumentosMesa, useExecutoresMesa } from "./useMesaSp";
 import { BotaoEtiquetaCorreios } from "./BotaoEtiquetaCorreios";
 import { AvisoAgenciaSncf } from "./AvisoAgenciaSncf";
+import { DadosEntregaDespacho } from "./DadosEntregaDespacho";
 
 /**
  * Despacho individual (B2C e B2B). Modal pré-selecionado com o vigente;
@@ -193,6 +194,8 @@ export function FormDespacho({ pedidoId, modalCodigo: modalEmbalagem, modais, de
       )}
       {erroTroca && <p role="alert" className="whitespace-pre-wrap text-sm text-destructive">{erroTroca}</p>}
       {peloRastreio && <p className="text-sm text-muted-foreground">Aguardando coleta — o despacho será registrado pelo rastreio dos Correios.</p>}
+
+      {usaExecutor && !soTroca && !ehCorreios && <DadosEntregaDespacho pedidoId={pedidoId} bloqueado={bloqueado} />}
 
       {usaExecutor && !soTroca && (
         <div className="space-y-1.5">
