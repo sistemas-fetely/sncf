@@ -1065,6 +1065,13 @@
       "when": 1796168483692,
       "tag": "0151_reenvio_libera_regressao_estagio",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1796169893100,
+      "tag": "0152_reenvio_shopify_rastreio_aviso",
+      "breakpoints": true
     }
   ]
 }

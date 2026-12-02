@@ -25,7 +25,7 @@ const sb = supabase as any;
 export type ReenvioLinha = {
   id: string; numero: string; pedido_ref: string | null; endereco_reenvio: Partial<EnderecoReenvio> | null;
   nf_sub_status: string | null; nf_sub_numero: string | null; nf_sub_erro: string | null;
-  reenvio_status: string | null; reenvio_erro: string | null; reenvio_forcado_em: string | null; reenvio_xpm_anterior: string | null;
+  reenvio_status: string | null; reenvio_erro: string | null; reenvio_forcado_em: string | null; reenvio_xpm_anterior: string | null; shopify_rastreio_aviso?: string | null;
   xpm_expedicao_codigo: string | null; qtd_declarada: number | null; qtd_retornada: number | null;
   etapa: string | null; etapa_rotulo: string | null; etapa_descricao: string | null; etapa_tom: "pendente" | "erro" | "ok" | null;
 };
@@ -190,6 +190,7 @@ export function ReenvioPainel({ r, onMudou }: { r: ReenvioLinha; onMudou: () => 
       {r.nf_sub_numero && <div className="text-xs">NF de reenvio nº {r.nf_sub_numero} · {r.nf_sub_status}</div>}
       {r.nf_sub_erro && <div className="text-xs text-destructive">{r.nf_sub_erro}</div>}
       {r.reenvio_erro && <div className="text-xs text-destructive">{r.reenvio_erro}</div>}
+      {r.shopify_rastreio_aviso && <div className="text-xs text-warning">{r.shopify_rastreio_aviso}</div>}
       {(r.xpm_expedicao_codigo || r.reenvio_xpm_anterior) && (
         <div className="text-xs text-muted-foreground">Expedição XPM: {r.xpm_expedicao_codigo ?? "—"}{r.reenvio_xpm_anterior ? ` (anterior ${r.reenvio_xpm_anterior})` : ""}</div>
       )}

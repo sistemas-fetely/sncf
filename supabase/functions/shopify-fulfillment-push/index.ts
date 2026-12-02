@@ -37,6 +37,10 @@
 // vigente no SNCF (o antigo saiu de pedido_rastreamento) -> fulfillmentTrackingInfoUpdate
 // notificando o cliente + evento `shopify_rastreio_atualizado`. Pedidos ja fulfillados
 // nos ultimos 30 dias entram so para isso.
+// REENVIO-B2C (01/12/2026): pedido de devolucao com reenvio concluido entra nessa
+// correcao fora dos 30 dias (limite: 60 dias da Admin API; fora dela, evento
+// shopify_rastreio_manual + devolucao.shopify_rastreio_aviso). O rastreio criado
+// antes de devolucao.reenvio_em deixa de ser vigente. Regras em reenvio.ts.
 //
 // Auth: `x-cron-secret` contra `get_vault_secret('SYNC_CRON_SECRET')`, ou usuario
 //       autenticado para disparo manual.
@@ -89,7 +93,7 @@ const MODAL_FRETE_FETELY = "FRETE_FETELY";
 const MODAIS_ENTREGA_SNCF = ["RETIRADA", "TRANSPORTADORA"] as const;
 // A Admin API sem o escopo `read_all_orders` nao devolve pedidos com mais de 60
 // dias. Sem o corte, pedido antigo vira erro eterno a cada ciclo.
-const JANELA_ADMIN_API_DIAS = 60;
+import { AVISO_FORA_JANELA, decidirJanelaFulfillado, JANELA_ADMIN_API_DIAS, rastreioVigente, shopifyDoReenvio } from "./reenvio.ts";
 const COMPANY_FETELY = "Fetély";
 const COMPANY_TRANSPORTADORA = "Transportadora";
 
@@ -244,6 +248,7 @@ Deno.serve(async (req) => {
     ja_existiam: 0,
     erros: 0,
     dry,
+    avisos_reenvio: [] as Record<string, unknown>[],
     detalhes: [] as Detalhe[],
   };
 
@@ -293,6 +298,82 @@ Deno.serve(async (req) => {
         fulfillados.add(loja);
       }
     }
+
+    // 1c. REENVIO-B2C: pedidos de devolucao com reenvio concluido entram na
+    // correcao de rastreio Correios fora da janela de 30 dias, limitados so pela
+    // janela da Admin API. Fora dela: evento + aviso na devolucao, sem API.
+    const reenvioDesde = new Map<string, string>();
+    const pontesReenvio = new Map<string, string>();
+    {
+      const { data: devs, error: eDev } = await supabase
+        .from("devolucao")
+        .select("id, numero, pedido_id, shopify_pedido_id, nf_original_id, reenvio_em, shopify_rastreio_aviso")
+        .eq("desfecho", "reenvio")
+        .eq("reenvio_status", "concluido")
+        .not("pedido_id", "is", null)
+        .not("reenvio_em", "is", null)
+        .order("reenvio_em", { ascending: false })
+        .limit(200);
+      if (eDev) throw new Error(`ler devolucao (reenvio): ${eDev.message}`);
+      const semShopify = (devs ?? []).filter((d: { shopify_pedido_id?: string | null; nf_original_id?: string | null }) =>
+        !String(d.shopify_pedido_id ?? "").trim() && d.nf_original_id
+      );
+      const lojaNfOrig = new Map<string, string>();
+      if (semShopify.length > 0) {
+        const { data: nfo, error: eNfo } = await supabase
+          .from("nfs_emitidas")
+          .select("id, numero_pedido_loja")
+          .in("id", semShopify.map((d: { nf_original_id: string }) => d.nf_original_id));
+        if (eNfo) throw new Error(`ler NF original do reenvio: ${eNfo.message}`);
+        for (const n of nfo ?? []) lojaNfOrig.set(String(n.id), String(n.numero_pedido_loja ?? ""));
+      }
+      const porShopify = new Map<string, { id: string; numero: string; pedido_id: string; reenvio_em: string; aviso: string | null }>();
+      for (const d of devs ?? []) {
+        const sid = shopifyDoReenvio(d.shopify_pedido_id, lojaNfOrig.get(String(d.nf_original_id ?? "")));
+        if (!sid || porShopify.has(sid)) continue;
+        porShopify.set(sid, { id: d.id, numero: d.numero, pedido_id: String(d.pedido_id), reenvio_em: d.reenvio_em, aviso: d.shopify_rastreio_aviso ?? null });
+      }
+      if (porShopify.size > 0) {
+        const { data: spR, error: eSpR } = await supabase
+          .from("shopify_pedidos")
+          .select("shopify_id, order_name, fulfillment_status, created_at_shopify")
+          .is("cancelled_at", null)
+          .in("shopify_id", [...porShopify.keys()]);
+        if (eSpR) throw new Error(`ler shopify_pedidos (reenvio): ${eSpR.message}`);
+        const agora = Date.now();
+        for (const p of spR ?? []) {
+          const loja = String(p.shopify_id);
+          const dv = porShopify.get(loja)!;
+          const decisao = decidirJanelaFulfillado(p.created_at_shopify, true, agora);
+          if (decisao !== "entra") {
+            const aviso = `${AVISO_FORA_JANELA}: pedido ${p.order_name ?? loja} tem mais de ${JANELA_ADMIN_API_DIAS} dias e a Admin API não o devolve.`;
+            resultado.avisos_reenvio.push({ devolucao: dv.numero, shopify_pedido_id: loja, aviso });
+            if (!dry && dv.aviso !== aviso) {
+              const { error: eAv } = await supabase.from("devolucao").update({ shopify_rastreio_aviso: aviso }).eq("id", dv.id);
+              if (eAv) throw new Error(`gravar aviso na devolucao ${dv.numero}: ${eAv.message}`);
+              const { error: eEvA } = await supabase.from("pedido_eventos").insert({
+                pedido_id: dv.pedido_id,
+                tipo_evento: "shopify_rastreio_manual",
+                descricao: aviso,
+                metadata: { devolucao_id: dv.id, shopify_pedido_id: loja, janela_dias: JANELA_ADMIN_API_DIAS },
+                automatico: true,
+                ator_tipo: "sistema",
+                ator_origem: "shopify_fulfillment_push",
+              });
+              if (eEvA) throw new Error(`gravar evento de aviso (${dv.numero}): ${eEvA.message}`);
+            }
+            continue;
+          }
+          reenvioDesde.set(dv.pedido_id, dv.reenvio_em);
+          pontesReenvio.set(dv.pedido_id, loja);
+          if (!abertos.has(loja)) {
+            abertos.set(loja, p.order_name ?? null);
+            criadoEmShopify.set(loja, p.created_at_shopify ?? null);
+            if (String(p.fulfillment_status ?? "") === "fulfilled") fulfillados.add(loja);
+          }
+        }
+      }
+    }
     if (abertos.size === 0) return json({ sucesso: true, ...resultado });
 
     // ── 2. NFs que carregam o numero do pedido da loja ──────────────────────
@@ -313,12 +394,16 @@ Deno.serve(async (req) => {
         pedidoParaShopify.set(interno, loja);
       }
     }
+    // Ponte do reenvio: a NF de reenvio nao tem numero_pedido_loja.
+    for (const [interno, loja] of pontesReenvio) {
+      if (!pedidoParaShopify.has(interno)) pedidoParaShopify.set(interno, loja);
+    }
     if (pedidoParaShopify.size === 0) return json({ sucesso: true, ...resultado });
 
     // ── 3a. Rastreio Correios registrado no SNCF (fonte original) ───────────
     const { data: rastreios, error: eRas } = await supabase
       .from("pedido_rastreamento")
-      .select("pedido_id, codigo_rastreio, servico, atualizado_em")
+      .select("pedido_id, codigo_rastreio, servico, atualizado_em, criado_em")
       .in("pedido_id", [...pedidoParaShopify.keys()])
       .not("codigo_rastreio", "is", null)
       .order("atualizado_em", { ascending: false });
@@ -359,6 +444,8 @@ Deno.serve(async (req) => {
     for (const r of rastreios ?? []) {
       const interno = String(r.pedido_id);
       if (vistos.has(interno)) continue;
+      // Reenvio: o rastreio do envio original nao e vigente.
+      if (!rastreioVigente({ pedido_id: interno, criado_em: r.criado_em ?? null }, reenvioDesde)) continue;
       const codigo = normalizarRastreio(r.codigo_rastreio);
       if (!codigo) continue;
       const shopifyId = pedidoParaShopify.get(interno)!;
@@ -691,10 +778,10 @@ Deno.serve(async (req) => {
           if (antigos.length > 0) {
             const { data: aindaVigentes, error: eVig } = await supabase
               .from("pedido_rastreamento")
-              .select("codigo_rastreio")
+              .select("codigo_rastreio, pedido_id, criado_em")
               .in("codigo_rastreio", antigos);
             if (eVig) throw new Error(`ler pedido_rastreamento (vigentes): ${eVig.message}`);
-            const vigentes = new Set((aindaVigentes ?? []).map((r: { codigo_rastreio: string }) => normalizarRastreio(r.codigo_rastreio)));
+            const vigentes = new Set((aindaVigentes ?? []).filter((r: { pedido_id: string; criado_em: string | null }) => rastreioVigente(r, reenvioDesde)).map((r: { codigo_rastreio: string }) => normalizarRastreio(r.codigo_rastreio)));
             const substituiveis = comCodigo.filter((f) =>
               (f.trackingInfo ?? []).every((t) => !vigentes.has(normalizarRastreio(t?.number)))
             );

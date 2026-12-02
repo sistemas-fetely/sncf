@@ -37865,6 +37865,7 @@ export type Database = {
           reversa_origem: string | null
           sem_retorno_fisico: boolean
           shopify_pedido_id: string | null
+          shopify_rastreio_aviso: string | null
           snapshot_id: string | null
           status: string
           tipo: string
@@ -37935,6 +37936,7 @@ export type Database = {
           reversa_origem?: string | null
           sem_retorno_fisico?: boolean
           shopify_pedido_id?: string | null
+          shopify_rastreio_aviso?: string | null
           snapshot_id?: string | null
           status?: string
           tipo: string
@@ -38004,6 +38006,7 @@ export type Database = {
           reversa_origem?: string | null
           sem_retorno_fisico?: boolean
           shopify_pedido_id?: string | null
+          shopify_rastreio_aviso?: string | null
           snapshot_id?: string | null
           status?: string
           tipo?: string
@@ -147898,6 +147901,7 @@ export type Database = {
           reenvio_forcado_motivo: string | null
           reenvio_status: string | null
           reenvio_xpm_anterior: string | null
+          shopify_rastreio_aviso: string | null
           xpm_expedicao_codigo: string | null
         }
         ComputedFields: never
