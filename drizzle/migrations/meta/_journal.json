@@ -1100,6 +1100,13 @@
       "when": 1796177335162,
       "tag": "0156_devolucao_prazo_sem_postagem",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796179870405,
+      "tag": "0157_devolucao_status_reversa",
+      "breakpoints": true
     }
   ]
 }

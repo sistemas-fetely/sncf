@@ -37887,7 +37887,12 @@ export type Database = {
           ressarcimento_mov_id: string | null
           ressarcimento_vinculado_em: string | null
           ressarcimento_vinculado_por: string | null
+          reversa_consultado_em: string | null
           reversa_origem: string | null
+          reversa_prazo_postagem: string | null
+          reversa_status: string | null
+          reversa_status_cod: number | null
+          reversa_status_em: string | null
           sem_retorno_fisico: boolean
           shopify_pedido_id: string | null
           shopify_rastreio_aviso: string | null
@@ -37958,7 +37963,12 @@ export type Database = {
           ressarcimento_mov_id?: string | null
           ressarcimento_vinculado_em?: string | null
           ressarcimento_vinculado_por?: string | null
+          reversa_consultado_em?: string | null
           reversa_origem?: string | null
+          reversa_prazo_postagem?: string | null
+          reversa_status?: string | null
+          reversa_status_cod?: number | null
+          reversa_status_em?: string | null
           sem_retorno_fisico?: boolean
           shopify_pedido_id?: string | null
           shopify_rastreio_aviso?: string | null
@@ -38028,7 +38038,12 @@ export type Database = {
           ressarcimento_mov_id?: string | null
           ressarcimento_vinculado_em?: string | null
           ressarcimento_vinculado_por?: string | null
+          reversa_consultado_em?: string | null
           reversa_origem?: string | null
+          reversa_prazo_postagem?: string | null
+          reversa_status?: string | null
+          reversa_status_cod?: number | null
+          reversa_status_em?: string | null
           sem_retorno_fisico?: boolean
           shopify_pedido_id?: string | null
           shopify_rastreio_aviso?: string | null
@@ -92388,6 +92403,34 @@ export type Database = {
           video_url?: string | null
           video_url_fonte?: string | null
           vinculo?: string
+        }
+        Relationships: []
+      }
+      produto_midia_envio: {
+        Row: {
+          assinatura: string
+          canal: string
+          cod_cadastro: string
+          enviado_em: string
+          origem: string | null
+          qtd: number
+        }
+        ComputedFields: never
+        Insert: {
+          assinatura: string
+          canal: string
+          cod_cadastro: string
+          enviado_em?: string
+          origem?: string | null
+          qtd: number
+        }
+        Update: {
+          assinatura?: string
+          canal?: string
+          cod_cadastro?: string
+          enviado_em?: string
+          origem?: string | null
+          qtd?: number
         }
         Relationships: []
       }
@@ -147016,7 +147059,12 @@ export type Database = {
           refund_ok: boolean | null
           refund_valor: number | null
           ressarcimento_mov_id: string | null
+          reversa_consultado_em: string | null
           reversa_origem: string | null
+          reversa_prazo_postagem: string | null
+          reversa_status: string | null
+          reversa_status_cod: number | null
+          reversa_status_em: string | null
           sem_retorno_fisico: boolean | null
           skus: number | null
           snapshot_id: string | null
