@@ -7,7 +7,7 @@ import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { pegarTrava } from "../_shared/catalogo-planilha/trava.ts";
 import { ErroCatalogo } from "../_shared/catalogo-planilha/mensagens.ts";
 import { obterArquivoMicrosoft } from "../_shared/catalogo-planilha/microsoft.ts";
-import { camposDaLeitura, mapearLotes } from "../_shared/catalogo-planilha/leitura-lotes.ts";
+import { camposDaLeitura, mapearLotes, ultimaLinhaComValor } from "../_shared/catalogo-planilha/leitura-lotes.ts";
 import { resolverLeituraConteudo } from "../_shared/catalogo-planilha/referencia.ts";
 import { ABA_CODIGOS, classificarPropostas, type Cartorio, type LinhaCatalogoNova, type LinhaCodigos } from "../_shared/catalogo-planilha/nascimento.ts";
 import { analisarCelulaLoja, type LojaDim } from "../_shared/catalogo-planilha/lojas.ts";
@@ -93,6 +93,9 @@ Deno.serve(async req => {
     await trava?.verificar();
     const ins = await sb.from("catalogo_planilha_leitura").insert({ id, origem: cron ? "cron" : "manual", hash, etag: arquivo.etag, storage_path: path, ambiente, origem_chave: arquivo.origemChave, criado_por: ator, erro: null, totais: { em_andamento: true } });
     if (ins.error) throw ins.error; leitura = id;
+    // A worker killed by the platform (CPU/memory) never reaches catch/beforeunload: close older orphans fail-loud.
+    const orfas = await sb.from("catalogo_planilha_leitura").update({ status: "erro", erro: ERRO_INTERROMPIDA, totais: { em_andamento: false } }).eq("ambiente", ambiente).eq("totais->>em_andamento", "true").neq("id", id).lt("lida_em", new Date(Date.now() - 5 * 60_000).toISOString());
+    if (orfas.error) throw orfas.error;
     medir('registro');
     if (!body.reprocessar && anterior.data?.hash === hash) {
       const conteudo = await resolverLeituraConteudo(anterior.data, async referenciaId => {
@@ -148,7 +151,8 @@ Deno.serve(async req => {
     const layout = validarSlugs(slugs, ficha, colunasProduto, naoComparadas.ignorar, colunasLoja);
     let linhasCodigos: LinhaCodigos[] | null = null;
     if (wsCodigos) {
-      const rc = XLSX.utils.sheet_to_json<unknown[]>(wsCodigos, { header: 1, raw: true, defval: null, blankrows: true });
+      const ac = XLSX.utils.decode_range(wsCodigos["!ref"] ?? "A1");
+      const rc = XLSX.utils.sheet_to_json<unknown[]>(wsCodigos, { header: 1, raw: true, defval: null, blankrows: true, range: { s: ac.s, e: { r: Math.min(ac.e.r, ultimaLinhaComValor(wsCodigos, 0)), c: ac.e.c } } });
       const sc = (rc[2] ?? []).map(v => String(v ?? "").trim());
       const [ic, ie, ii] = ["cod_cadastro", "ean", "inner_qtd"].map(k => sc.indexOf(k));
       if (ic < 0 || ie < 0 || ii < 0) throw new Error(`Layout quebrado: aba ${ABA_CODIGOS} sem cod_cadastro, ean ou inner_qtd na linha 3.`);
@@ -161,7 +165,8 @@ Deno.serve(async req => {
     const colunas = slugs.map((s, c) => ({s, c: area.s.c + c})).filter(({s}) => campos.some(f => f.campo === s) || lojaPorColuna.has(s));
     const camposBase = [...campos.map(c => c.campo), ...lojasPresentes];
     const linhas = [];
-    for (let r = 4; r <= area.e.r; r++) {
+    const ultimaLinha = Math.min(area.e.r, ultimaLinhaComValor(ws, 4));
+    for (let r = 4; r <= ultimaLinha; r++) {
       const cod = normalizarCodigo(ws[XLSX.utils.encode_cell({r, c: area.s.c + codCol})]?.v);
       const valores = Object.fromEntries(colunas.map(({s,c}) => [s, ws[XLSX.utils.encode_cell({r,c})]?.v]));
       if (cod || Object.values(valores).some(v => !vazio(v))) linhas.push({ linha: r + 1, cod, valores });

@@ -15,3 +15,20 @@ export function camposDaLeitura(slugs: string[], ignorar: Set<string>, ficha: { 
   const presentes = new Set(slugs);
   return ficha.filter(c => c.importavel_planilha && presentes.has(c.campo) && !ignorar.has(c.campo) && !somenteLeitura(c.campo));
 }
+/**
+ * Last row (0-based) that really holds a value. Excel files can declare a used range of ~1M rows
+ * (formatting dragged to the bottom); iterating `!ref` then exhausts the worker CPU, so the
+ * row loop must stop at the last stored cell with a non-empty value.
+ */
+export function ultimaLinhaComValor(ws: Record<string, unknown>, primeira: number): number {
+  let ultima = primeira - 1;
+  for (const k of Object.keys(ws)) {
+    if (k.charCodeAt(0) === 33) continue; // "!ref", "!merges"...
+    const v = (ws[k] as { v?: unknown } | undefined)?.v;
+    if (v === null || v === undefined || (typeof v === 'string' && v.trim() === '')) continue;
+    const m = /\d+$/.exec(k); if (!m) continue;
+    const r = Number(m[0]) - 1;
+    if (r > ultima) ultima = r;
+  }
+  return ultima;
+}
