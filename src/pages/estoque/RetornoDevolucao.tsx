@@ -57,7 +57,7 @@ import { BlocoFiscalDevolucao } from "@/components/devolucao/FiscalDevolucao";
 import { EnviarNfXpm } from "@/components/devolucao/EnviarNfXpm";
 import { EmitenteNfRetorno } from "@/components/devolucao/EmitenteNfRetorno";
 import { CancelarDevolucao } from "@/components/devolucao/CancelarDevolucao";
-import { estadoPostagem, etapaAtual } from "@/lib/devolucao/prazoPostagem";
+import { estadoPostagem, etapaAtual, statusEtiqueta } from "@/lib/devolucao/prazoPostagem";
 import { chamarRascunhoNfDevolucao } from "@/components/devolucao/NfDevolucaoBloco";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ItensGavetaDevolucao } from "@/components/devolucao/ItensGavetaDevolucao";
@@ -169,7 +169,7 @@ function FunilStepper({ d, etapas, prazoPostagem }: { d: Funil; etapas: Etapa[];
     return { e, feito, naoAplica: !!d.sem_retorno_fisico && !!e.nao_aplica_sem_retorno, sugerida: e.codigo === "nf_resolvida" && !feito && !!d.nf_retorno_sugerida };
   });
   const atual = etapaAtual(passos);
-  const vencido = estadoPostagem(d, prazoPostagem).vencido;
+  const vencido = estadoPostagem(d, prazoPostagem).vencido || !!statusEtiqueta(d as never)?.expirada;
   return (
     <ol className="flex w-full items-start" aria-label="Evolução da devolução">
       {passos.map(({ e, feito, naoAplica, sugerida }, idx) => {
@@ -499,6 +499,18 @@ export default function RetornoDevolucao() {
                                   <div className="font-mono">{d.rastreio_efetivo}</div>
                                   {(() => {
                                     const ep = estadoPostagem(d, prazoPostagem);
+                                    const et = d.reversa_origem && !d.e3_recebida ? statusEtiqueta(d as never) : null;
+                                    const blocoCancelar = ep.vencido && <Alert variant="destructive" className="py-2"><AlertDescription className="space-y-2 text-xs">
+                                        <p>Prazo de postagem vencido ({formatNum(prazoPostagem)} dias). Se o cliente não vai devolver, cancele a devolução.</p>
+                                        <CancelarDevolucao devolucaoId={d.id} numero={d.numero} motivoInicial={`Cliente não postou a reversa em ${formatNum(prazoPostagem)} dias`}
+                                          onCancelou={async () => { await invalidar(); setExpandido(null); }}
+                                          renderTrigger={({ abrir, desabilitado, bloqueio }) => <Button size="sm" variant="destructive" disabled={desabilitado} title={bloqueio ?? undefined} onClick={abrir}>Cancelar devolução</Button>} />
+                                      </AlertDescription></Alert>;
+                                    if (et) return <>
+                                      <div className={et.destaque ? "font-medium text-destructive" : "text-muted-foreground"}>{et.texto} · {d.reversa_origem}</div>
+                                      <div className="text-xs text-muted-foreground">aberta há {formatNum(ep.dias)} dias · consultado há {et.consultado}</div>
+                                      {blocoCancelar}
+                                    </>;
                                     if (!ep.aguardando) return <div className="text-muted-foreground">{d.rastreio_status ?? "Sem status de rastreio"}{d.reversa_origem ? ` · ${d.reversa_origem}` : ""}</div>;
                                     return <>
                                       <div className={ep.vencido ? "font-medium text-destructive" : "text-muted-foreground"}>{ep.vencido ? "Prazo de postagem vencido" : "Aguardando postagem do cliente"} · aberta há {formatNum(ep.dias)} dias · {d.reversa_origem}</div>

@@ -1,12 +1,12 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 Deno.env.set("SUPABASE_URL", "http://x"); Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "x");
-const { numeroPedido, envelope } = await import("./index.ts");
-Deno.test("numeroPedido extrai os 9 dígitos do AP", () => {
-  assertEquals(numeroPedido("AP727491537BR"), "727491537");
-  assertEquals(numeroPedido("ap806662980br"), "806662980");
-  assertEquals(numeroPedido("AP12BR"), null);
+const { extrairStatus, horaBrasilia } = await import("./index.ts");
+Deno.test("extrai status do item da pré-postagem v2", () => {
+  assertEquals(extrairStatus({ itens: [{ statusAtual: 4, descStatusAtual: "Expirado", dataHoraStatusAtual: "2026-11-22T00:09:29", prazoPostagem: "2026-11-21", logisticaReversa: "S" }] }),
+    { reversa_status_cod: 4, reversa_status: "Expirado", reversa_status_em: "2026-11-22T00:09:29-03:00", reversa_prazo_postagem: "2026-11-21" });
+  assertEquals(extrairStatus({ itens: [] }), null);
 });
-Deno.test("envelope usa busca H e solicitação A", () => {
-  const e = envelope("123", "727491537");
-  for (const t of ["<tipoBusca>H</tipoBusca>", "<tipoSolicitacao>A</tipoSolicitacao>", "<numeroPedido>727491537</numeroPedido>", "<codAdministrativo>123</codAdministrativo>"]) assertEquals(e.includes(t), true);
+Deno.test("hora sem fuso vira Brasília; com fuso preserva", () => {
+  assertEquals(horaBrasilia("2026-11-22T00:09:29Z"), "2026-11-22T00:09:29Z");
+  assertEquals(horaBrasilia(""), null);
 });

@@ -24,3 +24,15 @@ describe("etapaAtual", () => {
     expect(etapaAtual([{ feito: true, naoAplica: false }])).toBe(-1);
   });
 });
+
+import { statusEtiqueta } from "./prazoPostagem";
+describe("statusEtiqueta", () => {
+  const agora = new Date("2026-12-02T03:00:00Z");
+  it("sem consulta mantém a dedução", () => expect(statusEtiqueta({}, agora)).toBeNull());
+  it("expirada usa o prazo e destaca", () => {
+    const s = statusEtiqueta({ reversa_status: "Expirado", reversa_prazo_postagem: "2026-11-21", reversa_status_em: "2026-11-22T03:09:29Z", reversa_consultado_em: "2026-12-02T02:50:00Z" }, agora)!;
+    expect(s).toMatchObject({ texto: "Expirada em 21/11 — cliente não postou", expirada: true, destaque: true, consultado: "10 min" });
+  });
+  it("pré-postada aguarda com vencimento", () =>
+    expect(statusEtiqueta({ reversa_status: "Pré-postado", reversa_prazo_postagem: "2026-12-20", reversa_consultado_em: "2026-12-02T01:00:00Z" }, agora)!.texto).toBe("Aguardando postagem · vence 20/12"));
+});
