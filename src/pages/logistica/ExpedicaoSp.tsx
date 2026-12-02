@@ -1039,7 +1039,7 @@ function QuadroBancada({
                     className={cn(
                       "w-full rounded border px-1 py-0.5 text-left text-[11px] leading-tight transition-colors hover:bg-accent",
                       p.estourou_limite && "border-warning/60 bg-warning/10",
-                      agendado && "border-l-4 border-info bg-info/10 hover:bg-info/20",
+                      agendado && "border-l-4 border-l-info bg-card",
                       p.id === selecionadoId && "border-primary bg-accent",
                     )}
                   >
@@ -1064,7 +1064,10 @@ function QuadroBancada({
   const idsAgendados = new Set(agendadosFila.map((p) => p.id));
   return (
     <div className="flex gap-2 overflow-x-auto pb-1">
-      <div className="flex min-w-[150px] flex-1 flex-col rounded-md border border-dashed bg-muted/20 p-1.5" aria-label="A chegar e agendados">
+      <div className={cn(
+        "flex min-w-[150px] flex-1 flex-col rounded-md border p-1.5",
+        aChegar.length + agendadosFila.length === 0 ? "bg-muted/40 text-muted-foreground" : "bg-card",
+      )} aria-label="A chegar e agendados">
         <p className="mb-1 flex shrink-0 items-center justify-between text-xs font-medium">
           <span>A chegar e agendados</span><span>{aChegarCarregando || aChegarErro ? "—" : aChegar.length + agendadosFila.length}</span>
         </p>
@@ -1081,8 +1084,8 @@ function QuadroBancada({
             <li key={p.pedido_id} data-foco-id={p.pedido_id}>
               <Tooltip>
               <TooltipTrigger asChild>
-              <Button variant="ghost" disabled={!p.pedido_id} onClick={() => { if (p.pedido_id) onAbrirAChegar(p.pedido_id); }}
-                className="h-auto w-full flex-col items-stretch gap-0 rounded border bg-card px-1 py-0.5 text-left text-[11px] font-normal leading-tight whitespace-normal">
+              <button type="button" disabled={!p.pedido_id} onClick={() => { if (p.pedido_id) onAbrirAChegar(p.pedido_id); }}
+                className="w-full rounded border bg-card px-1 py-0.5 text-left text-[11px] leading-tight whitespace-normal transition-colors hover:bg-accent disabled:opacity-50">
                 <span className="flex flex-wrap items-center gap-0.5">
                   <span className="font-medium">{p.id_externo}</span>
                   <Selo estado="info">{ehTransferenciaMesa(p.canal) ? "Transferência" : pedidoEhVendaDireta(p.id_externo ?? "") ? "VD" : p.canal?.toUpperCase()}</Selo>
@@ -1092,7 +1095,7 @@ function QuadroBancada({
                 <span className="block text-muted-foreground">{p.estagio_rotulo}</span>
                 {p.motivo_liberado && <span className="block text-muted-foreground">{p.motivo_liberado}</span>}
                 {p.recebido_em && <span className="block text-muted-foreground">{esperaColeta(p.recebido_em)}</span>}
-              </Button>
+              </button>
               </TooltipTrigger>
               {p.proxima_acao && <TooltipContent className="max-w-[280px]">{p.proxima_acao}</TooltipContent>}
               </Tooltip>
