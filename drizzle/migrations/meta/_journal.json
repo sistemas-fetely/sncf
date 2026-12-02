@@ -1114,6 +1114,13 @@
       "when": 1796180002745,
       "tag": "0158_devolucao_postada_prepostagem",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796245452874,
+      "tag": "0159_coerencia_desconto_shopify",
+      "breakpoints": true
     }
   ]
 }

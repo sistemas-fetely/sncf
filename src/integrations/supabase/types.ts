@@ -15415,6 +15415,7 @@ export type Database = {
           automatico_habilitado: boolean
           campos: NonNullable<Json>
           escrita_habilitada: boolean
+          fotos_auto_habilitado: boolean
           id: boolean
           lease_ate: string | null
           lease_token: string | null
@@ -15425,6 +15426,7 @@ export type Database = {
           automatico_habilitado?: boolean
           campos?: NonNullable<Json>
           escrita_habilitada?: boolean
+          fotos_auto_habilitado?: boolean
           id?: boolean
           lease_ate?: string | null
           lease_token?: string | null
@@ -15434,6 +15436,7 @@ export type Database = {
           automatico_habilitado?: boolean
           campos?: NonNullable<Json>
           escrita_habilitada?: boolean
+          fotos_auto_habilitado?: boolean
           id?: boolean
           lease_ate?: string | null
           lease_token?: string | null
@@ -212472,7 +212475,7 @@ export type Database = {
         Returns: Json
       }
       fn_pedido_coerencia_diag: {
-        Args: { p_itens: Json; p_valor_bruto: number }
+        Args: { p_desconto?: number; p_itens: Json; p_valor_bruto: number }
         Returns: Json
       }
       fn_pedido_definir_instrucao_expedicao: {
