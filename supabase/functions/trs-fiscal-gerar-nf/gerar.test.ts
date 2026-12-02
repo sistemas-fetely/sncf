@@ -1,7 +1,7 @@
 import { assertEquals, assertRejects, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { CNPJ_MATRIZ, desdeRecuperacao, gerarTrs, payloadTrs, recuperarNfDireta, recusaTrs, transporteTi, transporteFisica, observacaoFisica, valorTrs, type DadosTrs, type Registro } from "./gerar.ts";
+import { CNPJ_MATRIZ, codigoItemBling, repararNfDireta, desdeRecuperacao, gerarTrs, payloadTrs, recuperarNfDireta, recusaTrs, transporteTi, transporteFisica, observacaoFisica, valorTrs, type DadosTrs, type Registro } from "./gerar.ts";
 import { assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-const d: DadosTrs = { codigo: "TRS-0020", naturezaId: 15110073811, lojaId: 206045757, contato: { id: 18041940230, numeroDocumento: CNPJ_MATRIZ }, itens: [{ sku: "CL-EH-SAC-15-HAL", descricao: "Item", produtoId: 123, quantidade: 3, valor: 12.5, origem: 2 }] };
+const d: DadosTrs = { codigo: "TRS-0020", naturezaId: 15110073811, lojaId: 206045757, contato: { id: 18041940230, numeroDocumento: CNPJ_MATRIZ }, itens: [{ sku: "CL-EH-SAC-15-HAL", codigo: "CL-EH-SAC-15-HAL", descricao: "Item", produtoId: 123, quantidade: 3, valor: 12.5, origem: 2 }] };
 for (let origem = 0; origem <= 8; origem++) {
   Deno.test(`payload envia origem fiscal ${origem} do item`, () => assertEquals(payloadTrs({ ...d, itens: [{ ...d.itens[0], origem }] }).itens[0].origem, origem));
 }
@@ -176,4 +176,34 @@ Deno.test("POST 504 com busca incompleta registra erro de conferência", async (
   const registros: Registro[] = []; let posts = 0;
   await assertRejects(() => gerarTrs(d, false, { bling: { post: async () => { posts++; throw Object.assign(new Error("504"), { status: 504 }); }, get: async () => { throw new TypeError("fetch failed"); } }, registrar: async r => { registros.push(r); }, evento: async () => {}, esperar: semEspera }), Error, "O Bling não respondeu; confira no Bling se a NF de TRS-0020 foi criada antes de tentar de novo.");
   assertEquals(posts, 1); assertEquals(registros.at(-1)?.status, "erro"); assertEquals(registros.at(-1)?.bling_nfe_id, null);
+});
+// NF-DIRETA-CODIGO-BLING (02/12/2026): item vai com o código do card (codigo_externo), nunca o SKU interno.
+Deno.test("item da NF usa codigo_externo da ficha como código no Bling", () => {
+  const produtos = [{ sku: "CL-JP-BWL-16-CLR/02169", codigo_externo: "02169" }];
+  const codigo = codigoItemBling("CL-JP-BWL-16-CLR/02169", produtos);
+  assertEquals(codigo, "02169");
+  const p = payloadTrs({ ...d, itens: [{ ...d.itens[0], sku: "CL-JP-BWL-16-CLR/02169", codigo }] });
+  assertEquals(p.itens[0].codigo, "02169");
+});
+Deno.test("ficha sem codigo_externo recusa citando o SKU interno", () => {
+  assertThrows(() => codigoItemBling("CL-JP-BWL-16-CLR/02169", [{ sku: "CL-JP-BWL-16-CLR/02169", codigo_externo: " " }]), Error, "CL-JP-BWL-16-CLR/02169");
+  assertThrows(() => codigoItemBling("X", []), Error, "nada foi criado");
+});
+const nfReparo = (extra: Record<string, unknown> = {}) => ({ numero: "001207", serie: 1, situacao: 4, naturezaOperacao: { id: d.naturezaId }, valorNota: valorTrs(d), ...extra });
+Deno.test("reparo faz PUT mantendo o número e registra evento", async () => {
+  const puts: unknown[] = [], eventos: string[] = [];
+  const r = await repararNfDireta(d, 27582304014, { bling: { get: async () => ({ data: nfReparo() }), put: async (_e: string, b: unknown) => { puts.push(b); return {}; } }, evento: async (t: string) => { eventos.push(t); } } as never);
+  assertEquals(r.reparada, true);
+  assertEquals((puts[0] as { numero: string }).numero, "001207");
+  assertEquals((puts[0] as { itens: { codigo: string }[] }).itens[0].codigo, d.itens[0].codigo);
+  assertEquals(eventos[0].startsWith("NF nº 001207 reparada: códigos dos itens alinhados ao Bling"), true);
+});
+Deno.test("NF autorizada nunca recebe PUT", async () => {
+  let put = 0;
+  const r = await repararNfDireta(d, 1, { bling: { get: async () => ({ data: nfReparo({ situacao: 5 }) }), put: async () => { put++; return {}; } }, evento: async () => {} } as never);
+  assertEquals(r.reparada, false); assertEquals(put, 0);
+});
+Deno.test("reparo com valor divergente na leitura de volta falha", async () => {
+  let n = 0;
+  await assertRejects(() => repararNfDireta(d, 1, { bling: { get: async () => ({ data: n++ ? nfReparo({ valorNota: 1 }) : nfReparo() }), put: async () => ({}) }, evento: async () => {} } as never), Error, "valor diverge");
 });

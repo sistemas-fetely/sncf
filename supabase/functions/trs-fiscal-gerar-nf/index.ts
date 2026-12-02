@@ -5,7 +5,7 @@ import { ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client
 import { resolverProdutoBling } from "../_shared/bling/resolver-produto.ts";
 import { origensFiscaisCadastro } from "../_shared/bling/origem-fiscal.ts";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
-import { CNPJ_MATRIZ, gerarTrs, recusaTrs, transporteTi, transporteFisica, observacaoFisica, type DadosTrs, type Registro } from "./gerar.ts";
+import { CNPJ_MATRIZ, codigoItemBling, gerarTrs, payloadTrs, repararNfDireta, recusaTrs, transporteTi, transporteFisica, observacaoFisica, type DadosTrs, type Registro } from "./gerar.ts";
 import { transmitirTrs } from "./transmitir.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -131,6 +131,66 @@ Deno.serve(async req => {
         },
       });
     };
+    // Montagem única dos itens/dados da NF: usada na geração e no reparo do rascunho.
+    const prepararDados = async () => {
+    const [{ data: itens, error: ie }, { data: parceiro, error: pe }, { data: sc, error: se }, { data: cfg, error: ce }, { data: ref, error: re }] = await Promise.all([
+      db.from("pedido_itens").select("sku,descricao,quantidade,valor_unitario").eq("pedido_id", pedidoId).order("ordem"),
+      db.from("parceiros_comerciais").select("bling_id,cnpj").eq("id", pedido.parceiro_id).maybeSingle(),
+      db.from("expedicao_b2b_cd").select("loja_bling_id").eq("centro_codigo", centroCodigo).maybeSingle(),
+      db.from("integracoes_config").select("*").eq("sistema", "bling").maybeSingle(),
+      db.rpc("fn_resolver_pedido_por_ref_bling", { p_ref: pedido.id_externo }),
+    ]);
+    if (ie || pe || se || ce || re) throw ie ?? pe ?? se ?? ce ?? re;
+    if (ref !== pedidoId) throw new Error("Código canônico da TRS não resolve para este pedido; nada foi criado.");
+    if (!parceiro?.bling_id || String(parceiro.cnpj).replace(/\D/g, "") !== CNPJ_MATRIZ) throw new Error("Destinatário da TRS não é a matriz Fetely ou não possui contato no Bling.");
+    if (!sc?.loja_bling_id || !cfg?.access_token) throw new Error(ti ? "CD de origem sem loja configurada ou Bling não conectado." : "Filial SC sem loja configurada ou Bling não conectado.");
+    if (!nat || !itens?.length) throw new Error("Transferência sem natureza ou itens.");
+    const { data: produtos, error: origemErro } = await db.from("sncf_produtos").select("sku,origem_fisc,codigo_externo").in("sku", [...new Set(itens.map(i => i.sku))]);
+    if (origemErro) throw origemErro;
+    const origens = origensFiscaisCadastro(itens.map(i => i.sku), produtos ?? []);
+    const resolvidos: DadosTrs["itens"] = [];
+    for (const item of itens) {
+      const origem = origens.get(item.sku);
+      if (origem == null) throw new Error(`SKU(s) sem origem fiscal no cadastro: ${item.sku} — nada foi criado.`);
+      const codigo = codigoItemBling(item.sku, produtos ?? []);
+      const produto = await resolverProdutoBling(db, item.sku);
+      if (!produto.ok || !produto.bling_id) throw new Error(`Produto ${item.sku}: ${produto.motivo ?? "sem vínculo ativo no Bling"}`);
+      resolvidos.push({ sku: item.sku, codigo, descricao: item.descricao ?? item.sku, quantidade: Number(item.quantidade), valor: Number(item.valor_unitario), produtoId: Number(produto.bling_id), origem });
+    }
+      const dados: DadosTrs = { codigo: pedido.id_externo, naturezaId: Number(nat.bling_natureza_id), lojaId: Number(sc.loja_bling_id), contato: { id: Number(parceiro.bling_id), numeroDocumento: CNPJ_MATRIZ }, itens: resolvidos, ...(observacao ? { transporte, observacao } : {}), ...(ti ? { transporte, observacao: `Remessa para venda fora do estabelecimento ${pedido.id_externo} via SNCF — transmitir no Bling após conferência.` } : {}) };
+      payloadTrs(dados);
+      return { dados, cfg };
+    };
+    if (anterior?.bling_nfe_id && anterior.status === "erro") {
+      // NF-DIRETA-CODIGO-BLING (02/12/2026): rascunho com erro e NF não autorizada → PUT com itens corrigidos, mesmo número.
+      const id = Number(anterior.bling_nfe_id);
+      const marcaReparo = `[reparo NF ${id} em andamento]`;
+      let q = db.from("trs_nf_direta").update({ erro: marcaReparo, atualizado_em: new Date().toISOString() }).eq("pedido_id", pedidoId).eq("bling_nfe_id", id).eq("status", "erro");
+      q = anterior.erro == null ? q.is("erro", null) : q.eq("erro", anterior.erro);
+      const { data: reservado, error: re } = await q.select("pedido_id");
+      if (re) throw re;
+      if (!reservado?.length) return json({ ok: false, erro: "Registro da NF mudou em outra chamada — atualize antes de reparar." }, 409);
+      let reparo;
+      try {
+        const { dados, cfg } = await prepararDados();
+        reparo = await repararNfDireta(dados, id, { bling: makeBlingClient(db, cfg, await ensureFreshToken(db, cfg)), evento });
+      } catch (e) {
+        const { error } = await db.from("trs_nf_direta").update({ erro: `Reparo falhou: ${msg(e)}`, atualizado_em: new Date().toISOString() }).eq("pedido_id", pedidoId).eq("erro", marcaReparo);
+        return json({ ok: false, erro: `${msg(e)}${error ? ` · Falha ao registrar: ${error.message}` : ""}` }, 502);
+      }
+      if (!reparo.reparada) {
+        // Autorizada/impedida: nunca PUT; devolve o erro original e segue como antes.
+        const { error } = await db.from("trs_nf_direta").update({ erro: anterior.erro, atualizado_em: new Date().toISOString() }).eq("pedido_id", pedidoId).eq("erro", marcaReparo);
+        if (error) throw error;
+        return json(await transmitir(anterior));
+      }
+      const registro: Registro = { status: "rascunho", bling_nfe_id: id, numero: reparo.numero, natureza_conferida: true, erro: null };
+      const { data: gravado, error: ge } = await db.from("trs_nf_direta").update({ ...registro, atualizado_em: new Date().toISOString() }).eq("pedido_id", pedidoId).eq("erro", marcaReparo).select("pedido_id");
+      if (ge) throw ge;
+      if (!gravado?.length) throw new Error("NF reparada no Bling, mas o registro mudou em outra chamada — confira antes de transmitir.");
+      try { return json({ ...(await transmitir(registro)), reparada: true }); }
+      catch (e) { return json({ ok: false, reparada: true, erro: msg(e) }, 502); }
+    }
     if (anterior?.bling_nfe_id) return json(await transmitir(anterior));
     if (anterior?.status === "gerando" && Date.now() - Date.parse(anterior.atualizado_em) < 180000) return json({ ok: false, erro: "Geração em andamento — aguarde antes de tentar novamente." }, 409);
     // Compare-and-swap/PK serializam concorrência sem migration; registro velho permite recuperação.
@@ -145,31 +205,9 @@ Deno.serve(async req => {
       if (error) throw error;
     };
     try {
-      const [{ data: itens, error: ie }, { data: parceiro, error: pe }, { data: sc, error: se }, { data: cfg, error: ce }, { data: ref, error: re }] = await Promise.all([
-        db.from("pedido_itens").select("sku,descricao,quantidade,valor_unitario").eq("pedido_id", pedidoId).order("ordem"),
-        db.from("parceiros_comerciais").select("bling_id,cnpj").eq("id", pedido.parceiro_id).maybeSingle(),
-        db.from("expedicao_b2b_cd").select("loja_bling_id").eq("centro_codigo", centroCodigo).maybeSingle(),
-        db.from("integracoes_config").select("*").eq("sistema", "bling").maybeSingle(),
-        db.rpc("fn_resolver_pedido_por_ref_bling", { p_ref: pedido.id_externo }),
-      ]);
-      if (ie || pe || se || ce || re) throw ie ?? pe ?? se ?? ce ?? re;
-      if (ref !== pedidoId) throw new Error("Código canônico da TRS não resolve para este pedido; nada foi criado.");
-      if (!parceiro?.bling_id || String(parceiro.cnpj).replace(/\D/g, "") !== CNPJ_MATRIZ) throw new Error("Destinatário da TRS não é a matriz Fetely ou não possui contato no Bling.");
-      if (!sc?.loja_bling_id || !cfg?.access_token) throw new Error(ti ? "CD de origem sem loja configurada ou Bling não conectado." : "Filial SC sem loja configurada ou Bling não conectado.");
-      if (!nat || !itens?.length) throw new Error("Transferência sem natureza ou itens.");
-      const { data: produtos, error: origemErro } = await db.from("sncf_produtos").select("sku,origem_fisc").in("sku", [...new Set(itens.map(i => i.sku))]);
-      if (origemErro) throw origemErro;
-      const origens = origensFiscaisCadastro(itens.map(i => i.sku), produtos ?? []);
-      const resolvidos = [];
-      for (const item of itens) {
-        const origem = origens.get(item.sku);
-        if (origem == null) throw new Error(`SKU(s) sem origem fiscal no cadastro: ${item.sku} — nada foi criado.`);
-        const produto = await resolverProdutoBling(db, item.sku);
-        if (!produto.ok || !produto.bling_id) throw new Error(`Produto ${item.sku}: ${produto.motivo ?? "sem vínculo ativo no Bling"}`);
-        resolvidos.push({ sku: produto.sku ?? item.sku, descricao: item.descricao ?? item.sku, quantidade: Number(item.quantidade), valor: Number(item.valor_unitario), produtoId: Number(produto.bling_id), origem });
-      }
+      const { dados, cfg } = await prepararDados();
       const bling = makeBlingClient(db, cfg, await ensureFreshToken(db, cfg));
-      const rascunho = await gerarTrs({ codigo: pedido.id_externo, naturezaId: Number(nat.bling_natureza_id), lojaId: Number(sc.loja_bling_id), contato: { id: Number(parceiro.bling_id), numeroDocumento: CNPJ_MATRIZ }, itens: resolvidos, ...(observacao ? { transporte, observacao } : {}), ...(ti ? { transporte, observacao: `Remessa para venda fora do estabelecimento ${pedido.id_externo} via SNCF — transmitir no Bling após conferência.` } : {}) }, anterior?.status === "erro" || anterior?.status === "gerando", { bling, registrar, evento, criadoEm: anterior?.criado_em ?? lease });
+      const rascunho = await gerarTrs(dados, anterior?.status === "erro" || anterior?.status === "gerando", { bling, registrar, evento, criadoEm: anterior?.criado_em ?? lease });
       // Falhas de transmissão nunca passam pelo catch de geração (que limparia a reserva).
       try { return json(dim?.transmite_automatico === true ? await transmitir({ ...rascunho, erro: null }) : rascunho); }
       catch (e) { return json({ ok: false, erro: msg(e) }, 502); }

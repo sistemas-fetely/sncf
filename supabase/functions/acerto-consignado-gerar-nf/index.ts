@@ -4,6 +4,7 @@ import { z } from "npm:zod@3";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
 import { resolverProdutoBling } from "../_shared/bling/resolver-produto.ts";
+import { codigoItemBling } from "../_shared/nf-direta/gerar.ts";
 import { origensFiscaisCadastro } from "../_shared/bling/origem-fiscal.ts";
 import { gerarTrs, payloadTrs, type Registro, type DadosTrs } from "../_shared/nf-direta/gerar.ts";
 import { transmitirTrs, valorConferido, marcadorEnvio } from "../_shared/nf-direta/transmitir.ts";
@@ -71,16 +72,17 @@ Deno.serve(async req => {
     const { data: cd, error: cde2 } = await db.from("expedicao_b2b_cd").select("loja_bling_id").eq("centro_codigo", centro).maybeSingle();
     if (cde2) throw cde2;
     if (!cd?.loja_bling_id) return json({ ok: false, erro: `CD ${centro} sem loja Bling — nada foi criado.` }, 409);
-    const { data: produtos, error: oe } = await db.from("sncf_produtos").select("sku,origem_fisc").in("sku", [...new Set(itens.map(i => i.sku))]);
+    const { data: produtos, error: oe } = await db.from("sncf_produtos").select("sku,origem_fisc,codigo_externo").in("sku", [...new Set(itens.map(i => i.sku))]);
     if (oe) throw oe;
     const origens = origensFiscaisCadastro(itens.map(i => i.sku), produtos ?? []);
     const resolvidos: DadosTrs["itens"] = [];
     for (const item of itens) {
       const origem = origens.get(item.sku);
       if (origem == null) throw new Error(`SKU(s) sem origem fiscal no cadastro: ${item.sku} — nada foi criado.`);
+      const codigo = codigoItemBling(item.sku, produtos ?? []);
       const produto = await resolverProdutoBling(db, item.sku);
       if (!produto.ok || !produto.bling_id) throw new Error(`Produto ${item.sku}: ${produto.motivo ?? "sem vínculo ativo no Bling"}`);
-      resolvidos.push({ sku: produto.sku ?? item.sku, descricao: item.descricao ?? item.sku, quantidade: Number(item.quantidade), valor: Number(item.valor_unitario), produtoId: Number(produto.bling_id), origem });
+      resolvidos.push({ sku: item.sku, codigo, descricao: item.descricao ?? item.sku, quantidade: Number(item.quantidade), valor: Number(item.valor_unitario), produtoId: Number(produto.bling_id), origem });
     }
     const dados = dadosAcerto(acerto, { naturezaId, lojaId: Number(cd.loja_bling_id), contato: { id: Number(parceiro.bling_id), numeroDocumento: parceiro.cnpj }, itens: resolvidos }, remessas);
     payloadTrs(dados); // Validação integral antes do claim e de qualquer POST de NF.

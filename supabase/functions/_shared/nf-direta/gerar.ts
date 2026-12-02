@@ -1,4 +1,5 @@
 import type { BlingClient } from "../bling/bling-client.ts";
+import { exigirCodigoExterno } from "../produto-codigo.ts";
 
 export const CNPJ_MATRIZ = "63591078000148";
 export type NaturezaFiscal = { familia_processo: string; exige_expedicao: boolean; bling_natureza_id: number | string | null };
@@ -15,7 +16,7 @@ export function recusaTrs(natureza: NaturezaFiscal | null, direta: boolean, blin
 export type DadosTrs = {
   codigo: string; naturezaId: number; lojaId: number;
   contato: { id: number; numeroDocumento: string };
-  itens: Array<{ sku: string; descricao: string; quantidade: number; valor: number; produtoId: number; origem: number }>;
+  itens: Array<{ sku: string; codigo: string; descricao: string; quantidade: number; valor: number; produtoId: number; origem: number }>;
   transporte?: { fretePorConta: number; contato?: { id: number }; quantidadeVolumes?: number; pesoBruto?: number };
   observacao?: string;
   destinatarioDocumento?: string; referencia?: string; valorEsperado?: number; descricaoDocumento?: string;
@@ -39,7 +40,7 @@ export function transporteFisica(x: { modFrete: unknown; transportadoraBlingId: 
 export const observacaoFisica = (codigo: string, destino: string) => `Transferência ${codigo} XPM-SC → ${destino} via SNCF.`;
 export function payloadTrs(d: DadosTrs, agora = new Date()) {
   if (!d.codigo.trim() || !d.naturezaId || !d.lojaId || !d.contato.id || d.contato.numeroDocumento.replace(/\D/g, "") !== (d.destinatarioDocumento ?? CNPJ_MATRIZ).replace(/\D/g, "")) throw new Error("NF de transferência sem código, natureza, filial SC ou destinatário matriz válido.");
-  if (!d.itens.length || d.itens.some(i => !i.sku || !Number.isSafeInteger(i.produtoId) || i.produtoId <= 0 || !Number.isFinite(i.quantidade) || i.quantidade <= 0 || !Number.isFinite(i.valor) || i.valor < 0)) throw new Error("Itens da transferência com produto, quantidade ou custo inválidos.");
+  if (!d.itens.length || d.itens.some(i => !i.sku || !String(i.codigo ?? "").trim() || !Number.isSafeInteger(i.produtoId) || i.produtoId <= 0 || !Number.isFinite(i.quantidade) || i.quantidade <= 0 || !Number.isFinite(i.valor) || i.valor < 0)) throw new Error("Itens da transferência com produto, quantidade ou custo inválidos.");
   const semOrigem = d.itens.filter(i => !Number.isInteger(i.origem) || i.origem < 0 || i.origem > 8);
   if (semOrigem.length) throw new Error(`SKU(s) sem origem fiscal no cadastro: ${[...new Set(semOrigem.map(i => i.sku))].join(", ")} — nada foi criado.`);
   return {
@@ -47,9 +48,15 @@ export function payloadTrs(d: DadosTrs, agora = new Date()) {
     dataOperacao: new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(agora).replace(",", ""),
     naturezaOperacao: { id: d.naturezaId }, loja: { id: d.lojaId }, contato: d.contato,
     numeroPedidoLoja: d.referencia ?? d.codigo,
-    itens: d.itens.map(i => ({ codigo: i.sku, produto: { id: i.produtoId }, descricao: i.descricao, unidade: "UN", quantidade: i.quantidade, valor: i.valor, tipo: "P", origem: i.origem })),
+    itens: d.itens.map(i => ({ codigo: i.codigo, produto: { id: i.produtoId }, descricao: i.descricao, unidade: "UN", quantidade: i.quantidade, valor: i.valor, tipo: "P", origem: i.origem })),
     parcelas: [], transporte: d.transporte ?? { fretePorConta: 9 }, observacoes: d.observacao ?? `Transferência fiscal ${d.codigo} via SNCF — somente rascunho; transmitir no Bling após conferência.`,
   };
+}
+// SKU é só interno: o código do item no Bling é o codigo_externo da ficha (código do card).
+// Ficha sem codigo_externo recusa antes do Bling; a mensagem cita o SKU interno.
+export function codigoItemBling(sku: string, produtos: Array<{ sku: string; codigo_externo?: string | null }>): string {
+  try { return exigirCodigoExterno(sku, produtos.find(p => p.sku === sku)?.codigo_externo); }
+  catch { throw new Error(`Produto ${sku}: ficha sem codigo_externo (código do card no Bling) — nada foi criado.`); }
 }
 export const valorTrs = (d: DadosTrs) => Math.round(d.itens.reduce((s, i) => s + i.quantidade * i.valor, 0) * 100) / 100;
 export type Registro = { status: string; bling_nfe_id: number | null; numero: string | null; natureza_conferida: boolean; erro: string | null };
@@ -169,4 +176,29 @@ export async function gerarTrs(d: DadosTrs, recuperar: boolean, deps: Deps) {
     catch (re) { throw new Error(`${erro} · Falha ao registrar: ${msg(re)}`); }
     throw new Error(erro);
   }
+}
+// Reparo de rascunho já criado: só NF não autorizada (pendente/rejeitada), mantendo o número.
+export const SITUACOES_REPARAVEIS = [1, 4];
+type DepsReparo = { bling: Pick<BlingClient, "get" | "put">; evento: (descricao: string) => Promise<void> };
+export async function repararNfDireta(d: DadosTrs, id: number, deps: DepsReparo) {
+  const nf = (await deps.bling.get(`/nfe/${id}`))?.data;
+  if (!nf) throw new Error(`Bling não devolveu a NF ${id} para conferência do reparo.`);
+  const situacao = Number(nf.situacao);
+  const protocolo = String(nf.protocolo ?? nf.numeroProtocolo ?? "").trim();
+  if (!SITUACOES_REPARAVEIS.includes(situacao) || protocolo || nf.cancelamento || nf.situacaoCancelamento) {
+    return { reparada: false as const, situacao, numero: nf.numero == null ? null : String(nf.numero), motivo: `NF em situação ${nf.situacao}${protocolo ? " com protocolo" : ""}; reparo não permitido.` };
+  }
+  const numero = nf.numero == null ? null : String(nf.numero);
+  if (!numero) throw new Error(`NF ${id} sem número no Bling; reparo recusado.`);
+  const payload = { ...payloadTrs(d), numero, ...(nf.serie != null ? { serie: nf.serie } : {}) };
+  const valorEsperado = d.valorEsperado ?? valorTrs(d);
+  await deps.bling.put(`/nfe/${id}`, payload, { retry: false });
+  const lida = (await deps.bling.get(`/nfe/${id}`))?.data;
+  if (!lida) throw new Error(`NF ${id} reparada, mas leitura de volta falhou — confira no Bling antes de transmitir.`);
+  if (String(lida.numero ?? "") !== numero) throw new Error(`NF ${id}: número mudou no reparo (${numero} → ${lida.numero}) — confira no Bling.`);
+  const naturezaConferida = Number(lida.naturezaOperacao?.id) === d.naturezaId;
+  if (!naturezaConferida) throw new Error(`NF nº ${numero} reparada, mas o Bling não confirmou a natureza — confira antes de transmitir.`);
+  if (!Number.isFinite(Number(lida.valorNota)) || Math.abs(Number(lida.valorNota) - valorEsperado) > 0.020000001) throw new Error(`NF nº ${numero} reparada, mas o valor diverge (Bling ${lida.valorNota}, esperado ${valorEsperado}) — confira antes de transmitir.`);
+  await deps.evento(`NF nº ${numero} reparada: códigos dos itens alinhados ao Bling (id ${id}, ${d.itens.length} itens).`);
+  return { reparada: true as const, situacao: Number(lida.situacao), numero, natureza_conferida: true };
 }

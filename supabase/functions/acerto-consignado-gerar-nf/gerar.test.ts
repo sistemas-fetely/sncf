@@ -4,7 +4,7 @@ import { gerarTrs, recuperarNfDireta, desdeRecuperacao, type Registro } from "..
 import { transmitirTrs } from "../_shared/nf-direta/transmitir.ts";
 
 const acerto: Acerto = { id: "a", numero: "ACE-202610-002", competencia: "2026-10-01", status: "confirmado", consignado_modelo: "consignacao_fiscal", pedido_sintetico_id: "p", nf_id: null, valor_total: 713.07, parceiro_id: "parceiro" };
-const entrada = { naturezaId: 123, lojaId: 206045757, contato: { id: 456, numeroDocumento: "12.345.678/0001-90" }, itens: [{ sku: "A", descricao: "Produto FIFO", produtoId: 789, quantidade: 3, valor: 237.69, origem: 2 }] };
+const entrada = { naturezaId: 123, lojaId: 206045757, contato: { id: 456, numeroDocumento: "12.345.678/0001-90" }, itens: [{ sku: "A", codigo: "A", descricao: "Produto FIFO", produtoId: 789, quantidade: 3, valor: 237.69, origem: 2 }] };
 const remessas = [{ numero: "000506", emitente_cnpj: "63591078000229", itens_json: [{ cfop: "6917" }] }, { numero: "000450", emitente_cnpj: "63591078000229", itens_json: [{ cfop: "5917" }] }];
 const dados = dadosAcerto(acerto, entrada, remessas);
 const nf = { id: 920, numero: "000920", situacao: 1, naturezaOperacao: { id: 123 }, loja: { id: 206045757 }, contato: { id: 456, numeroDocumento: "12345678000190" }, numeroPedidoLoja: "ACE-202610-002-R01", observacoes: "", valorNota: 713.07 };

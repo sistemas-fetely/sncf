@@ -3,7 +3,7 @@ import { cfopBonificacao, recusaLancamento, itensLancamento, valorEsperadoBonifi
 import { payloadTrs } from "../_shared/nf-direta/gerar.ts";
 
 const lanc = { id: "cff62679-2178-4b2c-8b2c-05ee913d26f0", tipo: "produto", status: "efetivado", nf_bonificacao_id: null, itens: [] };
-const entrada = { naturezaId: 15110364401, lojaId: 206045757, contato: { id: 18347738728, numeroDocumento: "43.367.390/0004-98" }, itens: [{ sku: "A", descricao: "Prato", produtoId: 1, quantidade: 2, valor: 19.08, origem: 0 }] };
+const entrada = { naturezaId: 15110364401, lojaId: 206045757, contato: { id: 18347738728, numeroDocumento: "43.367.390/0004-98" }, itens: [{ sku: "A", codigo: "A", descricao: "Prato", produtoId: 1, quantidade: 2, valor: 19.08, origem: 0 }] };
 
 Deno.test("CFOP 5910 na mesma UF e 6910 entre UFs", () => {
   assertEquals(cfopBonificacao("SC", "sc"), "5910");

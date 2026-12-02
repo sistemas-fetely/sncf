@@ -4,6 +4,7 @@ import { z } from "npm:zod@3";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
 import { resolverProdutoBling } from "../_shared/bling/resolver-produto.ts";
+import { codigoItemBling } from "../_shared/nf-direta/gerar.ts";
 import { origensFiscaisCadastro } from "../_shared/bling/origem-fiscal.ts";
 import { gerarTrs, payloadTrs, type Registro, type DadosTrs } from "../_shared/nf-direta/gerar.ts";
 import { transmitirTrs, valorConferido, marcadorEnvio } from "../_shared/nf-direta/transmitir.ts";
@@ -70,17 +71,18 @@ Deno.serve(async req => {
     if (!Number.isSafeInteger(naturezaId) || naturezaId <= 0) return json({ ok: false, erro: `Natureza Bonificação sem id do Bling para ${canal} em ${centro} — nada foi criado.` }, 409);
     const cfop = cfopBonificacao(centros?.find(c => c.codigo === centro)?.uf ?? null, parceiro.uf);
 
-    const { data: produtos, error: oe } = await db.from("sncf_produtos").select("sku,origem_fisc,nome_comercial").in("sku", [...new Set(itensBase.map(i => i.sku))]);
+    const { data: produtos, error: oe } = await db.from("sncf_produtos").select("sku,origem_fisc,nome_comercial,codigo_externo").in("sku", [...new Set(itensBase.map(i => i.sku))]);
     if (oe) throw oe;
     const origens = origensFiscaisCadastro(itensBase.map(i => i.sku), produtos ?? []);
     const resolvidos: DadosTrs["itens"] = [];
     for (const item of itensBase) {
       const origem = origens.get(item.sku);
       if (origem == null) throw new Error(`SKU(s) sem origem fiscal no cadastro: ${item.sku} — nada foi criado.`);
+      const codigo = codigoItemBling(item.sku, produtos ?? []);
       const produto = await resolverProdutoBling(db, item.sku);
       if (!produto.ok || !produto.bling_id) throw new Error(`Produto ${item.sku}: ${produto.motivo ?? "sem vínculo ativo no Bling"}`);
       const nome = produtos?.find(p => p.sku === item.sku)?.nome_comercial ?? item.sku;
-      resolvidos.push({ sku: produto.sku ?? item.sku, descricao: nome, quantidade: item.quantidade, valor: item.valor, produtoId: Number(produto.bling_id), origem });
+      resolvidos.push({ sku: item.sku, codigo, descricao: nome, quantidade: item.quantidade, valor: item.valor, produtoId: Number(produto.bling_id), origem });
     }
     const dados = dadosBonificacao(lanc, { naturezaId, lojaId: Number(cd.loja_bling_id), contato: { id: Number(parceiro.bling_id), numeroDocumento: parceiro.cnpj }, itens: resolvidos }, stage?.nf_numero ?? null, acordo.descricao ?? null);
     payloadTrs(dados); // validação integral antes do claim
