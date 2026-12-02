@@ -1,11 +1,12 @@
 // Status real da etiqueta de logística reversa (02/12/2026): as AP do Bling são pré-postagens com logisticaReversa=S.
 // Fonte: Correios Pré-postagem v2 (GET /prepostagem/v2/prepostagens?codigoObjeto=…, Bearer de correios_token).
 // Sem body: lote de devoluções não finais com rastreio_reverso alfabético e sem recebido_em. Com {codigos}: só esses.
-// Grava devolucao.reversa_* ; erro por código não derruba o lote. Não muda a regra DEV-PRZ-SEM-POSTAGEM nem o motor.
+// Grava devolucao.reversa_* ; se Postado, cria/atualiza pedido_rastreamento pelo SRO (lote inclui postadas não recebidas); erro por código não derruba o lote. Não muda a regra DEV-PRZ-SEM-POSTAGEM nem o motor.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { gateCronOuSessao } from "../_shared/gate-cron.ts";
+import { rastrearCodigoSRO } from "../_shared/correios-sro.ts";
 
 const BASE = "https://api.correios.com.br";
 const STATUS_FINAIS = ["encerrada", "cancelada", "retorno_concluido"];
@@ -16,6 +17,10 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b, null, 
 export function horaBrasilia(v: unknown): string | null {
   if (typeof v !== "string" || !v.trim()) return null;
   return /[zZ]|[+-]\d\d:?\d\d$/.test(v) ? v : `${v}-03:00`;
+}
+/** Postado na pré-postagem (cód. 3 ou texto) → rastrear também no SRO. */
+export function estaPostada(st: { reversa_status_cod: number | null; reversa_status: string | null } | null): boolean {
+  return !!st && (st.reversa_status_cod === 3 || /^postado/i.test(String(st.reversa_status ?? "").trim()));
 }
 export function extrairStatus(corpo: any) {
   const it = Array.isArray(corpo?.itens) ? corpo.itens[0] : null;
@@ -58,6 +63,7 @@ Deno.serve(async (req) => {
     if (alvos.error) throw new Error(`devolucao: ${alvos.error.message}`);
     const token = (alvos.data ?? []).length ? await getToken(sb) : "";
     const resultados: any[] = [];
+    const tokenSro: { token?: string } = { token: token || undefined };
     for (const d of alvos.data ?? []) {
       const codigo = String(d.rastreio_reverso).trim().toUpperCase();
       try {
@@ -68,7 +74,13 @@ Deno.serve(async (req) => {
         const agora = new Date().toISOString();
         const up = await sb.from("devolucao").update(st ? { ...st, reversa_consultado_em: agora } : { reversa_consultado_em: agora }).eq("id", d.id);
         if (up.error) throw new Error(`gravar: ${up.error.message}`);
-        resultados.push({ codigo, devolucao_id: d.id, resultado: st ? "atualizado" : "sem_prepostagem", ...(st ?? {}) });
+        let sro: unknown = undefined;
+        if (estaPostada(st)) {
+          // Linha sem pedido_id: o rastreio é da devolução, não reabre/avança o pedido original.
+          const ins = await sb.from("pedido_rastreamento").upsert({ codigo_rastreio: codigo, servico: "reversa" }, { onConflict: "codigo_rastreio", ignoreDuplicates: true });
+          sro = ins.error ? { ok: false, erro: `pedido_rastreamento: ${ins.error.message}` } : await rastrearCodigoSRO(sb as any, codigo, tokenSro);
+        }
+        resultados.push({ codigo, devolucao_id: d.id, resultado: st ? "atualizado" : "sem_prepostagem", ...(st ?? {}), ...(sro ? { sro } : {}) });
       } catch (e) {
         resultados.push({ codigo, devolucao_id: d.id, resultado: "erro", erro: e instanceof Error ? e.message : String(e) });
       }

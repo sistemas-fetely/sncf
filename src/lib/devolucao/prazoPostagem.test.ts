@@ -35,4 +35,9 @@ describe("statusEtiqueta", () => {
   });
   it("pré-postada aguarda com vencimento", () =>
     expect(statusEtiqueta({ reversa_status: "Pré-postado", reversa_prazo_postagem: "2026-12-20", reversa_consultado_em: "2026-12-02T01:00:00Z" }, agora)!.texto).toBe("Aguardando postagem · vence 20/12"));
+  it("pré-postagem Postado conta como postada mesmo sem SRO", () => {
+    expect(estadoPostagem({ ...base, dias_desde: 40, reversa_status_cod: 3 }, 30)).toMatchObject({ aguardando: false, vencido: false });
+    expect(estadoPostagem({ ...base, dias_desde: 40, reversa_status: "Postado" }, 30).vencido).toBe(false);
+    expect(estadoPostagem({ ...base, dias_desde: 40, reversa_status_cod: 4, reversa_status: "Expirado" }, 30).vencido).toBe(true);
+  });
 });

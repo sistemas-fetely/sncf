@@ -1,12 +1,17 @@
 /** Reversa awaiting the customer's posting: deadline (days since opening) comes from processo_regra DEV-PRZ-SEM-POSTAGEM. */
 export type EstadoPostagem = { aguardando: boolean; vencido: boolean; dias: number };
 
+/** Posted by either source: SRO tracking status or Correios pre-posting "Postado" (code 3) — same rule as the process engine. */
+export function postadaReversa(d: { rastreio_status: string | null; reversa_status_cod?: number | null; reversa_status?: string | null }): boolean {
+  return d.rastreio_status != null || d.reversa_status_cod === 3 || /^postado/i.test((d.reversa_status ?? "").trim());
+}
+
 export function estadoPostagem(
-  d: { reversa_origem: string | null; rastreio_status: string | null; dias_desde: number | null; e3_recebida?: boolean | null },
+  d: { reversa_origem: string | null; rastreio_status: string | null; dias_desde: number | null; e3_recebida?: boolean | null; reversa_status_cod?: number | null; reversa_status?: string | null },
   prazoDias: number | null | undefined,
 ): EstadoPostagem {
   const dias = Number(d.dias_desde ?? 0);
-  const aguardando = !!d.reversa_origem && d.rastreio_status == null && !d.e3_recebida;
+  const aguardando = !!d.reversa_origem && !postadaReversa(d) && !d.e3_recebida;
   return { aguardando, vencido: aguardando && prazoDias != null && dias >= prazoDias, dias };
 }
 

@@ -10,3 +10,11 @@ Deno.test("hora sem fuso vira Brasília; com fuso preserva", () => {
   assertEquals(horaBrasilia("2026-11-22T00:09:29Z"), "2026-11-22T00:09:29Z");
   assertEquals(horaBrasilia(""), null);
 });
+
+const { estaPostada } = await import("./index.ts");
+Deno.test("estaPostada: código 3 ou texto Postado", () => {
+  if (!estaPostada({ reversa_status_cod: 3, reversa_status: null })) throw new Error("cod 3");
+  if (!estaPostada({ reversa_status_cod: null, reversa_status: "Postado" })) throw new Error("texto");
+  if (estaPostada({ reversa_status_cod: 4, reversa_status: "Expirado" })) throw new Error("expirado");
+  if (estaPostada(null)) throw new Error("null");
+});

@@ -44,6 +44,7 @@ export async function rastrearCodigoSRO(
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
+        "Accept-Language": "pt-BR", // sem isso o SRO responde 400 SRO-018 (idioma)
       },
     });
 
