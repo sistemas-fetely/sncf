@@ -25,7 +25,8 @@ export function selecionarAlvos(produtos: Produto[], cache: Card[], cods: string
 }
 
 /** Saldo ausente/inválido nunca equivale a zero. */
-export function motivoSaldo(saldo: unknown): string | null {
+export function motivoSaldo(saldo: unknown, permitirSaldo = false): string | null {
   if (typeof saldo !== 'number' || !Number.isFinite(saldo)) return 'Saldo virtual total ausente ou inválido no Bling';
+  if (permitirSaldo && saldo > 0) return null;
   return saldo === 0 ? null : `Saldo virtual total no Bling: ${saldo} (exige zero)`;
 }

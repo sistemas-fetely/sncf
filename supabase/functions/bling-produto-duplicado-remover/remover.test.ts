@@ -26,10 +26,34 @@ Deno.test('dry_run com saldo zero faz apenas GET, sem DELETE/PUT nem espelho', a
   assertEquals(f.chamadas, ['GET /produtos/1']);
 });
 Deno.test('saldo > 0 é pulado após GET mesmo em modo real', async () => {
+  for (const permitirSaldo of [undefined, false]) {
+    const f = fixture(3);
+    const item = await removerAlvo(alvo, false, f.deps, permitirSaldo);
+    assertEquals(item.resultado, 'pulado');
+    assertEquals(item.mensagem, 'Saldo virtual total no Bling: 3 (exige zero)');
+    assertEquals(f.chamadas, ['GET /produtos/1']);
+  }
+});
+Deno.test('permitir_saldo true tenta DELETE com saldo positivo e registra saldo permitido', async () => {
   const f = fixture(3);
-  const item = await removerAlvo(alvo, false, f.deps);
-  assertEquals(item.resultado, 'pulado');
-  assertEquals(item.mensagem, 'Saldo virtual total no Bling: 3 (exige zero)');
+  const item = await removerAlvo(alvo, false, f.deps, true);
+  assertEquals(item.resultado, 'excluido');
+  assertEquals(item.mensagem, 'saldo no Bling: 3 (permitido)');
+  assertEquals(f.chamadas, ['GET /produtos/1', 'DELETE /produtos/1', 'espelho 1 excluido']);
+});
+Deno.test('permitir_saldo true mantém fallback PUT I após DELETE 4xx', async () => {
+  const f = fixture(3, new BlingHttpError('vinculado', 400, 'Produto vinculado'));
+  const item = await removerAlvo(alvo, false, f.deps, true);
+  assertEquals(item.resultado, 'inativado');
+  assertEquals(item.mensagem, 'saldo no Bling: 3 (permitido); DELETE recusado (Bling 400): Produto vinculado');
+  assertEquals(f.payload(), { ...f.atual, situacao: 'I' });
+  assertEquals(f.chamadas, ['GET /produtos/1', 'DELETE /produtos/1', 'PUT /produtos/1', 'espelho 1 inativado']);
+});
+Deno.test('permitir_saldo true em dry_run só consulta e registra saldo permitido', async () => {
+  const f = fixture(3);
+  const item = await removerAlvo(alvo, true, f.deps, true);
+  assertEquals(item.resultado, 'simulado');
+  assertEquals(item.mensagem, 'saldo no Bling: 3 (permitido)');
   assertEquals(f.chamadas, ['GET /produtos/1']);
 });
 Deno.test('código alterado no Bling é pulado', async () => {

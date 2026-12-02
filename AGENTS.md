@@ -1,7 +1,7 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
 - Operational postal tracking is selected by the database current-tracking view; the same stable predicate guards order-effect triggers while code-bound history and freight documents remain on the base table, so old resend events cannot deliver, dispatch or reopen a return.
-- Bling duplicate removal uses a local tested selector and injected operation runner; fresh code/zero-stock checks precede DELETE, only HTTP 4xx permits full-card inactivation, and mirrors are touched only after remote success so dry runs cannot remove products.
+- Bling duplicate removal uses a local tested selector and injected operation runner; fresh code/stock checks precede DELETE (positive stock requires explicit permitir_saldo), only HTTP 4xx permits full-card inactivation, and mirrors follow remote success so dry runs cannot remove products.
 - Substitute-NF logistics resolves mother volume objects to service aliases through the shared Bling client before POST; new-CD agency mappings own fallback, and the same injected resolver powers authenticated write-free previews, so old tracking/object IDs cannot leak into new shipments.
 - Bling code swaps use a pure direction selector with source validation on fresh GET; ML output requires the shared external-code guard while mirror reads and eligibility accept both identities, so legacy cards remain readable without writing internal SKUs.
 - B2C resend CD selection uses audited permission-guarded RPCs and live available stock as advice; issuer routing is configured per CD, while remote draft deletion shares the NF edge and a service-only lease before clearing local references to prevent duplicate generation.

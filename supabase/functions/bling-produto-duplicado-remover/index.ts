@@ -1,5 +1,5 @@
 // Remove só duplicados de SKU interno que possuem par codigo_externo no cache.
-// Código externo é a identidade externa; saldoVirtualTotal fresco deve ser exatamente zero.
+// Saldo fresco deve ser zero, salvo positivo com permitir_saldo explicitamente true.
 // DELETE recusado por 4xx → PUT do card inteiro com situacao I. dry_run é o padrão.
 // Auth e log iguais à troca de código; nenhum card canônico é renomeado.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -13,6 +13,7 @@ import { removerAlvo, type Item } from './remover.ts';
 
 const schema = z.object({
   dry_run: z.boolean().default(true),
+  permitir_saldo: z.boolean().default(false),
   limite: z.number().int().positive().default(70),
   cods: z.array(z.string().trim().min(1)).optional(),
 }).strict();
@@ -48,7 +49,7 @@ Deno.serve(async (req) => {
     const corpo = await req.json().catch(() => null);
     const parsed = schema.safeParse(corpo);
     if (!parsed.success) return json({ ok: false, erro: parsed.error.flatten() }, 400);
-    const { dry_run: dryRun, limite, cods } = parsed.data;
+    const { dry_run: dryRun, permitir_saldo: permitirSaldo, limite, cods } = parsed.data;
     const [produtos, cache] = await Promise.all([
       todas(() => sb.from('sncf_produtos').select('cod_cadastro,sku,codigo_externo').not('cod_cadastro', 'is', null).not('sku', 'is', null).order('cod_cadastro')),
       todas(() => sb.from('bling_produtos_cache').select('sku,bling_produto_id').order('id')),
@@ -80,11 +81,11 @@ Deno.serve(async (req) => {
       };
       for (const alvo of alvos.slice(0, limite)) {
         if (Date.now() - inicio >= BUDGET_MS) break;
-        itens.push(await removerAlvo(alvo, dryRun, { client, ritmo, espelhar }));
+        itens.push(await removerAlvo(alvo, dryRun, { client, ritmo, espelhar }, permitirSaldo));
       }
     }
     const resumo = {
-      sentido: 'remover_duplicado', dry_run: dryRun, total_alvos: alvos.length, processados: itens.length,
+      sentido: 'remover_duplicado', dry_run: dryRun, permitir_saldo: permitirSaldo, total_alvos: alvos.length, processados: itens.length,
       excluidos: itens.filter((i) => i.resultado === 'excluido').length,
       inativados: itens.filter((i) => i.resultado === 'inativado').length,
       pulados: itens.filter((i) => i.resultado === 'pulado').length,

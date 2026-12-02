@@ -9,7 +9,7 @@ type Dependencias = {
   espelhar: (id: number, resultado: 'excluido' | 'inativado', atual: any) => Promise<void>;
 };
 
-export async function removerAlvo(alvo: Alvo, dryRun: boolean, deps: Dependencias): Promise<Item> {
+export async function removerAlvo(alvo: Alvo, dryRun: boolean, deps: Dependencias, permitirSaldo = false): Promise<Item> {
   const item: Item = { ...alvo, resultado: '', mensagem: null };
   try {
     await deps.ritmo();
@@ -18,8 +18,10 @@ export async function removerAlvo(alvo: Alvo, dryRun: boolean, deps: Dependencia
     if (atual.codigo !== alvo.codigo) {
       return { ...item, resultado: 'pulado', mensagem: `Código no Bling mudou: "${atual.codigo ?? ''}"` };
     }
-    const motivo = motivoSaldo(atual.estoque?.saldoVirtualTotal);
+    const saldo = atual.estoque?.saldoVirtualTotal;
+    const motivo = motivoSaldo(saldo, permitirSaldo);
     if (motivo) return { ...item, resultado: 'pulado', mensagem: motivo };
+    if (permitirSaldo && saldo > 0) item.mensagem = `saldo no Bling: ${saldo} (permitido)`;
     if (dryRun) return { ...item, resultado: 'simulado' };
     await deps.ritmo();
     try {
@@ -30,12 +32,12 @@ export async function removerAlvo(alvo: Alvo, dryRun: boolean, deps: Dependencia
       await deps.ritmo();
       await deps.client.put(`/produtos/${alvo.bling_produto_id}`, { ...atual, situacao: 'I' }, { retry: false });
       item.resultado = 'inativado';
-      item.mensagem = `DELETE recusado (Bling ${e.status}): ${e.corpo.slice(0, 400)}`;
+      item.mensagem = [item.mensagem, `DELETE recusado (Bling ${e.status}): ${e.corpo.slice(0, 400)}`].filter(Boolean).join('; ');
     }
     await deps.espelhar(alvo.bling_produto_id, item.resultado as 'excluido' | 'inativado', atual);
   } catch (e) {
     const mensagem = e instanceof BlingHttpError ? `Bling ${e.status}: ${e.corpo.slice(0, 400)}` : e instanceof Error ? e.message : String(e);
-    item.mensagem = item.resultado ? `${item.mensagem ?? ''} Falha após ${item.resultado}: ${mensagem}`.trim() : mensagem;
+    item.mensagem = item.resultado ? `${item.mensagem ?? ''} Falha após ${item.resultado}: ${mensagem}`.trim() : [item.mensagem, mensagem].filter(Boolean).join('; ');
     if (!item.resultado) item.resultado = 'erro';
   }
   return item;

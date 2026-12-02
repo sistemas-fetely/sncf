@@ -26,3 +26,10 @@ Deno.test('saldo zero é permitido; saldo positivo, negativo, ausente ou inváli
     assertEquals(motivoSaldo(valor), 'Saldo virtual total ausente ou inválido no Bling');
   }
 });
+Deno.test('permitir_saldo libera apenas saldo positivo válido e preserva demais guardas', () => {
+  assertEquals(motivoSaldo(5, false), 'Saldo virtual total no Bling: 5 (exige zero)');
+  assertEquals(motivoSaldo(5, true), null);
+  assertEquals(motivoSaldo(0, true), null);
+  assertEquals(motivoSaldo(-1, true), 'Saldo virtual total no Bling: -1 (exige zero)');
+  assertEquals(motivoSaldo(undefined, true), 'Saldo virtual total ausente ou inválido no Bling');
+});
