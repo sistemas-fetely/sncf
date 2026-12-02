@@ -202,12 +202,12 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 3. Excluir pedidos que ja tem rastreio registrado
+    // 3. Só rastreio vigente resolve o pedido; o histórico não impede buscar o reenvio.
     const pedidoIds = [...new Set(fontes.map((f) => f.pedido_id))];
     let jaResolvidos = new Set<string>();
     if (pedidoIds.length > 0) {
       const { data: rastreios, error: errRas } = await supabase
-        .from("pedido_rastreamento")
+        .from("vw_pedido_rastreio_vigente")
         .select("pedido_id")
         .in("pedido_id", pedidoIds);
       if (errRas) throw new Error(`erro ao buscar rastreios existentes: ${errRas.message}`);

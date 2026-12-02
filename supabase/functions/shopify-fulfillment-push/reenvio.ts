@@ -22,20 +22,6 @@ export function decidirJanelaFulfillado(
   return idade <= JANELA_FULFILLADOS_DIAS * DIA_MS ? "entra" : "fora";
 }
 
-/**
- * Rastreio vigente: em pedido reenviado so conta o rastreio registrado DEPOIS de
- * devolucao.reenvio_em; o codigo do envio original deixa de ser vigente.
- */
-export function rastreioVigente(
-  r: { pedido_id: string; criado_em: string | null },
-  reenvioDesde: Map<string, string>,
-): boolean {
-  const desde = reenvioDesde.get(String(r.pedido_id));
-  if (!desde) return true;
-  const c = Date.parse(String(r.criado_em ?? ""));
-  return Number.isFinite(c) && c > Date.parse(desde);
-}
-
 /** Ponte pedido -> Shopify do reenvio: devolucao.shopify_pedido_id, senao a NF original. */
 export function shopifyDoReenvio(
   shopifyPedidoId: string | null | undefined,

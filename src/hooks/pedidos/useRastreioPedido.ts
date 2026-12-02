@@ -22,10 +22,11 @@ export function useRastreioPedido(pedidoId: string | undefined) {
     queryKey: ["pedido-rastreamento", pedidoId],
     enabled: !!pedidoId,
     queryFn: async (): Promise<RastreioPedido | null> => {
+      if (!pedidoId) return null;
       const { data, error } = await (supabase as any)
-        .from("pedido_rastreamento")
+        .from("vw_pedido_rastreio_vigente")
         .select("id, pedido_id, codigo_rastreio, servico, status_atual, entregue, data_ultima_atualizacao")
-        .eq("pedido_id", pedidoId!)
+        .eq("pedido_id", pedidoId)
         .order("criado_em", { ascending: false })
         .limit(1)
         .maybeSingle();

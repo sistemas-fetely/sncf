@@ -1,0 +1,36 @@
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+CREATE TABLE pedidos(id uuid PRIMARY KEY, id_externo text, estagio text, canal text DEFAULT 'B2C', cancelado_em timestamptz, entregue_em timestamptz, entregue_metodo text, area_atual text, proxima_acao text);
+CREATE TABLE devolucao(id uuid DEFAULT gen_random_uuid(), pedido_id uuid, shopify_pedido_id text, desfecho text, reenvio_em timestamptz, status text DEFAULT 'encerrada', numero text);
+CREATE TABLE shopify_pedidos(shopify_id text PRIMARY KEY, wns_pedido_id text, tracking_number text, tracking_company text, tracking_url text, order_name text, cancelled_at timestamptz);
+CREATE TABLE pedido_rastreamento(id uuid DEFAULT gen_random_uuid() PRIMARY KEY, pedido_id uuid, codigo_rastreio text UNIQUE, criado_em timestamptz, entregue boolean DEFAULT false, entregue_fonte text, entregue_confirmado_em timestamptz, estado_canonico text, status_atual text, data_ultima_atualizacao timestamptz, atualizado_em timestamptz, eventos jsonb DEFAULT '[]', servico text);
+CREATE TABLE pedido_eventos(pedido_id uuid, tipo_evento text, descricao text, metadata jsonb, automatico boolean, estagio_anterior text, estagio_novo text, criado_em timestamptz DEFAULT now());
+CREATE TABLE pedido_estagio_canal(canal text, estagio_codigo text, ordem int);
+INSERT INTO pedido_estagio_canal VALUES('B2C','faturado',1),('B2C','em_transporte',2),('B2C','entregue',3);
+CREATE TABLE nfs_emitidas(pedido_venda_id uuid,tipo text,situacao text,anulada_por_devolucao_em timestamptz);
+CREATE TABLE rastreio_status_dim(ativo boolean,fonte text,codigo_evento text,estado_canonico text);
+INSERT INTO rastreio_status_dim VALUES(true,'shopify','delivered','entregue');
+CREATE TABLE shopify_fulfillments(tracking_number text,shipment_status text,updated_at_shopify timestamptz);
+CREATE TABLE registros_devolucao(shopify_id text);
+CREATE FUNCTION fn_transicionar_pedido(uuid,text,text,text,jsonb,text) RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN UPDATE pedidos SET estagio=$2 WHERE id=$1; RETURN '{}'::jsonb; END $$;
+CREATE FUNCTION registrar_devolucao_b2c(text,text,text,text) RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN INSERT INTO registros_devolucao VALUES($1); RETURN '{"devolucao_numero":"DEV-SINTETICA"}'::jsonb; END $$;
+CREATE FUNCTION fn_correios_primeiro_movimento(jsonb) RETURNS jsonb LANGUAGE sql AS $$ SELECT NULL::jsonb $$;
+CREATE FUNCTION fn_trg_rastreio_mesa_despachado() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+ IF NEW.pedido_id IS NULL OR public.fn_correios_primeiro_movimento(NEW.eventos) IS NULL THEN RETURN NEW; END IF;
+ PERFORM public.fn_mesa_sp_despachar_por_rastreio(NEW.codigo_rastreio); RETURN NEW;
+END $$;
+CREATE VIEW vw_shopify_pedidos_rastreio AS SELECT sp.shopify_id, sp.order_name, sp.cancelled_at, sp.tracking_number, sp.tracking_company, sp.tracking_url, pr.status_atual AS rastreio_status
+FROM shopify_pedidos sp LEFT JOIN pedido_rastreamento pr ON pr.codigo_rastreio = sp.tracking_number;
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT NULL::uuid $$;
+CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT 'service_role'::text $$;
+CREATE FUNCTION usuario_tem_acao(text) RETURNS boolean LANGUAGE sql AS $$ SELECT true $$;
+CREATE FUNCTION fn_mesa_sp_trava_cancelamento(uuid) RETURNS void LANGUAGE sql AS $$ SELECT $$;
+CREATE FUNCTION fn_mesa_sp_modal_do_pedido(uuid) RETURNS text LANGUAGE sql AS $$ SELECT 'CORREIOS'::text $$;
+CREATE FUNCTION fn_sro_codigo_valido(text) RETURNS boolean LANGUAGE sql AS $$ SELECT true $$;
+CREATE FUNCTION fn_mesa_sp_servico_correios(uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
+ALTER TABLE pedidos ADD origem text, ADD entregue_motivo text, ADD recebido_via text;
+ALTER TABLE pedido_eventos ADD ator_tipo text, ADD ator_origem text;
+CREATE TABLE b2c_modal_entrega(codigo text, nome text, sem_despacho boolean, exige_etiqueta_correios boolean, tem_rastreio_automatico boolean);
+INSERT INTO b2c_modal_entrega VALUES('CORREIOS','Correios',false,true,true);
+CREATE TABLE mesa_sp_executor(codigo text,nome text,exige_referencia boolean,modal_codigo text,ativo boolean,ordem int);
+CREATE TABLE correios_prepostagem(pedido_id uuid,status text,codigo_objeto text);

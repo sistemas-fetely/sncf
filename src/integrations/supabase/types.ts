@@ -182130,6 +182130,58 @@ export type Database = {
           },
         ]
       }
+      vw_pedido_rastreio_vigente: {
+        Row: {
+          atualizado_em: string | null
+          codigo_rastreio: string | null
+          criado_em: string | null
+          data_ultima_atualizacao: string | null
+          entregue: boolean | null
+          entregue_confirmado_em: string | null
+          entregue_fonte: string | null
+          estado_canonico: string | null
+          eventos: Json | null
+          id: string | null
+          pedido_id: string | null
+          previsao_entrega: string | null
+          servico: string | null
+          status_atual: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string | null
+          codigo_rastreio?: string | null
+          criado_em?: string | null
+          data_ultima_atualizacao?: string | null
+          entregue?: boolean | null
+          entregue_confirmado_em?: string | null
+          entregue_fonte?: string | null
+          estado_canonico?: string | null
+          eventos?: Json | null
+          id?: string | null
+          pedido_id?: string | null
+          previsao_entrega?: string | null
+          servico?: string | null
+          status_atual?: string | null
+        }
+        Update: {
+          atualizado_em?: string | null
+          codigo_rastreio?: string | null
+          criado_em?: string | null
+          data_ultima_atualizacao?: string | null
+          entregue?: boolean | null
+          entregue_confirmado_em?: string | null
+          entregue_fonte?: string | null
+          estado_canonico?: string | null
+          eventos?: Json | null
+          id?: string | null
+          pedido_id?: string | null
+          previsao_entrega?: string | null
+          servico?: string | null
+          status_atual?: string | null
+        }
+        Relationships: []
+      }
       vw_pedido_risco: {
         Row: {
           dias_na_fase: number | null
@@ -212365,6 +212417,18 @@ export type Database = {
         Returns: Json
       }
       fn_pedido_raiz_split: { Args: { p_pedido_id: string }; Returns: string }
+      fn_pedido_rastreio_eh_vigente: {
+        Args: {
+          p_codigo_rastreio: string
+          p_criado_em: string
+          p_pedido_id: string
+        }
+        Returns: boolean
+      }
+      fn_pedido_reenvio_em: {
+        Args: { p_codigo_rastreio?: string; p_pedido_id: string }
+        Returns: string
+      }
       fn_pedido_retroativo_da_nf: {
         Args: { p_dry_run?: boolean; p_stage_id: string }
         Returns: Json

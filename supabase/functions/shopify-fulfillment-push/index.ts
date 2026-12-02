@@ -93,7 +93,9 @@ const MODAL_FRETE_FETELY = "FRETE_FETELY";
 const MODAIS_ENTREGA_SNCF = ["RETIRADA", "TRANSPORTADORA"] as const;
 // A Admin API sem o escopo `read_all_orders` nao devolve pedidos com mais de 60
 // dias. Sem o corte, pedido antigo vira erro eterno a cada ciclo.
-import { AVISO_FORA_JANELA, decidirJanelaFulfillado, JANELA_ADMIN_API_DIAS, rastreioVigente, shopifyDoReenvio } from "./reenvio.ts";
+import { AVISO_FORA_JANELA, decidirJanelaFulfillado, JANELA_ADMIN_API_DIAS, shopifyDoReenvio } from "./reenvio.ts";
+// Vigência vem exclusivamente de vw_pedido_rastreio_vigente, inclusive em splits
+// e pedidos fora das janelas da seleção Shopify; o código antigo fica no histórico.
 const COMPANY_FETELY = "Fetély";
 const COMPANY_TRANSPORTADORA = "Transportadora";
 
@@ -302,7 +304,6 @@ Deno.serve(async (req) => {
     // 1c. REENVIO-B2C: pedidos de devolucao com reenvio concluido entram na
     // correcao de rastreio Correios fora da janela de 30 dias, limitados so pela
     // janela da Admin API. Fora dela: evento + aviso na devolucao, sem API.
-    const reenvioDesde = new Map<string, string>();
     const pontesReenvio = new Map<string, string>();
     {
       const { data: devs, error: eDev } = await supabase
@@ -310,7 +311,6 @@ Deno.serve(async (req) => {
         .select("id, numero, pedido_id, shopify_pedido_id, nf_original_id, reenvio_em, shopify_rastreio_aviso")
         .eq("desfecho", "reenvio")
         .eq("reenvio_status", "concluido")
-        .not("pedido_id", "is", null)
         .not("reenvio_em", "is", null)
         .order("reenvio_em", { ascending: false })
         .limit(200);
@@ -331,19 +331,22 @@ Deno.serve(async (req) => {
       for (const d of devs ?? []) {
         const sid = shopifyDoReenvio(d.shopify_pedido_id, lojaNfOrig.get(String(d.nf_original_id ?? "")));
         if (!sid || porShopify.has(sid)) continue;
-        porShopify.set(sid, { id: d.id, numero: d.numero, pedido_id: String(d.pedido_id), reenvio_em: d.reenvio_em, aviso: d.shopify_rastreio_aviso ?? null });
+        porShopify.set(sid, { id: d.id, numero: d.numero, pedido_id: d.pedido_id ? String(d.pedido_id) : "", reenvio_em: d.reenvio_em, aviso: d.shopify_rastreio_aviso ?? null });
       }
       if (porShopify.size > 0) {
         const { data: spR, error: eSpR } = await supabase
           .from("shopify_pedidos")
-          .select("shopify_id, order_name, fulfillment_status, created_at_shopify")
+          .select("shopify_id, order_name, fulfillment_status, created_at_shopify, wns_pedido_id")
           .is("cancelled_at", null)
           .in("shopify_id", [...porShopify.keys()]);
         if (eSpR) throw new Error(`ler shopify_pedidos (reenvio): ${eSpR.message}`);
         const agora = Date.now();
         for (const p of spR ?? []) {
           const loja = String(p.shopify_id);
-          const dv = porShopify.get(loja)!;
+          const dv = porShopify.get(loja);
+          if (!dv) continue;
+          const interno = dv.pedido_id || p.wns_pedido_id;
+          if (!interno) continue;
           const decisao = decidirJanelaFulfillado(p.created_at_shopify, true, agora);
           if (decisao !== "entra") {
             const aviso = `${AVISO_FORA_JANELA}: pedido ${p.order_name ?? loja} tem mais de ${JANELA_ADMIN_API_DIAS} dias e a Admin API não o devolve.`;
@@ -352,7 +355,7 @@ Deno.serve(async (req) => {
               const { error: eAv } = await supabase.from("devolucao").update({ shopify_rastreio_aviso: aviso }).eq("id", dv.id);
               if (eAv) throw new Error(`gravar aviso na devolucao ${dv.numero}: ${eAv.message}`);
               const { error: eEvA } = await supabase.from("pedido_eventos").insert({
-                pedido_id: dv.pedido_id,
+                pedido_id: interno,
                 tipo_evento: "shopify_rastreio_manual",
                 descricao: aviso,
                 metadata: { devolucao_id: dv.id, shopify_pedido_id: loja, janela_dias: JANELA_ADMIN_API_DIAS },
@@ -364,8 +367,7 @@ Deno.serve(async (req) => {
             }
             continue;
           }
-          reenvioDesde.set(dv.pedido_id, dv.reenvio_em);
-          pontesReenvio.set(dv.pedido_id, loja);
+          pontesReenvio.set(interno, loja);
           if (!abertos.has(loja)) {
             abertos.set(loja, p.order_name ?? null);
             criadoEmShopify.set(loja, p.created_at_shopify ?? null);
@@ -402,7 +404,7 @@ Deno.serve(async (req) => {
 
     // ── 3a. Rastreio Correios registrado no SNCF (fonte original) ───────────
     const { data: rastreios, error: eRas } = await supabase
-      .from("pedido_rastreamento")
+      .from("vw_pedido_rastreio_vigente")
       .select("pedido_id, codigo_rastreio, servico, atualizado_em, criado_em")
       .in("pedido_id", [...pedidoParaShopify.keys()])
       .not("codigo_rastreio", "is", null)
@@ -444,11 +446,10 @@ Deno.serve(async (req) => {
     for (const r of rastreios ?? []) {
       const interno = String(r.pedido_id);
       if (vistos.has(interno)) continue;
-      // Reenvio: o rastreio do envio original nao e vigente.
-      if (!rastreioVigente({ pedido_id: interno, criado_em: r.criado_em ?? null }, reenvioDesde)) continue;
       const codigo = normalizarRastreio(r.codigo_rastreio);
       if (!codigo) continue;
-      const shopifyId = pedidoParaShopify.get(interno)!;
+      const shopifyId = pedidoParaShopify.get(interno);
+      if (!shopifyId) continue;
       vistos.add(interno);
       if (fulfillados.has(shopifyId) && espelhoFulfillados.has(`${shopifyId}|${codigo}`)) continue;
       candidatos.push({
@@ -777,11 +778,11 @@ Deno.serve(async (req) => {
           const antigos = [...new Set(comCodigo.flatMap((f) => (f.trackingInfo ?? []).map((t) => normalizarRastreio(t?.number)).filter(Boolean)))];
           if (antigos.length > 0) {
             const { data: aindaVigentes, error: eVig } = await supabase
-              .from("pedido_rastreamento")
+              .from("vw_pedido_rastreio_vigente")
               .select("codigo_rastreio, pedido_id, criado_em")
               .in("codigo_rastreio", antigos);
             if (eVig) throw new Error(`ler pedido_rastreamento (vigentes): ${eVig.message}`);
-            const vigentes = new Set((aindaVigentes ?? []).filter((r: { pedido_id: string; criado_em: string | null }) => rastreioVigente(r, reenvioDesde)).map((r: { codigo_rastreio: string }) => normalizarRastreio(r.codigo_rastreio)));
+            const vigentes = new Set((aindaVigentes ?? []).map((r: { codigo_rastreio: string }) => normalizarRastreio(r.codigo_rastreio)));
             const substituiveis = comCodigo.filter((f) =>
               (f.trackingInfo ?? []).every((t) => !vigentes.has(normalizarRastreio(t?.number)))
             );

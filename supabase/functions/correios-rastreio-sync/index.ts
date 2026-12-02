@@ -178,9 +178,10 @@ Deno.serve(async (req) => {
     let codigos: string[] = codigosInput;
 
     if (!modoManual) {
-      // Lote padrão: todos os não-entregues (Frenet incluída — a transportadora real são os Correios)
+      // Lote padrão: vigentes não-entregues. Consulta manual pode atualizar histórico,
+      // mas os gatilhos do banco impedem efeitos desse código antigo no pedido.
       const { data: todos } = await supabase
-        .from("pedido_rastreamento")
+        .from("vw_pedido_rastreio_vigente")
         .select("codigo_rastreio")
         .eq("entregue", false);
 

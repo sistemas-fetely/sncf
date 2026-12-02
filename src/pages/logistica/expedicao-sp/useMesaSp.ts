@@ -1174,7 +1174,7 @@ export function useEtiquetasSncfColeta(pedidoIds: string[]) {
     queryFn: async (): Promise<Record<string, { codigoSncf: string | null; temAgencia: boolean }>> => {
       const [pp, ras, ag] = await Promise.all([
         supabaseMesa.from("correios_prepostagem").select("pedido_id, codigo_objeto").in("pedido_id", ids).neq("status", "cancelada"),
-        supabaseMesa.from("pedido_rastreamento").select("pedido_id, codigo_rastreio").in("pedido_id", ids),
+        supabaseMesa.from("vw_pedido_rastreio_vigente").select("pedido_id, codigo_rastreio").in("pedido_id", ids),
         supabaseMesa.from("pedido_eventos").select("pedido_id").in("pedido_id", ids).eq("tipo_evento", EVENTO_AGENCIA),
       ]);
       for (const r of [pp, ras, ag]) if (r.error) throw new Error(`ler etiquetas da coleta: ${mensagemErro(r.error)}`);
