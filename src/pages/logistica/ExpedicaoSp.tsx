@@ -2,7 +2,7 @@ import { SeloPostagem } from '@/components/logistica/SeloPostagem';
 import { avisoPostagem, ordenarDespacho } from '@/lib/logistica/agendamentoPostagem';
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { filtrarAChegar, type PedidoAChegar } from "./expedicao-sp/aChegar";
+import { filtrarAChegar, rotuloContadorAChegar, type PedidoAChegar } from "./expedicao-sp/aChegar";
 import { AlertTriangle, Inbox, Loader2, PackageCheck, Undo2 } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -1062,14 +1062,25 @@ function QuadroBancada({
   );
   if (colunas.length === 0) return null;
   const idsAgendados = new Set(agendadosFila.map((p) => p.id));
+  const carregandoOuErro = aChegarCarregando || !!aChegarErro;
+  const rotuloContador = carregandoOuErro ? null : rotuloContadorAChegar(agendadosFila.length, aChegar.length);
   return (
     <div className="flex gap-2 overflow-x-auto pb-1">
       <div className={cn(
         "flex min-w-[150px] flex-1 flex-col rounded-md border p-1.5",
         aChegar.length + agendadosFila.length === 0 ? "bg-muted/40 text-muted-foreground" : "bg-card",
-      )} aria-label="A chegar e agendados">
+      )} aria-label={rotuloContador ? `A chegar e agendados: ${rotuloContador}` : "A chegar e agendados"}>
         <p className="mb-1 flex shrink-0 items-center justify-between text-xs font-medium">
-          <span>A chegar e agendados</span><span>{aChegarCarregando || aChegarErro ? "—" : aChegar.length + agendadosFila.length}</span>
+          <span>A chegar e agendados</span>
+          <span title={rotuloContador ?? "—"}>
+            {carregandoOuErro ? "—" : agendadosFila.length > 0 ? (
+              <>
+                <span className="text-info">{agendadosFila.length}</span>
+                <span className="text-muted-foreground"> · </span>
+                <span>{aChegar.length}</span>
+              </>
+            ) : aChegar.length}
+          </span>
         </p>
         <ul className="h-[180px] space-y-0.5 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
           {aChegarCarregando ? <li><Skeleton className="h-16 w-full" /></li> : aChegarErro ? <li className="text-xs text-destructive">{formatError(aChegarErro)}</li> : aChegar.length + agendadosFila.length === 0 ? <li className="text-xs text-muted-foreground">Nada a chegar nem agendado</li> : <>

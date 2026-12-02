@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtrarAChegar, type PedidoAChegar } from "./aChegar";
+import { filtrarAChegar, rotuloContadorAChegar, type PedidoAChegar } from "./aChegar";
 
 const pedido = (pedido_id: string, cd_codigo: string | null, canal: string): PedidoAChegar => ({
   pedido_id, cd_codigo, canal, cd_rotulo: null, cliente_nome: null, com_erro: false,
@@ -19,5 +19,18 @@ describe("A chegar — filtros da Mesa", () => {
   });
   it("Todos preserva todos os pedidos, inclusive os sem CD", () => {
     expect(filtrarAChegar(pedidos, "", "")).toEqual(pedidos);
+  });
+});
+
+describe("Contador da coluna A chegar e agendados", () => {
+  it("separa agendados e a chegar no singular", () => {
+    expect(rotuloContadorAChegar(1, 5)).toBe("1 agendado · 5 a chegar");
+  });
+  it("pluraliza os agendados e mantém 0 a chegar", () => {
+    expect(rotuloContadorAChegar(2, 0)).toBe("2 agendados · 0 a chegar");
+  });
+  it("sem agendados mostra só o a chegar", () => {
+    expect(rotuloContadorAChegar(0, 5)).toBe("5 a chegar");
+    expect(rotuloContadorAChegar(0, 0)).toBe("0 a chegar");
   });
 });
