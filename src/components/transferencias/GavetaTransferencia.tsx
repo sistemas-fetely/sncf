@@ -68,7 +68,15 @@ export function GavetaTransferencia({ pedidoId, onClose, onReceber, recebimento 
         if (e5) throw e5;
         (cs ?? []).forEach((c: any) => rotulos.set(c.codigo, c.rotulo_curto ?? c.nome ?? c.codigo));
       }
-      return { v, rotulos, obs: ped?.observacao_pedido as string | null, nf, itens: itens.map((i) => ({ ...i, prod: prods.get(i.sku) ?? null })) };
+      let caixas: number | null = null;
+      if (v?.id_externo) {
+        const { data: xe, error: e6 } = await (supabase as any).from("xpm_expedicao")
+          .select("quantidade_volumes").eq("codigo", v.id_externo).is("suprimida_em", null)
+          .order("data_expedicao", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
+        if (e6) throw e6;
+        caixas = xe?.quantidade_volumes != null ? Number(xe.quantidade_volumes) : null;
+      }
+      return { v, rotulos, caixas, obs: ped?.observacao_pedido as string | null, nf, itens: itens.map((i) => ({ ...i, prod: prods.get(i.sku) ?? null })) };
     },
   });
   const d = q.data;
@@ -123,10 +131,11 @@ export function GavetaTransferencia({ pedidoId, onClose, onReceber, recebimento 
               <h4 className="text-sm font-medium">Nota fiscal</h4>
               {d.nf ? (
                 <>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-4 gap-3">
                     <Campo rotulo="Número">{d.nf.numero}</Campo>
                     <Campo rotulo="Série">{d.nf.serie}</Campo>
                     <Campo rotulo="Emissão">{fmtData(d.nf.data_emissao)}</Campo>
+                    <Campo rotulo="Caixas">{d.caixas}</Campo>
                   </div>
                   <Campo rotulo="Chave"><span className="break-all font-mono text-[11px]">{d.nf.chave_acesso}</span></Campo>
                   <div className="flex gap-3 text-sm">
