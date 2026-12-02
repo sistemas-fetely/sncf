@@ -163,7 +163,9 @@ export default function ExpedicaoSp() {
     [pedidos],
   );
 
-  const fila = pedidos.filter((p) => p.etapa === "fila");
+  /** Agendados: na fila, mas com postagem bloqueada pela view (a data e a liberação vêm do banco). */
+  const agendadosFila = pedidos.filter((p) => p.etapa === "fila" && p.postagem_bloqueada === true);
+  const fila = pedidos.filter((p) => p.etapa === "fila" && p.postagem_bloqueada !== true);
   /** "Puxar próximo" pula pedido com cancelamento solicitado. */
   const proximoDaFila = fila.find((p) => !cancelamentos.has(p.id)) ?? null;
   const naMesa = pedidos.filter((p) => {
@@ -310,7 +312,7 @@ export default function ExpedicaoSp() {
         estado={
           pedidosQ.isLoading || aChegarQ.isLoading
             ? "Carregando a bancada…"
-            : `${aChegar.length} a chegar · ${fila.length} na fila · ${naMesa.length} na mesa · ${pedidos.filter(p => p.etapa === 'aguardando_item').length} ${(colunas.find(c => c.codigo === 'aguardando_item')?.rotulo ?? 'aguardando_item').toLowerCase()} · ${prontosDespacho.length + nfEmitida.length} prontos p/ despacho · ${aguardandoRetirada.length} aguardando retirada · ${aguardandoNf.length} aguardando NF · ${entregas.length} para entrega`
+            : `${aChegar.length + agendadosFila.length} a chegar e agendados · ${fila.length} na fila · ${naMesa.length} na mesa · ${pedidos.filter(p => p.etapa === 'aguardando_item').length} ${(colunas.find(c => c.codigo === 'aguardando_item')?.rotulo ?? 'aguardando_item').toLowerCase()} · ${prontosDespacho.length + nfEmitida.length} prontos p/ despacho · ${aguardandoRetirada.length} aguardando retirada · ${aguardandoNf.length} aguardando NF · ${entregas.length} para entrega`
         }
       />
 
@@ -332,6 +334,7 @@ export default function ExpedicaoSp() {
       {/* Quadro da bancada: uma coluna por etapa ativa de `mesa_sp_etapa`. */}
       <QuadroBancada
         aChegar={aChegar}
+        agendadosFila={agendadosFila}
         aChegarCarregando={aChegarQ.isLoading}
         aChegarErro={aChegarQ.error}
         onAbrirAChegar={(id) => abrirDetalhe(navigate, location, `/pedidos/${id}`, { foco: id, focoParam: "a_chegar_foco", label: "Mesa de Expedição SP" })}
@@ -1016,9 +1019,10 @@ function LinhaPedido({
 }
 
 function QuadroBancada({
-  colunas, pedidos, cancelamentos, selecionadoId, onSelecionar, aChegar, aChegarCarregando, aChegarErro, onAbrirAChegar,
+  colunas, pedidos, cancelamentos, selecionadoId, onSelecionar, aChegar, agendadosFila, aChegarCarregando, aChegarErro, onAbrirAChegar,
 }: {
   aChegar: PedidoAChegar[];
+  agendadosFila: PedidoMesa[];
   aChegarCarregando: boolean;
   aChegarErro: unknown;
   onAbrirAChegar: (id: string) => void;
@@ -1028,57 +1032,7 @@ function QuadroBancada({
   selecionadoId: string | null;
   onSelecionar: (id: string) => void;
 }) {
-  if (colunas.length === 0) return null;
-  return (
-    <div className="flex gap-2 overflow-x-auto pb-1">
-      <div className="flex min-w-[150px] flex-1 flex-col rounded-md border border-dashed bg-muted/20 p-1.5" aria-label="A chegar">
-        <p className="mb-1 flex shrink-0 items-center justify-between text-xs font-medium">
-          <span>A chegar</span><span>{aChegarCarregando || aChegarErro ? "—" : aChegar.length}</span>
-        </p>
-        <ul className="h-[180px] space-y-0.5 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
-          {aChegarCarregando ? <li><Skeleton className="h-16 w-full" /></li> : aChegarErro ? <li className="text-xs text-destructive">{formatError(aChegarErro)}</li> : aChegar.length === 0 ? <li className="text-xs text-muted-foreground">Nada a chegar</li> : aChegar.map((p) => (
-            <li key={p.pedido_id} data-foco-id={p.pedido_id}>
-              <Tooltip>
-              <TooltipTrigger asChild>
-              <Button variant="ghost" disabled={!p.pedido_id} onClick={() => { if (p.pedido_id) onAbrirAChegar(p.pedido_id); }}
-                className="h-auto w-full flex-col items-stretch gap-0 rounded border bg-card px-1 py-0.5 text-left text-[11px] font-normal leading-tight whitespace-normal">
-                <span className="flex flex-wrap items-center gap-0.5">
-                  <span className="font-medium">{p.id_externo}</span>
-                  <Selo estado="info">{ehTransferenciaMesa(p.canal) ? "Transferência" : pedidoEhVendaDireta(p.id_externo ?? "") ? "VD" : p.canal?.toUpperCase()}</Selo>
-                  {p.com_erro && <Selo estado="warning">erro</Selo>}
-                </span>
-                <span className="block truncate text-muted-foreground">{p.cliente_nome ?? "cliente sem nome"}</span>
-                <span className="block text-muted-foreground">{p.estagio_rotulo}</span>
-                {p.motivo_liberado && <span className="block text-muted-foreground">{p.motivo_liberado}</span>}
-                {p.recebido_em && <span className="block text-muted-foreground">{esperaColeta(p.recebido_em)}</span>}
-              </Button>
-              </TooltipTrigger>
-              {p.proxima_acao && <TooltipContent className="max-w-[280px]">{p.proxima_acao}</TooltipContent>}
-              </Tooltip>
-            </li>
-          ))}
-        </ul>
-      </div>
-      {colunas.map((c) => {
-        const grupoBase = pedidos.filter((p) => c.etapas.includes(p.etapa));
-        const ehDespacho = c.etapas.includes("despacho");
-        const doGrupo = ehDespacho ? ordenarDespacho(grupoBase) : grupoBase;
-        return (
-          <div
-            key={c.codigo}
-            className={cn(
-              "flex min-w-[150px] flex-1 flex-col rounded-md border p-1.5",
-              doGrupo.length === 0 ? "bg-muted/40 text-muted-foreground" : "bg-card",
-            )}
-          >
-            <p className="mb-1 flex shrink-0 items-center justify-between text-xs font-medium">
-              <span className="truncate">{c.rotulo}</span>
-              <span>{doGrupo.length}</span>
-            </p>
-            <ul className="h-[180px] space-y-0.5 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
-              {doGrupo.map((p, indice) => (
-                <li key={p.id}>
-                  {ehDespacho && p.postagem_bloqueada && !doGrupo[indice - 1]?.postagem_bloqueada && <p className="border-t pt-2 text-xs font-medium text-warning-strong">Aguardando etiqueta</p>}
+  const cartao = (p: PedidoMesa) => (
                   <button
                     type="button"
                     onClick={() => onSelecionar(p.id)}
@@ -1104,6 +1058,66 @@ function QuadroBancada({
                       {ehTransferenciaMesa(p.canal) ? `${p.etapa_rotulo ?? p.etapa} · ` : ""}{tempoParado(p.minutos_parado)}
                     </span>
                   </button>
+  );
+  if (colunas.length === 0) return null;
+  const idsAgendados = new Set(agendadosFila.map((p) => p.id));
+  return (
+    <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex min-w-[150px] flex-1 flex-col rounded-md border border-dashed bg-muted/20 p-1.5" aria-label="A chegar e agendados">
+        <p className="mb-1 flex shrink-0 items-center justify-between text-xs font-medium">
+          <span>A chegar e agendados</span><span>{aChegarCarregando || aChegarErro ? "—" : aChegar.length + agendadosFila.length}</span>
+        </p>
+        <ul className="h-[180px] space-y-0.5 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
+          {aChegarCarregando ? <li><Skeleton className="h-16 w-full" /></li> : aChegarErro ? <li className="text-xs text-destructive">{formatError(aChegarErro)}</li> : aChegar.length + agendadosFila.length === 0 ? <li className="text-xs text-muted-foreground">Nada a chegar nem agendado</li> : aChegar.map((p) => (
+            <li key={p.pedido_id} data-foco-id={p.pedido_id}>
+              <Tooltip>
+              <TooltipTrigger asChild>
+              <Button variant="ghost" disabled={!p.pedido_id} onClick={() => { if (p.pedido_id) onAbrirAChegar(p.pedido_id); }}
+                className="h-auto w-full flex-col items-stretch gap-0 rounded border bg-card px-1 py-0.5 text-left text-[11px] font-normal leading-tight whitespace-normal">
+                <span className="flex flex-wrap items-center gap-0.5">
+                  <span className="font-medium">{p.id_externo}</span>
+                  <Selo estado="info">{ehTransferenciaMesa(p.canal) ? "Transferência" : pedidoEhVendaDireta(p.id_externo ?? "") ? "VD" : p.canal?.toUpperCase()}</Selo>
+                  {p.com_erro && <Selo estado="warning">erro</Selo>}
+                </span>
+                <span className="block truncate text-muted-foreground">{p.cliente_nome ?? "cliente sem nome"}</span>
+                <span className="block text-muted-foreground">{p.estagio_rotulo}</span>
+                {p.motivo_liberado && <span className="block text-muted-foreground">{p.motivo_liberado}</span>}
+                {p.recebido_em && <span className="block text-muted-foreground">{esperaColeta(p.recebido_em)}</span>}
+              </Button>
+              </TooltipTrigger>
+              {p.proxima_acao && <TooltipContent className="max-w-[280px]">{p.proxima_acao}</TooltipContent>}
+              </Tooltip>
+            </li>
+          ))}
+          {!aChegarCarregando && !aChegarErro && agendadosFila.length > 0 && (
+            <>
+              <li><p className="border-t pt-2 text-xs font-medium text-warning-strong">Agendados</p></li>
+              {agendadosFila.map((p) => <li key={p.id}>{cartao(p)}</li>)}
+            </>
+          )}
+        </ul>
+      </div>
+      {colunas.map((c) => {
+        const grupoBase = pedidos.filter((p) => c.etapas.includes(p.etapa) && !(c.etapas.includes("fila") && idsAgendados.has(p.id)));
+        const ehDespacho = c.etapas.includes("despacho");
+        const doGrupo = ehDespacho ? ordenarDespacho(grupoBase) : grupoBase;
+        return (
+          <div
+            key={c.codigo}
+            className={cn(
+              "flex min-w-[150px] flex-1 flex-col rounded-md border p-1.5",
+              doGrupo.length === 0 ? "bg-muted/40 text-muted-foreground" : "bg-card",
+            )}
+          >
+            <p className="mb-1 flex shrink-0 items-center justify-between text-xs font-medium">
+              <span className="truncate">{c.rotulo}</span>
+              <span>{doGrupo.length}</span>
+            </p>
+            <ul className="h-[180px] space-y-0.5 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
+              {doGrupo.map((p, indice) => (
+                <li key={p.id}>
+                  {ehDespacho && p.postagem_bloqueada && !doGrupo[indice - 1]?.postagem_bloqueada && <p className="border-t pt-2 text-xs font-medium text-warning-strong">Aguardando etiqueta</p>}
+                  {cartao(p)}
                 </li>
               ))}
             </ul>
