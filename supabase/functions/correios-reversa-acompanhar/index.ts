@@ -30,27 +30,60 @@ export function envelope(codAdministrativo: string, numero: string) {
 </soapenv:Envelope>`;
 }
 
-async function obterCodAdministrativo(sb: ReturnType<typeof createClient>) {
+const CONTRATO = Deno.env.get("CORREIOS_CONTRATO") || "9912751570";
+const corte = (t: string) => t.slice(0, 1500);
+const achar = (v: unknown): string | null => {
+  if (!v || typeof v !== "object") return null;
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+    if (/codigo.?administrativo|cod.?administrativo|codAdm/i.test(k) && (typeof x === "string" || typeof x === "number") && String(x).trim()) return String(x).trim();
+    const sub = achar(x); if (sub) return sub;
+  }
+  return null;
+};
+const digitos = (x: unknown) => String(x ?? "").replace(/\D/g, "").replace(/^0+/, "");
+/** Objeto (cartão) que tem algum valor igual ao número do cartão. */
+const acharCartao = (v: unknown, numero: string): Record<string, unknown> | null => {
+  if (!v || typeof v !== "object") return null;
+  if (!Array.isArray(v) && Object.values(v as Record<string, unknown>).some((x) => (typeof x === "string" || typeof x === "number") && digitos(x) === numero)) return v as Record<string, unknown>;
+  for (const x of Object.values(v as Record<string, unknown>)) { const s = acharCartao(x, numero); if (s) return s; }
+  return null;
+};
+const semToken = (v: unknown): unknown => Array.isArray(v) ? v.map(semToken) : v && typeof v === "object"
+  ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([k]) => !/token/i.test(k)).map(([k, x]) => [k, semToken(x)])) : v;
+
+async function obterCodAdministrativo(sb: any, id: string, senha: string) {
+  const tentativas: Record<string, unknown>[] = [];
   const direto = Deno.env.get("CORREIOS_COD_ADMINISTRATIVO");
-  if (direto) return { cod: direto, fonte: "secret CORREIOS_COD_ADMINISTRATIVO", meu_contrato: null };
+  tentativas.push({ passo: 1, fonte: "secret CORREIOS_COD_ADMINISTRATIVO", presente: !!direto });
+  if (direto) return { cod: direto, fonte: "secret CORREIOS_COD_ADMINISTRATIVO", tentativas };
+  const cartao = Deno.env.get("CORREIOS_CARTAO");
+  const numCartao = digitos(cartao);
+  // 2) Meu Contrato › cartões do contrato
   const t = await sb.from("correios_token").select("token,expira_em").eq("id", "singleton").maybeSingle();
-  if (t.error || !t.data) return { cod: null, fonte: "sem token em correios_token", meu_contrato: t.error?.message ?? null };
-  const r = await fetch(`https://api.correios.com.br/meucontrato/v1/empresas/${CNPJ}/contratos?status=ATIVO&vigente=S`, { headers: { Authorization: `Bearer ${t.data.token}`, Accept: "application/json" } });
-  const texto = await r.text();
-  console.log("[correios-reversa-acompanhar] meucontrato", r.status, texto.slice(0, 3000));
-  let cod: string | null = null;
+  if (t.error || !t.data) tentativas.push({ passo: 2, fonte: "meucontrato cartoes", erro: t.error?.message ?? "sem token em correios_token" });
+  else {
+    try {
+      const r = await fetch(`https://api.correios.com.br/meucontrato/v1/empresas/${CNPJ}/contratos/${CONTRATO}/cartoes`, { headers: { Authorization: `Bearer ${t.data.token}`, Accept: "application/json" } });
+      const texto = await r.text();
+      console.log("[correios-reversa-acompanhar] cartoes", r.status, corte(texto));
+      let cod: string | null = null;
+      try { const j = JSON.parse(texto); const c = numCartao ? acharCartao(j, numCartao) : null; cod = c ? achar(c) : null; } catch { /* não-JSON */ }
+      tentativas.push({ passo: 2, fonte: "meucontrato cartoes", http_status: r.status, cartao_secret_presente: !!cartao, token_expira_em: t.data.expira_em, achou: cod, corpo: corte(texto) });
+      if (cod) return { cod, fonte: "API Meu Contrato (cartões)", tentativas };
+    } catch (e) { tentativas.push({ passo: 2, fonte: "meucontrato cartoes", erro: e instanceof Error ? e.message : String(e) }); }
+  }
+  // 3) Token por cartão de postagem: inspecionar cartaoPostagem (sem devolver o token)
+  if (!cartao) { tentativas.push({ passo: 3, fonte: "token cartaopostagem", erro: "secret CORREIOS_CARTAO ausente" }); return { cod: null, fonte: null, tentativas }; }
   try {
-    const achar = (v: unknown): string | null => {
-      if (!v || typeof v !== "object") return null;
-      for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-        if (/codigo.?administrativo|codAdministrativo/i.test(k) && (typeof x === "string" || typeof x === "number")) return String(x);
-        const sub = achar(x); if (sub) return sub;
-      }
-      return null;
-    };
-    cod = achar(JSON.parse(texto));
-  } catch { /* corpo não-JSON: segue sem código */ }
-  return { cod, fonte: "API Meu Contrato", meu_contrato: { http_status: r.status, token_expira_em: t.data.expira_em, corpo: texto.slice(0, 3000) } };
+    const r = await fetch("https://api.correios.com.br/token/v1/autentica/cartaopostagem", { method: "POST", headers: { Authorization: "Basic " + btoa(`${id}:${senha}`), "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ numero: cartao }) });
+    const texto = await r.text();
+    let corpo = corte(texto), cod: string | null = null;
+    try { const j = JSON.parse(texto); const limpo = semToken(j) as any; corpo = corte(JSON.stringify(limpo)); cod = achar(limpo?.cartaoPostagem ?? limpo); } catch { corpo = r.ok ? "(corpo não-JSON omitido)" : corpo; }
+    console.log("[correios-reversa-acompanhar] cartaopostagem", r.status, corpo);
+    tentativas.push({ passo: 3, fonte: "token cartaopostagem", http_status: r.status, achou: cod, corpo });
+    if (cod) return { cod, fonte: "token cartaopostagem (cartaoPostagem)", tentativas };
+  } catch (e) { tentativas.push({ passo: 3, fonte: "token cartaopostagem", erro: e instanceof Error ? e.message : String(e) }); }
+  return { cod: null, fonte: null, tentativas };
 }
 
 Deno.serve(async (req) => {
@@ -62,12 +95,12 @@ Deno.serve(async (req) => {
     if (!parsed.success) return json({ ok: false, erro: parsed.error.flatten().fieldErrors }, 400);
     const id = Deno.env.get("CORREIOS_ID"), senha = Deno.env.get("CORREIOS_SENHA_API");
     if (!id || !senha) return json({ ok: false, erro: "CORREIOS_ID/CORREIOS_SENHA_API ausentes." }, 500);
-    const adm = await obterCodAdministrativo(sb);
+    const adm = await obterCodAdministrativo(sb, id, senha);
     const resultados = [];
     for (const codigo of parsed.data.codigos) {
       const numero = numeroPedido(codigo);
       if (!numero) { resultados.push({ codigo, erro: "Código não é AP + 9 dígitos + BR." }); continue; }
-      if (!adm.cod) { resultados.push({ codigo, numeroPedido: numero, erro: "codAdministrativo não obtido; veja meu_contrato." }); continue; }
+      if (!adm.cod) { resultados.push({ codigo, numeroPedido: numero, erro: "codAdministrativo não obtido; veja tentativas." }); continue; }
       try {
         const r = await fetch(URL_WS, { method: "POST", headers: { "Content-Type": "text/xml; charset=utf-8", SOAPAction: "", Authorization: "Basic " + btoa(`${id}:${senha}`) }, body: envelope(adm.cod, numero) });
         const corpo = await r.text();
@@ -76,7 +109,7 @@ Deno.serve(async (req) => {
         resultados.push({ codigo, numeroPedido: numero, codAdministrativo: adm.cod, erro: e instanceof Error ? e.message : String(e) });
       }
     }
-    return json({ ok: true, gravou: false, codAdministrativo: { valor: adm.cod, fonte: adm.fonte }, meu_contrato: adm.meu_contrato, resultados });
+    return json({ ok: true, gravou: false, codAdministrativo: { valor: adm.cod, fonte: adm.fonte }, tentativas: adm.tentativas, resultados });
   } catch (e) {
     return json({ ok: false, erro: e instanceof Error ? e.message : String(e) }, 500);
   }
