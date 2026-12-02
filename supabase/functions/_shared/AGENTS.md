@@ -1,0 +1,1 @@
+- XPM-facing product codes come from `mapaCodigoSistema(sb, skus, 'XPM')` / `fn_produto_codigo_sistema(sku,'XPM')`, never `codigo_externo`, because the XPM never renames products; Bling/Shopify/Meli/NF stay on `codigo_externo`.
