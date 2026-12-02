@@ -352,7 +352,7 @@ export default function ExpedicaoSp() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)_280px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(200px,20%)_minmax(0,1fr)_minmax(220px,20%)]">
         {/* ── Coluna 1: fila de entrada e pedidos já na bancada ───────────── */}
         <div className="min-w-0 space-y-4">
           <Card>
