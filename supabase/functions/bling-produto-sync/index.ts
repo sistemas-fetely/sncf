@@ -5,6 +5,8 @@
 // se Bling tem zero fotos (externas ∪ internas ∪ imagensURL) e SNCF tem ≥1; previa/corrigir mantêm a comparação individual.
 // Regra Flávio (28/11/2026): aplicar/automatico só preenchem fotos quando o GET fresco do Bling tem zero imagens;
 // com fotos existentes, o campo fica ignorado e os demais seguem. previa/corrigir podem sobrescrever como antes.
+// Regra Flávio (01/12/2026, opção 1): Shopify guarda as fotos; produto com linha em produto_midia_envio (canal bling)
+// tem o SNCF como dono: lote compara assinatura e massa reenvia mesmo com fotos no Bling. fotos_auto (cron) aplica só fotos.
 // BLING-MOTOR-UNICO-2 (26/11/2026): único motor que lê e escreve cadastro de produto no Bling.
 // Ações: diff (segundo plano encadeado) · incremental (diff só do que mudou) · aplicar (envio em massa só de sobrescreve=true)
 // · previa/corrigir (até 20 skus, ao vivo) · consultar · automatico (fila).
@@ -15,15 +17,15 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3.25.76";
 import { BlingHttpError, ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
 import { carregarFaseDestino, carregarGruposBling } from "../_shared/bling/montar-valores-produto.ts";
-import { comparar, montarPatch, confirmarAposPatch, exigirEscrita, dentroDoFiltro, confirmarCodigo, camposDoBanco, camposEmMassa, enriquecerFonte, fiscaisPreservados, decidirEnvioFotos, ROTULOS, AVISO_FOTOS_PROCESSANDO, type Contexto, type Diferenca } from "./regras.ts";
+import { comparar, montarPatch, confirmarAposPatch, exigirEscrita, dentroDoFiltro, confirmarCodigo, camposDoBanco, camposEmMassa, enriquecerFonte, fiscaisPreservados, decidirEnvioFotos, filtroAplicacao, ROTULOS, AVISO_FOTOS_PROCESSANDO, type Contexto, type Diferenca } from "./regras.ts";
 import { resolverProduto, codigosBling } from "./resolver.ts";
 import { fonteComInner, innersEmLote } from "./inner.ts";
-import { fotosEmLote, fotosParaBling } from "../_shared/bling/fotos-produto.ts";
+import { fotosEmLote, fotosParaBling, assinaturaFotos, assinaturasDonoBling, gravarDonoFotosBling } from "../_shared/bling/fotos-produto.ts";
 import { portaCronPermite } from "./porta.ts";
 import { criarRitmo, emParalelo } from "./ritmo.ts";
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-const Body = z.object({ acao: z.enum(["diff", "aplicar", "automatico", "consultar", "previa", "corrigir", "incremental"]).default("diff"), execucao_id: z.string().uuid().optional(), skus: z.array(z.string().min(1).max(255)).max(1000).optional(), campos: z.array(z.string().min(1).max(255)).max(100).optional() });
+const Body = z.object({ acao: z.enum(["diff", "aplicar", "automatico", "consultar", "previa", "corrigir", "incremental", "fotos_auto"]).default("diff"), execucao_id: z.string().uuid().optional(), skus: z.array(z.string().min(1).max(255)).max(1000).optional(), campos: z.array(z.string().min(1).max(255)).max(100).optional() });
 const msg = (e: unknown) => {
   if (e instanceof BlingHttpError) { try { const b = JSON.parse(e.corpo); return `Bling ${e.status}: ${b.error?.message ?? b.message ?? e.message}`; } catch { return e.message; } }
   return e instanceof Error ? e.message : String(e);
@@ -45,14 +47,14 @@ Deno.serve(async (req) => {
   let usuarioId: string | null = null;
   if (segredoRecebido) {
     if (segredoRecebido !== segredo) return json({ ok: false, erro: "x-cron-secret inválido." }, 401);
-    if (!portaCronPermite(body)) return json({ ok: false, erro: "Pela porta x-cron-secret só é permitido diff com execucao_id ou incremental." }, 403);
+    if (!portaCronPermite(body)) return json({ ok: false, erro: "Pela porta x-cron-secret só é permitido diff com execucao_id, incremental ou fotos_auto." }, 403);
   } else {
     const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
     if (!token) return json({ ok: false, erro: "Sessão necessária." }, 401);
     const { data: auth, error: authErr } = await sb.auth.getUser(token);
     if (authErr || !auth.user) return json({ ok: false, erro: "Sessão inválida." }, 401);
     usuarioId = auth.user.id;
-    const slug = body.acao === "diff" || body.acao === "incremental" ? "acao.varrer_bling" : "acao.produto_corrigir_externo";
+    const slug = body.acao === "diff" || body.acao === "incremental" || body.acao === "fotos_auto" ? "acao.varrer_bling" : "acao.produto_corrigir_externo";
     const { data: pode, error: permErr } = await sb.rpc("usuario_tem_acao", { p_slug: slug, p_user_id: usuarioId });
     if (permErr) return json({ ok: false, erro: permErr.message }, 500);
     if (!pode) return json({ ok: false, erro: `Sem permissão (${slug}).` }, 403);
@@ -61,9 +63,10 @@ Deno.serve(async (req) => {
   const check = (r: { error?: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); };
   let execucaoId = body.execucao_id;
   try {
-    const configR = await sb.from("bling_produto_sync_config").select("id,escrita_habilitada,automatico_habilitado").eq("id", true).single(); check(configR);
+    const configR = await sb.from("bling_produto_sync_config").select("*").eq("id", true).single(); check(configR);
     const config = configR.data; if (!config) throw new Error("Configuração de cadastro ausente.");
-    if (["aplicar", "automatico", "corrigir"].includes(body.acao)) exigirEscrita(config);
+    if (body.acao === "fotos_auto" && config.fotos_auto_habilitado !== true) return json({ ok: true, desligado: true });
+    if (["aplicar", "automatico", "corrigir", "fotos_auto"].includes(body.acao)) exigirEscrita(config);
     if (body.acao === "automatico" && !config.automatico_habilitado) return json({ ok: true, desligado: true });
     const pcdR = await sb.from("produto_campo_destino").select("campo,sobrescreve").eq("sistema", "Bling").eq("ativo", true).eq("na_correcao", true); check(pcdR);
     const { campos, avisos: avisosConfig } = camposDoBanco(pcdR.data ?? []);
@@ -148,6 +151,7 @@ Deno.serve(async (req) => {
           const e2 = await espelho(r.bling_id, depois, true); if (e2) avisos.push(e2);
           if (restantes.length) throw new Error(`Bling não confirmou os campos: ${restantes.map((d) => d.campo).join(", ")}`);
           fiscaisPreservados(r.detalhe, depois, pedidos);
+          if (pedidos.includes("fotos")) { const a = await gravarDonoFotosBling(sb, ficha.cod_cadastro, fonte.fotos ?? [], "corrigir"); if (a) avisos.push(a); }
           await resolverCelulas(sku, camposPedidos ?? pedidos);
           return { sku, bling_id: r.bling_id, status: "ok", aplicados: pedidos, avisos };
         } catch (e) { return { sku, status: "erro", erro: msg(e), avisos }; }
@@ -169,11 +173,15 @@ Deno.serve(async (req) => {
     let fila: any[] = [];
     if (body.acao === "incremental") {
       const todos = async (montar: (de: number, ate: number) => any) => { const out: any[] = []; for (let de = 0; ; de += 1000) { const r = await montar(de, de + 999); check(r); out.push(...(r.data ?? [])); if ((r.data ?? []).length < 1000) break; } return out; };
-      const [ativos, xw, prods] = await Promise.all([
-        todos((a, b) => sb.from("sncf_produtos").select("sku,atualizado_em").eq("ativo", true).order("sku").range(a, b)),
+      const [ativos, xw, prods, midia] = await Promise.all([
+        todos((a, b) => sb.from("sncf_produtos").select("sku,cod_cadastro,atualizado_em").eq("ativo", true).order("sku").range(a, b)),
         todos((a, b) => sb.from("vw_produto_crosswalk").select("sku,bling_id_canonico").not("bling_id_canonico", "is", null).order("sku").range(a, b)),
         todos((a, b) => sb.from("produtos").select("bling_id,detalhe_lido_em,updated_at").not("bling_id", "is", null).order("id").range(a, b)),
+        todos((a, b) => sb.from("produto_midia").select("cod_cadastro,updated_at,espelhado_em").eq("tipo", "foto").eq("origem", "shopify").order("id").range(a, b)),
       ]);
+      // Foto mudou na Shopify depois da última leitura do card: entra na comparação.
+      const fotoMudou = new Map<string, number>();
+      for (const m of midia) { const t = Math.max(m.updated_at ? Date.parse(m.updated_at) : 0, m.espelhado_em ? Date.parse(m.espelhado_em) : 0); if (t > (fotoMudou.get(m.cod_cadastro) ?? 0)) fotoMudou.set(m.cod_cadastro, t); }
       const canon = new Map(xw.map((x: any) => [x.sku, String(x.bling_id_canonico)]));
       const porId = new Map<string, { lido: number | null; upd: number }>();
       for (const p of prods) {
@@ -185,11 +193,16 @@ Deno.serve(async (req) => {
         const id = canon.get(s.sku); if (!id) return false;
         const p = porId.get(id); if (!p || p.lido == null) return true;
         // A própria gravação do espelho mexe em produtos.updated_at segundos depois de detalhe_lido_em: margem de 60 s.
-        return (s.atualizado_em && Date.parse(s.atualizado_em) > p.lido) || p.upd > p.lido + 60000;
+        return (s.atualizado_em && Date.parse(s.atualizado_em) > p.lido) || p.upd > p.lido + 60000 || (fotoMudou.get(s.cod_cadastro) ?? 0) > p.lido;
       }).map((s: any) => s.sku);
       if (!skus.length) return json({ ok: true, vazio: true });
       const inicio = await sb.rpc("fn_bling_produto_sync_iniciar", { p_usuario: usuarioId, p_skus: skus, p_origem: "automatico" }); check(inicio);
       execucaoId = inicio.data;
+    } else if (body.acao === "fotos_auto") {
+      const ex = await sb.from("bling_produto_sync_execucao").select("id").eq("origem", "automatico").in("status", ["comparado", "aplicando"])
+        .gte("criado_em", new Date(Date.now() - 24 * 3600 * 1000).toISOString()).order("criado_em", { ascending: false }).limit(1); check(ex);
+      execucaoId = ex.data?.[0]?.id;
+      if (!execucaoId) return json({ ok: true, vazio: true });
     } else if (!execucaoId) {
       if (body.acao === "aplicar") throw new Error("execucao_id obrigatório para enviar.");
       if (body.acao === "automatico") {
@@ -210,6 +223,7 @@ Deno.serve(async (req) => {
       const cache = new Map((cacheR.data ?? []).map((p: any) => [p.sku, p.bling_produto_id]));
       const inners = await innersEmLote(sb, linhas.map((p) => ({ ...p.fonte, sku: p.sku })));
       const fotosLote = await fotosEmLote(sb, linhas.map((p) => p.fonte?.cod_cadastro));
+      const donos = await assinaturasDonoBling(sb, linhas.map((p) => p.fonte?.cod_cadastro));
       if (linhas.length) await garantirGrupos();
       const t0 = Date.now();
       const feitos = (await emParalelo(linhas, PARALELO, async (p) => {
@@ -218,7 +232,8 @@ Deno.serve(async (req) => {
           const resolvido = await resolverProduto(codigosBling({ ...p.fonte, sku: p.sku }), cache.get(p.sku), p.bling_id, bl.get);
           if (resolvido.detalhe) confirmarCodigo(resolvido.detalhe, codigosBling({ ...p.fonte, sku: p.sku }), resolvido.bling_id);
           const fonte = { ...enriquecerFonte({ ...p.fonte, ...inners.get(p.sku), fotos: fotosLote.get(p.fonte?.cod_cadastro) ?? [] }, faseDestino), resolucao_bling: { ...resolvido.resolucao, unidade_medida: resolvido.detalhe?.dimensoes?.unidadeMedida ?? null } };
-          const itens = resolvido.detalhe ? comparar(fonte, resolvido.detalhe, campos, ctx, { fotosSoSeBlingVazio: true }) : [];
+          const itens = resolvido.detalhe ? comparar(fonte, resolvido.detalhe, campos, ctx, {
+            fotosSoSeBlingVazio: true, assinaturaFotosDono: donos.get(p.fonte?.cod_cadastro) ?? null, assinaturaFotosAtual: await assinaturaFotos(fotosLote.get(p.fonte?.cod_cadastro) ?? []) }) : [];
           return { p, resolvido, fonte, itens, erro: null as string | null };
         } catch (e) { return { p, resolvido: null, fonte: p.fonte, itens: [], erro: msg(e) }; }
       })).filter((x): x is NonNullable<typeof x> => x != null);
@@ -261,7 +276,8 @@ Deno.serve(async (req) => {
     }
     const statusR = await sb.from("bling_produto_sync_execucao").select("status").eq("id", execucaoId).single(); check(statusR);
     if (statusR.data?.status !== "comparado" && statusR.data?.status !== "aplicando") throw new Error("Conclua a comparação antes de enviar.");
-    check(await sb.from("bling_produto_sync_execucao").update({ status: "aplicando" }).eq("id", execucaoId));
+    if (body.acao !== "fotos_auto") check(await sb.from("bling_produto_sync_execucao").update({ status: "aplicando" }).eq("id", execucaoId));
+    const filtro = filtroAplicacao(body.acao, body);
     const emMassa = camposEmMassa(campos);
     if (body.acao === "aplicar") {
       // Envio em massa: só campos com produto_campo_destino.sobrescreve = true; o resto sai da fila com motivo.
@@ -270,15 +286,15 @@ Deno.serve(async (req) => {
       check(await q);
     }
     let pendentesQ = sb.from("bling_produto_sync_item").select("*").eq("execucao_id", execucaoId).eq("status", "pendente");
-    if (body.skus !== undefined) pendentesQ = pendentesQ.in("sku", body.skus);
-    if (body.campos !== undefined) pendentesQ = pendentesQ.in("campo", body.campos);
+    if (filtro.skus !== undefined) pendentesQ = pendentesQ.in("sku", filtro.skus);
+    if (filtro.campos !== undefined) pendentesQ = pendentesQ.in("campo", filtro.campos);
     const pendentes = await pendentesQ.order("sku").limit(220); check(pendentes);
     const skus = [...new Set((pendentes.data ?? []).map((i: any) => i.sku))].slice(0, 20);
     if (skus.length) await garantirGrupos();
     const resultados: any[] = [];
     for (const sku of skus) {
       if (Date.now() - inicioMs > ORCAMENTO_MS) break;
-      const itens = (pendentes.data ?? []).filter((i: any) => i.sku === sku && dentroDoFiltro(i, body));
+      const itens = (pendentes.data ?? []).filter((i: any) => i.sku === sku && dentroDoFiltro(i, filtro));
       if (!itens.length) continue;
       let camposSelecionados = itens.map((i: any) => i.campo);
       try {
@@ -296,13 +312,15 @@ Deno.serve(async (req) => {
         const codigos = codigosBling(fonteR.data);
         const atual = (await bl.get(`/produtos/${encodeURIComponent(blingId)}`))?.data;
         confirmarCodigo(atual, codigos, blingId);
-        const decisaoFotos = decidirEnvioFotos(body.acao, atual);
+        const donoFotos = camposSelecionados.includes("fotos") && fonteR.data.cod_cadastro ? (await assinaturasDonoBling(sb, [fonteR.data.cod_cadastro])).get(fonteR.data.cod_cadastro) ?? null : null;
+        const decisaoFotos = decidirEnvioFotos(body.acao, atual, donoFotos != null);
+        const opcoesFotos = donoFotos != null ? { assinaturaFotosDono: donoFotos, assinaturaFotosAtual: await assinaturaFotos(fonte.fotos ?? []) } : {};
         if (camposSelecionados.includes("fotos") && decisaoFotos.status === "ignorado") {
           check(await sb.from("bling_produto_sync_item").update({ status: "ignorado", erro: decisaoFotos.erro, atualizado_em: agora() })
             .eq("execucao_id", execucaoId).eq("sku", sku).eq("campo", "fotos").eq("status", "pendente"));
           camposSelecionados = camposSelecionados.filter((c: string) => c !== "fotos");
         }
-        const frescas = comparar(fonte, atual, campos, ctx);
+        const frescas = comparar(fonte, atual, campos, ctx, opcoesFotos);
         const aplicar = frescas.filter((d) => camposSelecionados.includes(d.campo));
         const patch = montarPatch(aplicar, fonte, ctx, atual);
         let detalhe: any = atual;
@@ -318,6 +336,7 @@ Deno.serve(async (req) => {
         for (const a of avisosFotos) console.warn("Confirmação Bling:", sku, a);
         if (restantesBling.length) throw new Error(`Bling não confirmou os campos: ${restantesBling.map((i) => i.campo).join(", ")}`);
         fiscaisPreservados(atual, detalhe, camposSelecionados);
+        if (aplicar.some((d) => d.campo === "fotos") && patch.midia) { const a = await gravarDonoFotosBling(sb, fonteR.data.cod_cadastro, fonte.fotos ?? [], body.acao); if (a) console.warn(a, sku); }
         const espelhoAviso = await espelho(blingId, detalhe, true);
         if (espelhoAviso) console.warn("Espelho Bling:", sku, espelhoAviso);
         if (camposSelecionados.length) check(await sb.from("bling_produto_sync_item").update({ status: "aplicado", erro: null, atualizado_em: agora() }).eq("execucao_id", execucaoId).eq("sku", sku).eq("status", "pendente").in("campo", camposSelecionados));
@@ -336,6 +355,19 @@ Deno.serve(async (req) => {
     }
     const resumoR = await sb.rpc("fn_bling_produto_sync_resumo", { p_execucao: execucaoId }); check(resumoR);
     if (!resumoR.data.pendentes) check(await sb.from("bling_produto_sync_execucao").update({ status: "concluido", concluido_em: agora() }).eq("id", execucaoId));
+    if (body.acao === "fotos_auto") {
+      const restam = await sb.from("bling_produto_sync_item").select("campo", { count: "exact", head: true }).eq("execucao_id", execucaoId).eq("campo", "fotos").eq("status", "pendente"); check(restam);
+      if (restam.count && resultados.length) {
+        const lib = await sb.rpc("fn_bling_produto_sync_lease", { p_token: lease, p_liberar: true }); check(lib);
+        locked = false;
+        EdgeRuntime.waitUntil(fetch(`${url}/functions/v1/bling-produto-sync`, {
+          method: "POST", headers: { "Content-Type": "application/json", "x-cron-secret": String(segredo), Authorization: `Bearer ${key}` },
+          body: JSON.stringify({ acao: "fotos_auto" }),
+        }).then(async (r) => { const t = await r.text(); if (!r.ok) console.error("Continuação fotos_auto falhou:", r.status, t); })
+          .catch((e) => console.error("Continuação fotos_auto falhou:", msg(e))));
+      }
+      return json({ ok: true, execucao_id: execucaoId, fotos_pendentes: restam.count ?? 0, resultados });
+    }
     return json({ ok: true, execucao_id: execucaoId, concluido: !resumoR.data.pendentes, resumo: resumoR.data, resultados });
   } catch (e) { return json({ ok: false, erro: msg(e), execucao_id: execucaoId }, 500); }
   finally { if (locked) { const r = await sb.rpc("fn_bling_produto_sync_lease", { p_token: lease, p_liberar: true }); if (r.error) console.error("Liberar trava:", r.error.message); } }

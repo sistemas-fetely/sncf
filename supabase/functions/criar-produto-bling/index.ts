@@ -8,7 +8,7 @@
 // Repositório de Mídia · F3 (mapa-repositorio-midia-v1, 28/11/2026): com o campo fotos ativo e na_criacao em
 // produto_campo_destino (Bling), as fotos de produto_midia vão em midia.imagens.imagensURL (campo de escrita da API v3); sem foto, o campo é omitido.
 
-import { fotosEmLote } from "../_shared/bling/fotos-produto.ts";
+import { fotosEmLote, gravarDonoFotosBling } from "../_shared/bling/fotos-produto.ts";
 import { resolverProdutoBling } from "../_shared/bling/resolver-produto.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { carregarFaseDestino, situacaoPelaFase, FaseSemRegra, grupoTributarioDaFicha, carregarGruposBling } from "../_shared/bling/montar-valores-produto.ts";
@@ -201,7 +201,7 @@ serve(async (req) => {
       destPendPorSku.set(r.sku, lista);
     }
 
-    const criar: { sku: string; payload: any; grupo: string }[] = [];
+    const criar: { sku: string; payload: any; grupo: string; cod_cadastro: string; fotos: string[] }[] = [];
 
 
     const faseDestino = await carregarFaseDestino(supabase, "Bling");
@@ -285,7 +285,7 @@ serve(async (req) => {
       };
       const fotos = fotosPorCod.get(f.cod_cadastro) ?? [];
       if (fotos.length) payload.midia = { imagens: { imagensURL: fotos.map((link) => ({ link })) } };
-      criar.push({ sku, payload, grupo });
+      criar.push({ sku, payload, grupo, cod_cadastro: f.cod_cadastro, fotos });
     }
 
     if (!executar) {
@@ -394,6 +394,8 @@ serve(async (req) => {
       // F3 passo E: a edge NÃO grava mais origem_fisc (nem nenhum campo de cadastro)
       // em `sncf_produtos` — o espelho é cópia do FOP; a origem fiscal vai só ao Bling.
 
+      // Opção 1 (01/12/2026): foto enviada no nascimento (POST confirmado com id) torna o SNCF dono; falha só avisa.
+      if (payload.midia) { const aviso = await gravarDonoFotosBling(supabase as any, criar[i].cod_cadastro, criar[i].fotos, "criar-produto-bling"); if (aviso) console.warn(`[criar-produto-bling] ${sku}: ${aviso}`); }
       criados.push({ sku, bling_id: String(blingId) });
       console.log(`[criar-produto-bling] ${sku}: criado no Bling (id ${blingId})`);
     }

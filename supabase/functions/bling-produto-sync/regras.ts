@@ -81,12 +81,20 @@ export function fotosDoBling(bling: Record<string, any>): string[] {
 export const contagemFotosBling = (bling: Record<string, any>) => fotosDoBling(bling).length;
 export const ERRO_FOTOS_MASSA = "Bling já tem fotos — envio em massa só preenche produto vazio; corrigir um a um.";
 /** Regra Flávio (28/11/2026): decidir pelo GET fresco, nunca pela foto da comparação. */
-export function decidirEnvioFotos(acao: string, atual: Record<string, any>): { status: "enviar" | "ignorado"; erro: string | null } {
-  const ignorar = (acao === "aplicar" || acao === "automatico") && contagemFotosBling(atual) > 0;
+// Regra Flávio (01/12/2026, opção 1): produto dono SNCF (produto_midia_envio canal bling, lido na hora) é reenviado mesmo com fotos no Bling.
+export const ACOES_MASSA_FOTOS = new Set(["aplicar", "automatico", "fotos_auto"]);
+export function decidirEnvioFotos(acao: string, atual: Record<string, any>, donoSncf = false): { status: "enviar" | "ignorado"; erro: string | null } {
+  const ignorar = ACOES_MASSA_FOTOS.has(acao) && contagemFotosBling(atual) > 0 && !donoSncf;
   return ignorar ? { status: "ignorado", erro: ERRO_FOTOS_MASSA } : { status: "enviar", erro: null };
 }
 export const resumoFotos = (l: string[]) => l.length ? `${l.length} foto${l.length > 1 ? "s" : ""} · ${l[0]}` : "sem fotos";
-export type OpcoesComparacao = { fotosSoSeBlingVazio?: boolean };
+/** assinaturaFotosDono: assinatura guardada em produto_midia_envio (null/undefined = não é dono);
+ *  assinaturaFotosAtual: assinaturaFotos(lista atual do SNCF). Dono com assinatura diferente = diferença. */
+export type OpcoesComparacao = { fotosSoSeBlingVazio?: boolean; assinaturaFotosDono?: string | null; assinaturaFotosAtual?: string };
+/** fotos_auto aplica só o campo fotos; demais itens continuam pendentes para o humano. */
+export function filtroAplicacao(acao: string, body: FiltroAplicacao): FiltroAplicacao {
+  return acao === "fotos_auto" ? { skus: body.skus, campos: ["fotos"] } : { skus: body.skus, campos: body.campos };
+}
 export function comparar(fonte: Record<string, any>, bling: Record<string, any>, campos: Campo[], ctx: Contexto = {}, opcoes: OpcoesComparacao = {}): Diferenca[] {
   const diferencas = campos.flatMap((c): Diferenca[] => {
     if (!DESTINOS.has(c.destino)) throw new Error(`Campo fora do motor: ${c.destino}`);
@@ -98,6 +106,8 @@ export function comparar(fonte: Record<string, any>, bling: Record<string, any>,
       const sncf = linksFotos(fonte.fotos);
       if (!sncf.length) return []; // SNCF sem foto: nunca apaga foto do Bling.
       const atual = fotosDoBling(bling);
+      const dif = [{ campo: c.campo, destino: c.destino, valor_sncf: resumoFotos(sncf), valor_bling: resumoFotos(atual) }];
+      if (opcoes.assinaturaFotosDono && opcoes.assinaturaFotosAtual && opcoes.assinaturaFotosDono !== opcoes.assinaturaFotosAtual) return dif;
       if (opcoes.fotosSoSeBlingVazio && atual.length > 0) return [];
       // Por quantidade: o Bling reescreve os links, então links diferentes com a mesma quantidade não são diferença.
       return sncf.length === atual.length ? [] : [{ campo: c.campo, destino: c.destino, valor_sncf: resumoFotos(sncf), valor_bling: resumoFotos(atual) }];
