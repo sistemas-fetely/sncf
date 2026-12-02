@@ -188,7 +188,7 @@ function FunilStepper({ d, etapas, prazoPostagem }: { d: Funil; etapas: Etapa[];
                 : "border-border bg-muted",
               ehAtual && !alerta && "ring-2 ring-primary ring-offset-2 ring-offset-background")} />
             <span className={cn("mt-1.5 line-clamp-2 px-0.5 text-[11px] leading-tight sm:text-xs",
-              alerta ? "font-semibold text-destructive" : ehAtual ? "font-semibold text-foreground" : feito ? "text-foreground" : "text-muted-foreground")}>{e.rotulo}</span>
+              alerta ? "font-medium text-destructive" : ehAtual ? "font-medium text-foreground" : feito ? "text-foreground" : "text-muted-foreground")}>{e.rotulo}</span>
             {data && <span className="text-[10px] text-muted-foreground">{fmtDiaMes(data)}</span>}
           </li>
         );
