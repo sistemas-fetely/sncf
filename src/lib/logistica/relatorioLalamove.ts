@@ -106,6 +106,12 @@ const COMPONENTES: { chave: string; re: RegExp; sinal: "custo" | "desconto" | "l
   { chave: "booking_fee", re: /^BOOKING FEE/, sinal: "custo" },
   { chave: "time_fee", re: /^(TIME FEE|WAITING)/, sinal: "custo" },
   { chave: "cancellation_fee", re: /^CANCEL+ATION FEE/, sinal: "custo" },
+  { chave: "special_service", re: /^SPECIAL SERVICE/, sinal: "custo" },
+  { chave: "premium_fee", re: /^PREMIUM FEE/, sinal: "custo" },
+  { chave: "large_package_fee", re: /^LARGE PACKAGE/, sinal: "custo" },
+  { chave: "vehicle_spec_fee", re: /^VEHICLE SPECIFICATION/, sinal: "custo" },
+  { chave: "goods_protection", re: /GOODS PROTECTION/, sinal: "custo" },
+  { chave: "user_fee", re: /^USER'?S FEE/, sinal: "custo" },
 ];
 
 const CAMPOS: Record<string, RegExp> = {
@@ -115,13 +121,13 @@ const CAMPOS: Record<string, RegExp> = {
   coleta: /^PICK ?UP (TIME|DATE)/,
   concluida: /^(COMPLET(ED|ION) (TIME|DATE|AT)|DELIVERED (TIME|AT))/,
   cancelada: /^CANCEL+ED (TIME|DATE|AT)/,
-  veiculo: /^(VEHICLE|SERVICE TYPE)/,
-  cidade: /^CITY$/,
-  origem: /^(PICK ?UP (ADDRESS|LOCATION)|ORIGIN|STOP 1|FROM)/,
-  destino: /^(DROP ?OFF (ADDRESS|LOCATION)|DESTINATION|STOP 2|TO)$|^DROP ?OFF/,
+  veiculo: /^(SERVICE TYPE|VEHICLE( TYPE)?)$/,
+  cidade: /^(ORDER )?CITY$/,
+  origem: /^(PICK[- ]?UP (ADDRESS(ES)?|LOCATIONS?)|ORIGIN|STOP 1|FROM)/,
+  destino: /^(DROP[- ]?OFF (ADDRESS(ES)?|LOCATIONS?)|DESTINATION|STOP 2|TO)$|^DROP[- ]?OFF|^MID[- ]?STOP ?\/ ?DROP[- ]?OFF/,
   distancia: /^(DISTANCE|TOTAL DISTANCE)/,
   paradas: /^(NUMBER OF STOPS|NO\.? OF STOPS|STOPS|TOTAL STOPS)/,
-  total: /^(TOTAL (PRICE|AMOUNT|FEE|COST)|ORDER AMOUNT|TOTAL)/,
+  total: /^(FINAL CHARGE|TOTAL (PRICE|AMOUNT|FEE|COST)|ORDER AMOUNT|TOTAL)/,
   remark: /REMARK/,
 };
 
@@ -154,6 +160,7 @@ export function lerRelatorioLalamove(linhas: Celula[][]): RelatorioLido {
   const comps: { chave: string; i: number; sinal: string }[] = [];
   cab.forEach((h, i) => {
     if (Object.values(col).includes(i) && i !== col.total) return;
+    if (/^SPECIAL REQUESTS? ITEMS?$/.test(h)) return; // texto (itens pedidos), não é valor
     if (/^SPECIAL REQUEST/.test(h)) {
       const sufixo = h.replace(/^SPECIAL REQUESTS?/, "").replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "").toLowerCase();
       comps.push({ chave: sufixo ? `special_request_${sufixo}` : "special_request", i, sinal: "custo" });
@@ -162,6 +169,8 @@ export function lerRelatorioLalamove(linhas: Celula[][]): RelatorioLido {
     const c = COMPONENTES.find((x) => x.re.test(h));
     if (c && i !== col.total) comps.push({ chave: c.chave, i, sinal: c.sinal });
   });
+  // Relatório real ("FINAL CHARGE"): custo vem negativo, desconto positivo.
+  const custoNegativo = col.total != null && /^FINAL CHARGE/.test(cab[col.total]);
   for (const obrig of ["codigo", "status", "criada", "total"]) {
     if (col[obrig] == null) erros.push(`Coluna obrigatória não encontrada: ${obrig}.`);
   }
@@ -183,7 +192,7 @@ export function lerRelatorioLalamove(linhas: Celula[][]): RelatorioLido {
     for (const c of comps) {
       const v = lerNumero(l[c.i]);
       if (v == null || v === 0) continue;
-      const val = c.sinal === "desconto" ? -Math.abs(v) : c.sinal === "custo" ? Math.abs(v) : v;
+      const val = c.sinal === "desconto" ? -Math.abs(v) : c.sinal === "custo" ? Math.abs(v) : custoNegativo ? -v : v;
       componentes[c.chave] = Math.round(((componentes[c.chave] ?? 0) + val) * 100) / 100;
     }
     const destino = col.destino != null ? texto(l[col.destino]) : null;

@@ -70,3 +70,52 @@ describe("separarNovas (idempotência)", () => {
     expect(separarNovas(corridas, corridas.map((c) => c.codigo_externo))).toEqual({ novas: 0, existentes: 2 });
   });
 });
+
+describe("lerRelatorioLalamove — formato real (aba Brazil)", () => {
+  const CAB_REAL = ["ORDER ID", "ORDER STATUS", "CURRENCY", "FINAL CHARGE", "BUSINESS WALLET", "ONLINE PAYMENT", "CASH",
+    "USER", "USER ID", "CREATED TIME", "PICKUP TIME", "COMPLETED TIME", "CANCELED TIME", "REFUND DATE", "SERVICE TYPE",
+    "ORDER CITY", "ORDER PATH", "PICK-UP ADDRESSES", "MID-STOP / DROP-OFF ADDRESS", "DISTANCE (KM)", "NUMBER OF STOPS",
+    "SPECIAL REQUEST ITEM", "ORDER REMARK", "ORDER CONTACT", "DRIVER ID", "DELIVERY FEE", "STARTING PRICE",
+    "EXTRA MILEAGE PRICE", "SPECIAL REQUEST", "SPECIAL SERVICE", "PREMIUM FEE", "LARGE PACKAGE FEE", "COUPON",
+    "PRIORITY FEE", "SURCHARGE FEE", "SAVER DISCOUNT", "ADD ON FEE", "ADDITIONAL STOP FEE", "VEHICLE SPECIFICATION",
+    "PRICE ADJUSTMENT BY CS", "BOOKING FEE", "PREMIUM GOODS PROTECTION", "USER'S FEE", "TIME FEE", "CANCELLATION FEE"];
+  const linha = (vals: Record<string, Celula>) => CAB_REAL.map((h) => vals[h] ?? "");
+  const arquivo = (): Celula[][] => [
+    ["Lalamove Business"], ["Account", "Fetely"], ["Date Range", "2026-11-01 - 2026-11-30"], [], [], [], [], [], [],
+    CAB_REAL,
+    linha({ "ORDER ID": "3624379405964636512", "ORDER STATUS": "COMPLETED", CURRENCY: "BRL", "FINAL CHARGE": "-40.49",
+      "CREATED TIME": "2026-11-08 14:14:24", "PICKUP TIME": "2026-11-08 14:40:00", "COMPLETED TIME": "2026-11-08 15:20:00",
+      "SERVICE TYPE": "Car Hatchback", "ORDER CITY": "São Paulo", "ORDER PATH": "A → B",
+      "PICK-UP ADDRESSES": "Rua Exemplo, 100, Centro, São Paulo, SP, 01001,000, Brasil",
+      "MID-STOP / DROP-OFF ADDRESS": "Av. Fictícia, 275 , apto 143 , Vila Teste, São Paulo , SP, 05311,000, Brasil",
+      "DISTANCE (KM)": "12.3", "NUMBER OF STOPS": "1", "SPECIAL REQUEST ITEM": "Ajuda para carregar",
+      "ORDER CONTACT": "Fulano", "DELIVERY FEE": "-47.63", COUPON: "7.14" }),
+    linha({ "ORDER ID": "3624379405964636999", "ORDER STATUS": "COMPLETED", "FINAL CHARGE": "-30.00",
+      "CREATED TIME": "2026-11-10 09:00:00", "SERVICE TYPE": "Motorcycle",
+      "PICK-UP ADDRESSES": "Rua Exemplo, 100", "MID-STOP / DROP-OFF ADDRESS": "Rua B, 10, SP, 04516-010",
+      "DELIVERY FEE": "-25.00", "PRIORITY FEE": "-5.00" }),
+    [],
+    ["Data in blue cells are premium features..."],
+  ];
+
+  it("lê período, corridas, sinais, CEP e ignora rodapé e texto", () => {
+    const r = lerRelatorioLalamove(arquivo());
+    expect(r.erros).toEqual([]);
+    expect(r.periodo).toEqual({ ini: "2026-11-01", fim: "2026-11-30" });
+    expect(r.corridas).toHaveLength(2);
+    expect(r.ignoradas.map((i) => i.motivo)).toEqual(["rodapé/sem código"]);
+    const [a, b] = r.corridas;
+    expect(a.codigo_externo).toBe("3624379405964636512");
+    expect(a.valor_total).toBe(40.49);
+    expect(a.componentes).toEqual({ delivery_fee: 47.63, coupon: -7.14 });
+    expect(a.destino_cep).toBe("05311000");
+    expect(a.veiculo).toBe("Car Hatchback");
+    expect(a.cidade).toBe("São Paulo");
+    expect(a.origem_endereco).toContain("Rua Exemplo");
+    const soma = (c: Record<string, number>) => Object.values(c).reduce((s, v) => s + v, 0);
+    expect(soma(a.componentes)).toBeCloseTo(a.valor_total, 2);
+    expect(b.componentes).toEqual({ delivery_fee: 25, priority_fee: 5 });
+    expect(soma(b.componentes)).toBeCloseTo(b.valor_total, 2);
+    expect(b.destino_cep).toBe("04516010");
+  });
+});
