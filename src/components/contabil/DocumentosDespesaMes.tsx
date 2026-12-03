@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Pencil, Plus, Upload } from "lucide-react";
+import { Ban, Download, Pencil, Plus, Trash2, Undo2, Upload } from "lucide-react";
+import { useNomesUsuarios } from "@/hooks/useReportes";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -13,9 +14,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { usePermissaoAcao } from "@/hooks/usePermissaoAcao";
 import { nomeSeguro, sha256Hex, baixarOriginalComoArquivo } from "@/lib/contabil/arquivoOriginal";
 import { rawMessage } from "@/lib/format-error";
-import { statusDocumentoEsperado, type DocDespesa, type TipoDespesa } from "@/lib/contabil/documentosDespesa";
+import { statusDocumentoEsperado, type DocDespesa, type SemOcorrenciaDespesa, type TipoDespesa } from "@/lib/contabil/documentosDespesa";
 
-const PASTAS = [{ v: "consumo", r: "Consumo (energia, água, telefone)" }, { v: "aluguel", r: "Aluguel (contrato e recibos)" }, { v: "cupons", r: "Cupons fiscais" }, { v: "outros", r: "Outros" }];
+const PASTAS = [{ v: "consumo", r: "Consumo (energia, água, telefone)" }, { v: "aluguel", r: "Aluguel (contrato e recibos)" }, { v: "cupons", r: "Cupons fiscais" }, { v: "outros", r: "Outros" }, { v: "cce", r: "Cartas de correção (NFs de saída)" }];
 const PERIODOS = [{ v: "mensal", r: "Todo mês" }, { v: "contrato_vigente", r: "Uma vez enquanto vigente (contrato)" }];
 const vazio = { id: null as string | null, nome: "", pasta: "consumo", periodicidade: "mensal", local: "", ativo: true };
 
@@ -24,14 +25,16 @@ export function useDocumentosDespesa(competencia: string | null) {
     queryKey: ["contabil-documentos-despesa", competencia], enabled: !!competencia,
     queryFn: async () => {
       if (!competencia) throw new Error("Selecione uma competência");
-      const [tipos, docs] = await Promise.all([
+      const [tipos, docs, sem] = await Promise.all([
         supabase.from("contabil_documento_despesa_tipo").select("*").order("nome"),
         supabase.from("contabil_documento_despesa").select("*").eq("vigente", true).lte("competencia", competencia).order("enviado_em", { ascending: false }),
+        supabase.from("contabil_documento_despesa_sem_ocorrencia").select("tipo_id,competencia,declarado_por,declarado_em").eq("vigente", true).eq("competencia", competencia),
       ]);
+      if (sem.error) throw sem.error;
       if (tipos.error) throw tipos.error; if (docs.error) throw docs.error;
       const ds = (docs.data ?? []) as DocDespesa[];
       return {
-        tipos: ((tipos.data ?? []) as TipoDespesa[]).map((t) => ({ ...t, ...statusDocumentoEsperado(t, ds, competencia) })),
+        tipos: ((tipos.data ?? []) as TipoDespesa[]).map((t) => ({ ...t, ...statusDocumentoEsperado(t, ds, competencia, (sem.data ?? []) as SemOcorrenciaDespesa[]) })),
         avulsos: ds.filter((d) => !d.tipo_id && d.competencia === competencia && d.pasta !== "pagamentos"),
       };
     },
@@ -60,7 +63,7 @@ export function DocumentosDespesaMes({ competencia }: { competencia: string }) {
     onError: (e) => toast.error(rawMessage(e), { duration: Infinity, closeButton: true }),
   });
   const enviar = useMutation({
-    mutationFn: async ({ file, tipo, pasta, descricao }: { file: File; tipo: string | null; pasta: string; descricao?: string }) => {
+    mutationFn: async ({ file, tipo, pasta, descricao }: { file: File; tipo: string | null; pasta: string; descricao?: string; silencioso?: boolean }) => {
       const hash = await sha256Hex(await file.arrayBuffer());
       const path = `despesas/${competencia.slice(0, 7)}/${pasta}/${crypto.randomUUID()}-${nomeSeguro(file.name)}`;
       const { error: up } = await supabase.storage.from("contabil").upload(path, file, { upsert: false });
@@ -68,9 +71,41 @@ export function DocumentosDespesaMes({ competencia }: { competencia: string }) {
       const { error } = await supabase.rpc("fn_contabil_documento_despesa_guardar", { p_competencia: competencia, p_tipo_id: tipo ?? undefined, p_pasta: pasta, p_storage_path: path, p_nome: file.name, p_sha256: hash, p_bytes: file.size, p_descricao: descricao });
       if (error) throw new Error(`Arquivo guardado, mas registro falhou: ${error.message}`);
     },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["contabil-documentos-despesa"] }); setAvulso(null); toast.success("Documento guardado"); },
+    onSuccess: async (_d, v) => { await qc.invalidateQueries({ queryKey: ["contabil-documentos-despesa"] }); if (!v.silencioso) { setAvulso(null); toast.success("Documento guardado"); } },
+    onError: (e, v) => { if (!v.silencioso) toast.error(rawMessage(e), { duration: Infinity, closeButton: true }); },
+  });
+
+  const nomes = useNomesUsuarios();
+  const enviarVarios = useMutation({
+    mutationFn: async ({ files, tipo, pasta }: { files: File[]; tipo: string; pasta: string }) => {
+      const erros: string[] = []; let ok = 0;
+      for (const file of files) {
+        try { await enviar.mutateAsync({ file, tipo, pasta, silencioso: true }); ok++; }
+        catch (e) { erros.push(`${file.name}: ${rawMessage(e)}`); }
+      }
+      if (erros.length) throw new Error(`${ok} de ${files.length} guardado(s). Falharam: ${erros.join(" · ")}`);
+      return ok;
+    },
+    onSuccess: (n) => toast.success(`${n} arquivo(s) guardado(s)`),
     onError: (e) => toast.error(rawMessage(e), { duration: Infinity, closeButton: true }),
   });
+  const semOcorrencia = useMutation({
+    mutationFn: async ({ tipo, desfazer }: { tipo: string; desfazer: boolean }) => {
+      const { error } = await supabase.rpc("fn_contabil_documento_despesa_sem_ocorrencia", { p_competencia: competencia, p_tipo_id: tipo, p_desfazer: desfazer });
+      if (error) throw error;
+    },
+    onSuccess: async (_d, v) => { await qc.invalidateQueries({ queryKey: ["contabil-documentos-despesa"] }); toast.success(v.desfazer ? "Declaração desfeita" : "Registrado: não houve no mês"); },
+    onError: (e) => toast.error(rawMessage(e), { duration: Infinity, closeButton: true }),
+  });
+  const remover = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.rpc("fn_contabil_documento_despesa_remover", { p_id: id });
+      if (error) throw error;
+    },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["contabil-documentos-despesa"] }); toast.success("Arquivo removido do pacote"); },
+    onError: (e) => toast.error(rawMessage(e), { duration: Infinity, closeButton: true }),
+  });
+  const fmtData = (iso?: string) => iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "";
 
   const ativos = q.data?.tipos.filter((t) => t.ativo && t.pasta !== "pagamentos") ?? [];
   const inativos = q.data?.tipos.filter((t) => !t.ativo && t.pasta !== "pagamentos") ?? [];
@@ -87,6 +122,29 @@ export function DocumentosDespesaMes({ competencia }: { competencia: string }) {
         <>
           {!ativos.length && <div className="rounded-lg border bg-card p-4 text-sm text-muted-foreground shadow-sm">Cadastre os documentos esperados do mês.</div>}
           {ativos.length > 0 && <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{ativos.map((t) => (
+            t.multiplos_arquivos ? (
+            <article key={t.id} aria-label={t.nome} className="min-w-0 rounded-lg border bg-card p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-medium">{t.nome}</h3>
+                <Selo estado={t.arquivos.length ? "success" : t.semOcorrencia ? "info" : "warning"}>{t.arquivos.length ? `${t.arquivos.length} arquivo${t.arquivos.length === 1 ? "" : "s"}` : t.semOcorrencia ? "Não houve no mês" : "Falta"}</Selo></div>
+              <p className="mt-1 text-xs text-muted-foreground">{PASTAS.find((p) => p.v === t.pasta)?.r}{t.local ? ` · ${t.local}` : ""} · vários arquivos por mês</p>
+              {t.semOcorrencia && <p className="mt-2 text-xs text-muted-foreground">Declarado por {nomes.data?.[t.semOcorrencia.declarado_por] ?? "—"} em {fmtData(t.semOcorrencia.declarado_em)}</p>}
+              {t.arquivos.length > 0 && <ul className="mt-2 space-y-1 text-xs">{t.arquivos.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center gap-x-2">
+                  <span className="min-w-0 flex-1 truncate" title={d.nome_arquivo}>{d.nome_arquivo}</span>
+                  <span className="text-muted-foreground">{nomes.data?.[d.enviado_por ?? ""] ?? "—"} · {fmtData(d.enviado_em)}</span>
+                  <Button size="sm" variant="ghost" aria-label={`Baixar ${d.nome_arquivo}`} onClick={() => baixar(d.storage_path, d.nome_arquivo)}><Download className="h-4 w-4" /></Button>
+                  <Button size="sm" variant="ghost" aria-label={`Remover ${d.nome_arquivo}`} disabled={!podeEnviar || remover.isPending} onClick={() => { if (window.confirm(`Remover "${d.nome_arquivo}" do pacote do mês?`)) remover.mutate(d.id); }}><Trash2 className="h-4 w-4" /></Button>
+                </li>))}</ul>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" disabled={!podeEnviar || enviarVarios.isPending} onClick={() => { setAlvo(t.id); document.getElementById(`desp-${t.id}`)?.click(); }}><Upload className="mr-1.5 h-4 w-4" />{enviarVarios.isPending && alvo === t.id ? "Guardando…" : "Enviar arquivos"}</Button>
+                <input id={`desp-${t.id}`} aria-label={`Enviar arquivos ${t.nome}`} type="file" multiple accept=".pdf,.xml,application/pdf,application/xml,text/xml" className="hidden" onChange={(ev) => { const fs = Array.from(ev.target.files ?? []); if (fs.length) enviarVarios.mutate({ files: fs, tipo: t.id, pasta: t.pasta }); ev.target.value = ""; }} />
+                {t.semOcorrencia
+                  ? <Button size="sm" variant="ghost" disabled={!podeEnviar || semOcorrencia.isPending} onClick={() => semOcorrencia.mutate({ tipo: t.id, desfazer: true })}><Undo2 className="mr-1.5 h-4 w-4" />Desfazer "não houve"</Button>
+                  : <Button size="sm" variant="ghost" disabled={!podeEnviar || semOcorrencia.isPending || t.arquivos.length > 0} onClick={() => semOcorrencia.mutate({ tipo: t.id, desfazer: false })}><Ban className="mr-1.5 h-4 w-4" />Não houve no mês</Button>}
+                <Button size="sm" variant="ghost" disabled={!podeEditar} aria-label={`Editar ${t.nome}`} onClick={() => setForm({ id: t.id, nome: t.nome, pasta: t.pasta, periodicidade: t.periodicidade, local: t.local ?? "", ativo: t.ativo })}><Pencil className="h-4 w-4" /></Button>
+              </div>
+            </article>
+            ) : (
             <article key={t.id} aria-label={t.nome} className="min-w-0 rounded-lg border bg-card p-4 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-medium">{t.nome}</h3><Selo estado={t.enviado ? "success" : "warning"}>{t.enviado ? "Enviado" : "Falta"}</Selo></div>
               <p className="mt-1 text-xs text-muted-foreground">{PASTAS.find((p) => p.v === t.pasta)?.r}{t.local ? ` · ${t.local}` : ""} · {PERIODOS.find((p) => p.v === t.periodicidade)?.r}</p>
@@ -98,6 +156,7 @@ export function DocumentosDespesaMes({ competencia }: { competencia: string }) {
                 <Button size="sm" variant="ghost" disabled={!podeEditar} aria-label={`Editar ${t.nome}`} onClick={() => setForm({ id: t.id, nome: t.nome, pasta: t.pasta, periodicidade: t.periodicidade, local: t.local ?? "", ativo: t.ativo })}><Pencil className="h-4 w-4" /></Button>
               </div>
             </article>
+            )
           ))}</div>}
           {(q.data?.avulsos.length ?? 0) > 0 && <div className="rounded-lg border bg-card p-4 shadow-sm"><h3 className="text-xs font-medium text-muted-foreground">Outros documentos do mês</h3>
             <ul className="mt-2 space-y-1 text-xs">{q.data!.avulsos.map((d) => <li key={d.id} className="flex flex-wrap items-center gap-2"><span className="break-all">{d.nome_arquivo}</span><span className="text-muted-foreground">{d.pasta}{d.descricao ? ` · ${d.descricao}` : ""}</span><Button size="sm" variant="ghost" onClick={() => baixar(d.storage_path, d.nome_arquivo)}><Download className="h-4 w-4" /></Button></li>)}</ul></div>}

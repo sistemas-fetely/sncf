@@ -70,7 +70,7 @@ export function tipoFaltante(pasta: string, fonteTipo?: string | null): TipoFalt
   if (pasta.startsWith("03_nfs_entrada")) return "xml_entrada";
   if (pasta.startsWith("02_nfs_saida/canceladas")) return "nf_cancelada";
   if (pasta.startsWith("02_nfs_saida/devolucoes")) return "devolucao";
-  if (pasta.startsWith("05_despesas")) return "despesa";
+  if (pasta.startsWith("05_despesas") || pasta === "02_nfs_saida/cce") return "despesa";
   return "outros";
 }
 

@@ -32568,6 +32568,7 @@ export type Database = {
           enviado_em: string
           enviado_por: string
           id: string
+          multiplo: boolean
           nome_arquivo: string
           pasta: string
           sha256: string
@@ -32583,6 +32584,7 @@ export type Database = {
           enviado_em?: string
           enviado_por: string
           id?: string
+          multiplo?: boolean
           nome_arquivo: string
           pasta: string
           sha256: string
@@ -32597,6 +32599,7 @@ export type Database = {
           enviado_em?: string
           enviado_por?: string
           id?: string
+          multiplo?: boolean
           nome_arquivo?: string
           pasta?: string
           sha256?: string
@@ -32614,6 +32617,42 @@ export type Database = {
           },
         ]
       }
+      contabil_documento_despesa_sem_ocorrencia: {
+        Row: {
+          competencia: string
+          declarado_em: string
+          declarado_por: string
+          id: string
+          tipo_id: string
+          vigente: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          competencia: string
+          declarado_em?: string
+          declarado_por: string
+          id?: string
+          tipo_id: string
+          vigente?: boolean
+        }
+        Update: {
+          competencia?: string
+          declarado_em?: string
+          declarado_por?: string
+          id?: string
+          tipo_id?: string
+          vigente?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contabil_documento_despesa_sem_ocorrencia_tipo_id_fkey"
+            columns: ["tipo_id"]
+            isOneToOne: false
+            referencedRelation: "contabil_documento_despesa_tipo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contabil_documento_despesa_tipo: {
         Row: {
           ativo: boolean
@@ -32623,6 +32662,7 @@ export type Database = {
           criado_por: string | null
           id: string
           local: string | null
+          multiplos_arquivos: boolean
           nome: string
           pasta: string
           periodicidade: string
@@ -32636,6 +32676,7 @@ export type Database = {
           criado_por?: string | null
           id?: string
           local?: string | null
+          multiplos_arquivos?: boolean
           nome: string
           pasta: string
           periodicidade: string
@@ -32648,6 +32689,7 @@ export type Database = {
           criado_por?: string | null
           id?: string
           local?: string | null
+          multiplos_arquivos?: boolean
           nome?: string
           pasta?: string
           periodicidade?: string
@@ -213113,6 +213155,14 @@ export type Database = {
           p_storage_path: string
           p_tipo_id: string
         }
+        Returns: Json
+      }
+      fn_contabil_documento_despesa_remover: {
+        Args: { p_id: string }
+        Returns: Json
+      }
+      fn_contabil_documento_despesa_sem_ocorrencia: {
+        Args: { p_competencia: string; p_desfazer?: boolean; p_tipo_id: string }
         Returns: Json
       }
       fn_contabil_documento_despesa_tipo_salvar: {

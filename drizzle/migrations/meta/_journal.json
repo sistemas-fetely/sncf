@@ -1191,6 +1191,13 @@
       "when": 1796298112209,
       "tag": "0169_hotfix_views_bling_codigo_externo_sku",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796300276116,
+      "tag": "0170_cce_documento_multiplo",
+      "breakpoints": true
     }
   ]
 }

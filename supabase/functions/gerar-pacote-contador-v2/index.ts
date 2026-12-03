@@ -10,6 +10,7 @@ import { causaXmlEntrada, separarCobertas, tipoFaltante } from "../_shared/pacot
 import { assinarPartes, BUCKET, enviarEmailRemessa, type Parte } from "../_shared/pacote-contador/remessa.ts";
 import { gerarResumoEntrada } from "../_shared/pacote-contador/resumo-entrada.ts";
 import { pastaEntrada, pastaDocumento, resumoEntradas } from "../_shared/pacote-contador/entrada.ts";
+import { linhaDocumentoMultiplo, type LinhaMultiplo } from "../_shared/pacote-contador/documentos-multiplos.ts";
 import { montarRetencoes, xlsxRetencoes } from "../_shared/pacote-contador/retencoes.ts";
 import { montarClientesAberto, xlsxClientesAberto, dataClientesAberto } from "../_shared/pacote-contador/clientes-aberto.ts";
 import { montarVendasPlataforma, xlsxVendasPlataforma } from "../_shared/pacote-contador/vendas-plataforma.ts";
@@ -341,13 +342,25 @@ export async function inventario(c: { admin: any; userDb: any }, rem: any, simul
   }
   const contas = await todas(admin.from("contas_bancarias").select("id,nome_exibicao,banco,numero_conta,ativo"));
   const nomeConta = new Map<string, string>(contas.map((k: any) => [k.id, seguro(k.nome_exibicao || `${k.banco} ${k.numero_conta ?? ""}`)]));
-  const tiposDesp = await todas(admin.from("contabil_documento_despesa_tipo").select("id,nome,pasta,periodicidade,local,conta_bancaria_id,ativo"));
+  const tiposDesp = await todas(admin.from("contabil_documento_despesa_tipo").select("id,nome,pasta,periodicidade,local,conta_bancaria_id,ativo,multiplos_arquivos"));
+  const semOcorr = await todas(admin.from("contabil_documento_despesa_sem_ocorrencia").select("tipo_id,declarado_por,declarado_em").eq("vigente", true).eq("competencia", rem.competencia));
+  const idsDecl = [...new Set(semOcorr.map((x: any) => x.declarado_por))];
+  const nomesDecl = new Map<string, string>();
+  if (idsDecl.length) { const pr = await admin.from("profiles").select("user_id,full_name").in("user_id", idsDecl); if (pr.error) throw new Error(`Falha ao ler quem declarou: ${pr.error.message}`); for (const r of pr.data ?? []) nomesDecl.set(r.user_id, r.full_name); }
+  const documentosMultiplos: LinhaMultiplo[] = [];
   const docsDesp = await todas(admin.from("contabil_documento_despesa").select("id,competencia,tipo_id,pasta,storage_path,nome_arquivo").eq("vigente", true).lte("competencia", rem.competencia));
   const docsMes = docsDesp.filter((d: any) => d.competencia === rem.competencia);
   const pastaDoc = (d: any) => { const tipo = tiposDesp.find((t: any) => t.id === d.tipo_id); return pastaDocumento(tipo?.pasta === "pagamentos" ? "pagamentos" : d.pasta, nomeConta.get(tipo?.conta_bancaria_id)); };
   for (const d of docsMes) { const pasta = pastaDoc(d); entradas.push({ zip: nomeUnico(`${pasta}/${seguro(d.nome_arquivo)}`), path: d.storage_path }); conta(pasta); }
   const despesaFaltam: string[] = [];
   for (const t of tiposDesp.filter((t: any) => t.ativo)) {
+    if (t.multiplos_arquivos) {
+      const so = semOcorr.find((x: any) => x.tipo_id === t.id);
+      const linha = linhaDocumentoMultiplo(t, docsMes.filter((d: any) => d.tipo_id === t.id).length, so ? { declarado_por_nome: nomesDecl.get(so.declarado_por) ?? null, declarado_em: so.declarado_em } : null);
+      documentosMultiplos.push(linha);
+      if (linha.estado === "faltante") { despesaFaltam.push(t.nome); faltantes.push({ pasta: pastaDocumento(t.pasta, null), referencia: t.nome + (t.local ? ` · ${t.local}` : ""), motivo: `Arquivos de ${ini.slice(5, 7)}/${ini.slice(0, 4)} não enviados e "não houve no mês" não declarado` }); }
+      continue;
+    }
     const tem = t.periodicidade === "contrato_vigente" ? docsDesp.some((d: any) => d.tipo_id === t.id) : docsMes.some((d: any) => d.tipo_id === t.id);
     if (t.periodicidade === "contrato_vigente" && tem && !docsMes.some((d: any) => d.tipo_id === t.id)) {
       const d = docsDesp.filter((x: any) => x.tipo_id === t.id).sort((a: any, b: any) => String(b.competencia).localeCompare(String(a.competencia)))[0];
@@ -360,7 +373,7 @@ export async function inventario(c: { admin: any; userDb: any }, rem: any, simul
     pagas_no_mes_emitidas_antes: ret.pagas_no_mes.length,
     em_aberto_meses_anteriores: ret.em_aberto.map((i: any) => ({ numero: i.numero, emissao: i.emissao, prestador: i.prestador, liquido: i.liquido })),
     itens: ret.itens_planilha.map((i: any) => ({ grupo: i.grupo, numero: i.numero, emissao: i.emissao, prestador: i.prestador, bruto: i.bruto, ir: i.ir, pis: i.pis, cofins: i.cofins, csll: i.csll, inss: i.inss, liquido: i.liquido, situacao: i.situacao, pagamento: i.pagamento ? { data: i.pagamento.data, valor: i.pagamento.valor, descricao: i.pagamento.descricao } : null, observacoes: i.observacoes })) };
-  const despesasManifesto = { tipos_esperados: tiposDesp.filter((t: any) => t.ativo).length, enviados_no_mes: docsMes.length, faltam: despesaFaltam };
+  const despesasManifesto = { tipos_esperados: tiposDesp.filter((t: any) => t.ativo).length, enviados_no_mes: docsMes.length, faltam: despesaFaltam, multiplos: documentosMultiplos };
 
   // 02_nfs_saida
   const nfs = await todas(admin.from("nfs_emitidas").select("id,numero,serie,situacao,valor_nota,xml_storage_path,pdf_storage_path,pdf_origem,arquivos_erro")
@@ -576,6 +589,11 @@ export function pdfManifesto(m: any): Promise<Uint8Array> {
     const t = m.faltantes_por_tipo;
     L.push(`FALTANTES: ${(m.faltantes ?? []).length} — bancário ${t.bancario}, XML de entrada ${t.xml_entrada}, Mercado Pago ${t.mercado_pago}, NF cancelada ${t.nf_cancelada}, devolução ${t.devolucao}, despesa ${t.despesa ?? 0}${t.outros ? `, outros ${t.outros}` : ""}`);
     if (m.cobertas_reimportacao) L.push(`Importações sem original cobertas por reimportação: ${m.cobertas_reimportacao.total}`);
+    L.push("");
+  }
+  if (m.documentos_despesa?.multiplos?.length) {
+    L.push("DOCUMENTOS DO MÊS");
+    for (const d of m.documentos_despesa.multiplos) L.push(`  ${d.texto}`);
     L.push("");
   }
   if (m.nfs_entrada) {

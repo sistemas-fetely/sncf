@@ -3,6 +3,7 @@ export function pastaEntrada(tipo: string | null): string {
   return `03_nfs_entrada/${tipo && ["nfe", "cte", "nfse"].includes(tipo) ? tipo : "outros"}`;
 }
 export function pastaDocumento(pasta: string, conta: string | null | undefined): string {
+  if (pasta === "cce") return "02_nfs_saida/cce";
   if (pasta !== "pagamentos") return `05_despesas/${pasta}`;
   if (!conta) throw new Error("Relatório de pagamentos sem conta bancária do tipo");
   return `04_bancos/${conta}/pagamentos`;
