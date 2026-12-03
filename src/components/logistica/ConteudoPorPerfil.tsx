@@ -7,6 +7,7 @@ import { DocumentosFrete } from "./DocumentosFrete";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OcorrenciasDepara } from "./OcorrenciasDepara";
 import { VisaoCustoFrete } from "./VisaoCustoFrete";
+import { CorridasLalamove } from "./CorridasLalamove";
 import { CotacaoApiCorreios } from "./CotacaoApiCorreios";
 import { GestaoTabelasPreco } from "./GestaoTabelasPreco";
 import { ConteudoTabelaPreco } from "./ConteudoTabelaPreco";
@@ -18,6 +19,9 @@ import type { TransportadoraLogistica } from "@/hooks/logistica/useTransportador
 export function CustosFaturasTransportadora({ id, nome }: { id: string; nome: string }) {
   const perfil = usePerfilDe(id);
   if (!perfil) return null;
+  if (perfil.modo_custo === "relatorio_corridas") {
+    return <CorridasLalamove transportadoraId={id} />;
+  }
   const comOcorrencias = perfil.modo_rastreio !== "correios_api";
   return (
     <Tabs defaultValue="visao">

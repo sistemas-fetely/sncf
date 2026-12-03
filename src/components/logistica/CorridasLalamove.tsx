@@ -14,10 +14,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { lerRelatorioLalamove, separarNovas, type RelatorioLido } from "@/lib/logistica/relatorioLalamove";
 import { ratearPorPeso } from "@/lib/logistica/rateioCorrida";
+import { mesInicialCorridas } from "@/lib/logistica/mesCorridas";
 
 const sb = supabase as any;
 const erroMsg = (e: unknown) => (e instanceof Error ? e.message : (e as any)?.message ?? String(e));
-const mesAtual = () => new Date().toISOString().slice(0, 7);
 const fimMes = (m: string) => { const [a, n] = m.split("-").map(Number); return new Date(Date.UTC(a, n, 1)).toISOString().slice(0, 10); };
 const dataHora = (s: string | null) => (s ? new Date(s).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 const CLASSES: Record<string, { l: string; c: string }> = {
@@ -34,16 +34,16 @@ interface Corrida {
   vinculos: { pedido_id: string; valor_rateado: number; pedidos: { id_externo: string } | null }[];
 }
 
-export function CorridasLalamove() {
+export function CorridasLalamove({ transportadoraId }: { transportadoraId?: string } = {}) {
   const qc = useQueryClient();
-  const [nav, setNav] = useEstadoTela({ mes: mesAtual(), classe: "" }, { prefixo: "lala" });
+  const [nav, setNav] = useEstadoTela({ mes: "", classe: "" }, { prefixo: "lala" });
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [escolher, setEscolher] = useState<Corrida | null>(null);
   const [importar, setImportar] = useState(false);
-  const ini = `${nav.mes}-01`;
 
   const transp = useQuery({
-    queryKey: ["lalamove", "transportadora"],
+    queryKey: ["lalamove", "transportadora", transportadoraId ?? "automatica"],
+    enabled: !transportadoraId,
     queryFn: async () => {
       const { data, error } = await sb.from("transportadora_perfil").select("transportadora_id").eq("modo_custo", "relatorio_corridas").limit(1).maybeSingle();
       if (error) throw error;
@@ -51,15 +51,27 @@ export function CorridasLalamove() {
       return data.transportadora_id as string;
     },
   });
-  const tid = transp.data;
+  const tid = transportadoraId ?? transp.data;
+  const ultima = useQuery({
+    queryKey: ["lalamove", "ultima-corrida", tid],
+    enabled: !!tid,
+    queryFn: async (): Promise<{ criada_em: string | null }> => {
+      const { data, error } = await sb.from("transportadora_corrida").select("criada_em")
+        .eq("transportadora_id", tid).order("criada_em", { ascending: false }).limit(1).maybeSingle();
+      if (error) throw error;
+      return { criada_em: data?.criada_em ?? null };
+    },
+  });
+  const mes = nav.mes || (ultima.data ? mesInicialCorridas(ultima.data.criada_em) : "");
+  const ini = mes ? `${mes}-01` : "";
 
   const corridas = useQuery({
-    queryKey: ["lalamove", "corridas", tid, nav.mes],
-    enabled: !!tid,
+    queryKey: ["lalamove", "corridas", tid, mes],
+    enabled: !!tid && !!mes,
     queryFn: async (): Promise<Corrida[]> => {
       const { data, error } = await sb.from("transportadora_corrida")
         .select("id, codigo_externo, status, criada_em, veiculo, distancia_km, valor_total, destino_endereco, destino_cep, classificacao, vinculos:transportadora_corrida_pedido(pedido_id, valor_rateado, pedidos(id_externo))")
-        .eq("transportadora_id", tid).gte("criada_em", `${ini}T00:00:00-03:00`).lt("criada_em", `${fimMes(nav.mes)}T00:00:00-03:00`)
+        .eq("transportadora_id", tid).gte("criada_em", `${ini}T00:00:00-03:00`).lt("criada_em", `${fimMes(mes)}T00:00:00-03:00`)
         .order("criada_em", { ascending: false }).limit(2000);
       if (error) throw error;
       return data ?? [];
@@ -75,8 +87,8 @@ export function CorridasLalamove() {
     },
   });
   const km = useQuery({
-    queryKey: ["lalamove", "custo-km", tid, nav.mes],
-    enabled: !!tid,
+    queryKey: ["lalamove", "custo-km", tid, mes],
+    enabled: !!tid && !!mes,
     queryFn: async () => {
       const { data, error } = await sb.from("vw_corrida_custo_km").select("*").eq("transportadora_id", tid).eq("mes", ini);
       if (error) throw error;
@@ -84,8 +96,8 @@ export function CorridasLalamove() {
     },
   });
   const faixas = useQuery({
-    queryKey: ["lalamove", "custo-faixa", tid, nav.mes],
-    enabled: !!tid,
+    queryKey: ["lalamove", "custo-faixa", tid, mes],
+    enabled: !!tid && !!mes,
     queryFn: async () => {
       const { data, error } = await sb.from("vw_corrida_custo_faixa").select("*").eq("transportadora_id", tid).eq("mes", ini).order("faixa");
       if (error) throw error;
@@ -119,13 +131,13 @@ export function CorridasLalamove() {
     } finally { setOcupado(null); await atualizar(); }
   }
 
-  if (transp.error) return <p className="text-sm text-destructive">{erroMsg(transp.error)}</p>;
+  if (transp.error || ultima.error) return <p className="text-sm text-destructive">{erroMsg(transp.error ?? ultima.error)}</p>;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs text-muted-foreground">Mês
-          <Input type="month" value={nav.mes} onChange={(e) => e.target.value && setNav({ mes: e.target.value })} className="h-8 w-40" />
+          <Input type="month" value={mes} disabled={!mes} onChange={(e) => e.target.value && setNav({ mes: e.target.value })} className="h-8 w-40" />
         </label>
         <div className="flex gap-1">
           {[["", "Todas"], ["a_classificar", "A classificar"], ["pedido", "Pedido"], ["interna", "Interna"]].map(([v, l]) => (
