@@ -562,7 +562,6 @@ export default function RetornoDevolucao() {
                               )}
                               <AcoesAdminDevolucao devolucao={{ id: d.id, numero: d.numero, canal: d.canal, desfecho: d.desfecho, motivo_codigo: d.motivo_codigo ?? null, encerrada: ["encerrada", "cancelada"].includes(d.status_efetivo ?? d.status ?? "") }} onMudou={invalidar} />
                               {reenviosQ.data?.get(d.id) && <ReenvioPainel r={reenviosQ.data.get(d.id)!} onMudou={invalidar} />}
-                              {d.canal === "site_sp" && <CancelamentoReembolsoPainel devolucaoId={d.id} aguardandoConferencia={!d.sem_retorno_fisico && !d.e4_conferida} />}
                               {mostrarRessarcimentoExtrato(d) && <RessarcimentoExtrato key={d.id} devolucaoId={d.id} movimentoId={d.ressarcimento_mov_id ?? null} valor={d.valor_credito} />}
                             </div>
                             <div className="min-w-0 space-y-2 border-t pt-4">
@@ -643,6 +642,12 @@ export default function RetornoDevolucao() {
                               <p className="text-xs text-destructive">{formatError(pedidoAndamentoQ.error)}</p> :
                               <AndamentoCaso caso={{ casoId: d.id, devolucaoId: d.id, pedidoId: pedidoAndamentoQ.data }} />}
                           </div>
+                          {d.canal === "site_sp" && (
+                            <div className="md:col-span-2 min-w-0 space-y-2 border-t pt-4">
+                              <div className="text-xs font-medium text-muted-foreground">Ressarcimento</div>
+                              <CancelamentoReembolsoPainel devolucaoId={d.id} aguardandoConferencia={!d.sem_retorno_fisico && !d.e4_conferida} />
+                            </div>
+                          )}
 
         </div>
         <div className="mt-5 space-y-5">
