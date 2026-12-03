@@ -343,3 +343,9 @@
 - [x] Bloquear fila antes da substituição e inserir/reapontar para o código novo após o aceite, voltando a aguardando_xpm.
 - [x] Defender o POST contra reenvio pendente e divergência, registrando erro e reapontando quando houver código novo.
 - [x] Oito testes sintéticos aprovados, migração aplicada e edge implantada; dados existentes preservados, sem envio real à XPM nem publicação do front.
+
+## VD — usar crédito na gaveta
+- [x] Ação somente na gaveta elegível, crédito disponível e crédito aplicado pela view existente.
+- [x] Diálogo FIFO pelas RPCs existentes, remontagem da diferença com retry sem reaplicar e painel de pagamento; B2B e banco preservados.
+- [x] Testes da área e compilação automática; prévia real VD-0177, crédito aplicado VD-0052 e ação oculta após avanço. Sem aplicação real nem publicar.
+- [ ] Censo da nova ação em acao_superficie: exige escrita no banco, excluída pelo escopo somente front; usa o slug existente acao.pedido_dinheiro.

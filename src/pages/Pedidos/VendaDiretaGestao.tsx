@@ -8,6 +8,10 @@ import { ConfirmarPagamentoDialog } from "@/components/pedidos/dialogs/Confirmar
 import { CodProduto } from "@/components/produto/CodProduto";
 import { LinkCartaoDialog } from "@/components/venda-direta/LinkCartao";
 import { TrocarMeioPagamentoDialog } from "@/components/venda-direta/TrocarMeioPagamento";
+import { UsarCreditoVD } from "@/components/venda-direta/UsarCreditoVD";
+import { useHaveresVD } from "@/components/venda-direta/useHaveresVD";
+import { podeUsarCreditoVD } from "@/components/venda-direta/creditoVD";
+import { usePermissaoAcao } from "@/hooks/usePermissaoAcao";
 import { TrocarCdVDDialog } from "@/components/venda-direta/TrocarCdVDDialog";
 import { EscolhaCdLinhaVD } from "@/components/venda-direta/EscolhaCdLinhaVD";
 import { controlesCdLinhaVD } from "@/components/venda-direta/escolherCdVD";
@@ -144,6 +148,7 @@ export default function VendaDiretaGestao() {
   const [aba] = useAbaUrl("gestao");
   const qc = useQueryClient();
   const { podeEditar } = usePermissoesTela("tela.venda_direta_gestao");
+  const creditoPermissao = usePermissaoAcao("acao.pedido_dinheiro");
   const devolucoesQ = useDevolucoesVD();
   const cancelNfQ = useCancelamentosComNfSP();
   const cancelNfPorPedido = cancelNfQ.data;
@@ -184,6 +189,7 @@ export default function VendaDiretaGestao() {
   const [linkCartao, setLinkCartao] = useState<Linha | null>(null);
   const [remontar, setRemontar] = useState<Linha | null>(null);
   const [trocarMeio, setTrocarMeio] = useState<Linha | null>(null);
+  const [usarCredito, setUsarCredito] = useState<(Linha & { cliente_id: string }) | null>(null);
   const [trocarCd, setTrocarCd] = useState<Linha | null>(null);
   const [pixNovo, setPixNovo] = useState<string | null>(null);
   const [cancelar, setCancelar] = useState<Linha | null>(null);
@@ -292,6 +298,8 @@ export default function VendaDiretaGestao() {
   };
 
   const gaveta = gavetaId ? (q.data ?? []).find((l) => l.id === gavetaId) ?? null : null;
+  const haveresGavetaQ = useHaveresVD(gaveta?.cliente_id);
+  const saldoCreditoGaveta = (haveresGavetaQ.data ?? []).reduce((s, h) => s + Number(h.saldo), 0);
 
   // Entrada única: o orquestrador lê o momento do pedido e escolhe a esteira.
   const tentarCancelar = (l: Linha) => setCancelar(l);
@@ -309,6 +317,12 @@ export default function VendaDiretaGestao() {
     if (l.situacao === "aguardando_pagamento" && !l.pagamento_confirmado_em && !DEVOLUCAO_ATIVA.has(devolucaoPorPedido.get(l.id)?.status ?? "concluida"))
       a.push({ k: "editar", label: "Editar pedido", icon: Pencil, onClick: () => abrirDetalhe(navigate, location, `/pedidos/venda-direta/${l.id}/editar`, { foco: l.id, label: "Pedidos Site SP" }) });
     if (l.situacao === "aguardando_pagamento" && !l.pagamento_confirmado_em) a.push({ k: "trocar", label: "Trocar meio de pagamento", icon: ArrowLeftRight, onClick: () => setTrocarMeio(l) });
+    if (naGaveta && gaveta?.id === l.id && l.cliente_id && creditoPermissao.permitido &&
+        haveresGavetaQ.isSuccess && podeUsarCreditoVD(l, saldoCreditoGaveta)) {
+      const clienteId = l.cliente_id;
+      a.push({ k: "credito", label: "Usar crédito do cliente", icon: Wallet,
+        onClick: () => setUsarCredito({ ...l, cliente_id: clienteId }) });
+    }
     if (l.pagamento_desatualizado) a.push({ k: "remontar", label: "Remontar pagamento", icon: RefreshCw, onClick: () => setRemontar(l) });
     if (l.situacao === "travado" && l.fila_id) {
       a.push({ k: "repro", label: "Reprocessar descida", icon: RotateCcw, onClick: () => reprocessar.mutate(l), disabled: reprocessar.isPending });
@@ -537,6 +551,7 @@ export default function VendaDiretaGestao() {
           acoes={gaveta && (
             <>
               {avisoDe(gaveta, false)}
+              {haveresGavetaQ.error && <p className="w-full text-sm text-destructive">{rawMessage(haveresGavetaQ.error)}</p>}
               {acoesEtapa(gaveta, true).map((a) => (
                 <Button key={a.k} size="sm" variant="outline" disabled={a.disabled} onClick={a.onClick}>
                   <a.icon className="mr-1 h-3.5 w-3.5" />{a.label}
@@ -591,6 +606,9 @@ export default function VendaDiretaGestao() {
       <ConfiguracoesVDDialog aberto={config} onClose={() => setConfig(false)} />
       <LinkCartaoDialog linha={linkCartao} onClose={fechar(setLinkCartao)} />
       <TrocarMeioPagamentoDialog linha={trocarMeio} onClose={fechar(setTrocarMeio)} />
+      {usarCredito && <UsarCreditoVD key={usarCredito.id}
+        linha={(q.data ?? []).find((l) => l.id === usarCredito.id) ?? usarCredito}
+        parceiroId={usarCredito.cliente_id} onClose={() => setUsarCredito(null)} />}
       <DeclararCancelamentoDialog
         pedidoId={cancelar?.id}
         open={!!cancelar}

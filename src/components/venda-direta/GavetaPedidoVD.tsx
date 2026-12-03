@@ -38,6 +38,7 @@ export interface LinhaGaveta {
   nf_numero: string | number | null;
   bling_pedido_numero: string | number | null;
   valor_liquido: number | null;
+  credito_aplicado?: number | null;
   /** Vindos da view da gestão: o botão de correção decide o estágio com eles. */
   estagio?: string | null;
   fila_status?: string | null;
@@ -258,6 +259,7 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
             </Secao>
 
             <Secao titulo="Pagamento">
+              {Number(l.credito_aplicado ?? 0) > 0 && <Par k="Crédito aplicado" v={<span className="tabular-nums">{formatBRL(l.credito_aplicado ?? 0)}</span>} />}
               <Par k="Forma" v={l.pagamento === "conta_corrente_socio" ? "Conta corrente sócio" : l.pagamento === "bonificacao" ? "Bonificação" : l.pagamento === "cartao_maquininha" ? "Cartão maquininha" : rotuloFormaPagamento(l.pagamento)} />
               <Par k="Status" v={l.pagamento === "conta_corrente_socio" ? "Lançado na conta corrente" : l.pagamento === "bonificacao" ? "Sem cobrança" : l.pagamento_confirmado_em ? `Confirmado em ${dataHora(l.pagamento_confirmado_em)}` : "Aguardando"} />
               {(l.pagamento === "cartao" || l.pagamento === "pix_safra" || linkQ.data) && (
