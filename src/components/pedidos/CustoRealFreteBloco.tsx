@@ -1,8 +1,9 @@
 import { usePedidoFreteReal } from "@/hooks/pedidos/usePedidoFreteReal";
+import { CorridasDoPedido } from "@/components/pedidos/CorridasDoPedido";
 
 function fonteLegivel(fonte: string | null): string {
   const partes = (fonte ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const map: Record<string, string> = { postagem: "Correios", transp: "CT-e" };
+  const map: Record<string, string> = { postagem: "Correios", transp: "CT-e", corrida: "Corrida" };
   const legivel = partes.map((p) => map[p] ?? p);
   if (legivel.length === 0) return "—";
   return legivel.join(" + ");
@@ -49,7 +50,7 @@ export function CustoRealFreteBloco({ pedidoId }: { pedidoId: string | undefined
 
       {!temCusto ? (
         <p className="text-xs text-muted-foreground">
-          Sem custo real ainda — aparece quando o CT-e ou a postagem dos Correios entra no sistema.
+          Sem custo real ainda — aparece quando o CT-e, a postagem dos Correios ou a corrida entra no sistema.
         </p>
       ) : (
         <div className="space-y-1">
@@ -102,6 +103,7 @@ export function CustoRealFreteBloco({ pedidoId }: { pedidoId: string | undefined
           )}
         </div>
       )}
+      <CorridasDoPedido pedidoId={pedidoId} />
     </div>
   );
 }

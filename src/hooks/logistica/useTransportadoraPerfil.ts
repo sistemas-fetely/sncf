@@ -4,7 +4,7 @@ import { humanizeError } from "@/lib/errorMessages";
 
 export interface TransportadoraPerfil {
   transportadora_id: string;
-  modo_custo: "fatura_planilha" | "api_cte" | "lancamento_postagem" | "sem_custo";
+  modo_custo: "fatura_planilha" | "api_cte" | "lancamento_postagem" | "sem_custo" | "relatorio_corridas";
   custo_fallback: "api_cte" | "lancamento_postagem" | null;
   modo_rastreio: "api" | "planilha" | "correios_api" | "sem_rastreio";
   tem_tabela_preco: boolean; tem_cotacao_api: boolean; importa_fatura: boolean; importa_rastreio: boolean;

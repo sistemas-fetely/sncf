@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { VisaoCustoFrete } from "@/components/logistica/VisaoCustoFrete";
+import { CorridasLalamove } from "@/components/logistica/CorridasLalamove";
 import { EscopoLogistica } from "@/components/logistica/EscopoLogistica";
 import { parametrosEscopo } from "@/lib/logistica/escopo";
 import { nomeExibicao } from "@/lib/parceiros/nome";
@@ -121,6 +122,9 @@ function EscopoGeral({
   const [filaAberta, setFilaAberta] = useState(false);
   useEffect(() => setEscolhida(null), [aba]);
   const atual = transportadoras.find((t) => t.id === escolhida) ?? null;
+  const [params, setParams] = useSearchParams();
+  const subCustos = params.get("custos_sub") === "lalamove" ? "lalamove" : "faturas";
+  const setSubCustos = (v: string) => setParams((p) => { const n = new URLSearchParams(p); v === "faturas" ? n.delete("custos_sub") : n.set("custos_sub", v); return n; }, { replace: true });
 
   if (aba === "painel") {
     return (
@@ -145,8 +149,18 @@ function EscopoGeral({
     );
   }
 
+  if (aba === "custos" && subCustos === "lalamove") {
+    return (
+      <div className="space-y-4">
+        <SubAbasCustos valor={subCustos} onChange={setSubCustos} />
+        <CorridasLalamove />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {aba === "custos" && <SubAbasCustos valor={subCustos} onChange={setSubCustos} />}
       {aba === "custos" && <VisaoCustoFrete transportadoraId={null} />}
       <p className="text-xs text-muted-foreground">Faturas e tabelas são por transportadora — escolha uma</p>
       <SeletorTransportadora
@@ -161,5 +175,16 @@ function EscopoGeral({
         <TabelasCotacaoTransportadora key={atual.id} id={atual.id} />
       ))}
     </div>
+  );
+}
+
+function SubAbasCustos({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+  return (
+    <Tabs value={valor} onValueChange={onChange}>
+      <TabsList>
+        <TabsTrigger value="faturas">Faturas</TabsTrigger>
+        <TabsTrigger value="lalamove">Lalamove</TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 }

@@ -1,1 +1,2 @@
 - Freight cost view math lives only in tested `src/lib/logistica/visaoCusto.ts`; conciliation is per invoice via `confirmar_match_despesa`, never batch.
+- Per-ride carriers (Lalamove): the report is parsed only by tested `src/lib/logistica/relatorioLalamove.ts` and written only through `fn_corrida_importar`; links go through `fn_corrida_vincular` (DB rateio `fn_corrida_ratear`, mirrored for preview by `rateioCorrida.ts`), because the DB guarantees rateio sum = ride value and delivery uses the official door.

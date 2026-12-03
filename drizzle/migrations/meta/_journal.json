@@ -1142,6 +1142,13 @@
       "when": 1796248376963,
       "tag": "0162_reenvio_nao_encerra_devolucao",
       "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1796256756357,
+      "tag": "0163_lalamove_corridas",
+      "breakpoints": true
     }
   ]
 }

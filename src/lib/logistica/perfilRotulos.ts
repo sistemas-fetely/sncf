@@ -4,6 +4,7 @@ export const ROTULO_MODO_CUSTO: Record<string, string> = {
   api_cte: "API da transportadora",
   lancamento_postagem: "fatura dos Correios",
   sem_custo: "ainda sem custo",
+  relatorio_corridas: "relatório de corridas",
 };
 export const ROTULO_MODO_RASTREIO: Record<string, string> = {
   api: "API",
