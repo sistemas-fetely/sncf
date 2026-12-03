@@ -1,0 +1,1 @@
+- Per-order margin: marketplace freight counts only when no own freight cost exists (no double count); see margemPedido.ts.
