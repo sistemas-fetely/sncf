@@ -12886,6 +12886,412 @@ export type Database = {
         }
         Relationships: []
       }
+      bi_canal_dim: {
+        Row: {
+          ativo: boolean
+          codigo: string
+          nome: string
+          ordem: number
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          codigo: string
+          nome: string
+          ordem?: number
+        }
+        Update: {
+          ativo?: boolean
+          codigo?: string
+          nome?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
+      bi_insight: {
+        Row: {
+          canal: string
+          created_at: string
+          dia: string
+          id: string
+          metrica: string | null
+          regra_id: string | null
+          severidade: string
+          texto: string
+          tipo: string
+          titulo: string
+          valor: number | null
+          valor_comparacao: number | null
+          variacao_pct: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          canal: string
+          created_at?: string
+          dia: string
+          id?: string
+          metrica?: string | null
+          regra_id?: string | null
+          severidade: string
+          texto: string
+          tipo: string
+          titulo: string
+          valor?: number | null
+          valor_comparacao?: number | null
+          variacao_pct?: number | null
+        }
+        Update: {
+          canal?: string
+          created_at?: string
+          dia?: string
+          id?: string
+          metrica?: string | null
+          regra_id?: string | null
+          severidade?: string
+          texto?: string
+          tipo?: string
+          titulo?: string
+          valor?: number | null
+          valor_comparacao?: number | null
+          variacao_pct?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bi_insight_canal_fkey"
+            columns: ["canal"]
+            isOneToOne: false
+            referencedRelation: "bi_canal_dim"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "bi_insight_metrica_fkey"
+            columns: ["metrica"]
+            isOneToOne: false
+            referencedRelation: "bi_metrica_dim"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "bi_insight_regra_id_fkey"
+            columns: ["regra_id"]
+            isOneToOne: false
+            referencedRelation: "bi_regra_alerta"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bi_metrica_dim: {
+        Row: {
+          codigo: string
+          descricao: string
+          direcao_boa: string
+          formato: string
+          nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: string
+          descricao: string
+          direcao_boa: string
+          formato: string
+          nome: string
+        }
+        Update: {
+          codigo?: string
+          descricao?: string
+          direcao_boa?: string
+          formato?: string
+          nome?: string
+        }
+        Relationships: []
+      }
+      bi_regra_alerta: {
+        Row: {
+          ativo: boolean
+          canal: string | null
+          codigo: string
+          desvio_pct: number | null
+          desvio_pp: number | null
+          id: string
+          janela: string
+          metrica: string
+          operador: string
+          severidade: string
+          texto_modelo: string
+          titulo_modelo: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          canal?: string | null
+          codigo: string
+          desvio_pct?: number | null
+          desvio_pp?: number | null
+          id?: string
+          janela: string
+          metrica: string
+          operador: string
+          severidade: string
+          texto_modelo: string
+          titulo_modelo: string
+        }
+        Update: {
+          ativo?: boolean
+          canal?: string | null
+          codigo?: string
+          desvio_pct?: number | null
+          desvio_pp?: number | null
+          id?: string
+          janela?: string
+          metrica?: string
+          operador?: string
+          severidade?: string
+          texto_modelo?: string
+          titulo_modelo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bi_regra_alerta_canal_fkey"
+            columns: ["canal"]
+            isOneToOne: false
+            referencedRelation: "bi_canal_dim"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "bi_regra_alerta_metrica_fkey"
+            columns: ["metrica"]
+            isOneToOne: false
+            referencedRelation: "bi_metrica_dim"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      bi_report_destinatario: {
+        Row: {
+          ativo: boolean
+          canal: string
+          email: string
+          hora: string
+          id: string
+          nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          canal: string
+          email: string
+          hora?: string
+          id?: string
+          nome: string
+        }
+        Update: {
+          ativo?: boolean
+          canal?: string
+          email?: string
+          hora?: string
+          id?: string
+          nome?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bi_report_destinatario_canal_fkey"
+            columns: ["canal"]
+            isOneToOne: false
+            referencedRelation: "bi_canal_dim"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      bi_report_envio: {
+        Row: {
+          canal: string
+          destinatario_id: string | null
+          dia: string
+          enviado_em: string | null
+          erro: string | null
+          id: string
+          resend_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          canal: string
+          destinatario_id?: string | null
+          dia: string
+          enviado_em?: string | null
+          erro?: string | null
+          id?: string
+          resend_id?: string | null
+        }
+        Update: {
+          canal?: string
+          destinatario_id?: string | null
+          dia?: string
+          enviado_em?: string | null
+          erro?: string | null
+          id?: string
+          resend_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bi_report_envio_canal_fkey"
+            columns: ["canal"]
+            isOneToOne: false
+            referencedRelation: "bi_canal_dim"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "bi_report_envio_destinatario_id_fkey"
+            columns: ["destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "bi_report_destinatario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bi_report_reserva: {
+        Row: {
+          ate: string
+          canal: string
+          destinatario_id: string
+          dia: string
+        }
+        ComputedFields: never
+        Insert: {
+          ate: string
+          canal: string
+          destinatario_id: string
+          dia: string
+        }
+        Update: {
+          ate?: string
+          canal?: string
+          destinatario_id?: string
+          dia?: string
+        }
+        Relationships: []
+      }
+      bi_venda_dia: {
+        Row: {
+          calculado_em: string
+          canal: string
+          checkouts: number
+          checkouts_abandonados: number
+          clientes_novos: number
+          clientes_recorrentes: number
+          cmv: number | null
+          descontos: number
+          dia: string
+          frete_cobrado: number
+          itens: number
+          itens_por_pedido: number | null
+          margem_contribuicao: number | null
+          margem_pct: number | null
+          pedidos: number
+          pedidos_cancelados: number
+          receita_bruta: number
+          receita_liquida: number
+          reembolsos: number
+          ticket_medio: number | null
+          valor_abandonado: number
+        }
+        ComputedFields: never
+        Insert: {
+          calculado_em?: string
+          canal: string
+          checkouts?: number
+          checkouts_abandonados?: number
+          clientes_novos?: number
+          clientes_recorrentes?: number
+          cmv?: number | null
+          descontos?: number
+          dia: string
+          frete_cobrado?: number
+          itens?: number
+          itens_por_pedido?: number | null
+          margem_contribuicao?: number | null
+          margem_pct?: number | null
+          pedidos?: number
+          pedidos_cancelados?: number
+          receita_bruta?: number
+          receita_liquida?: number
+          reembolsos?: number
+          ticket_medio?: number | null
+          valor_abandonado?: number
+        }
+        Update: {
+          calculado_em?: string
+          canal?: string
+          checkouts?: number
+          checkouts_abandonados?: number
+          clientes_novos?: number
+          clientes_recorrentes?: number
+          cmv?: number | null
+          descontos?: number
+          dia?: string
+          frete_cobrado?: number
+          itens?: number
+          itens_por_pedido?: number | null
+          margem_contribuicao?: number | null
+          margem_pct?: number | null
+          pedidos?: number
+          pedidos_cancelados?: number
+          receita_bruta?: number
+          receita_liquida?: number
+          reembolsos?: number
+          ticket_medio?: number | null
+          valor_abandonado?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bi_venda_dia_canal_fkey"
+            columns: ["canal"]
+            isOneToOne: false
+            referencedRelation: "bi_canal_dim"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      bi_venda_segmento_dia: {
+        Row: {
+          canal: string
+          chave: string
+          dia: string
+          itens: number
+          nome: string
+          pedidos: number
+          receita: number
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          canal: string
+          chave: string
+          dia: string
+          itens?: number
+          nome: string
+          pedidos: number
+          receita?: number
+          tipo: string
+        }
+        Update: {
+          canal?: string
+          chave?: string
+          dia?: string
+          itens?: number
+          nome?: string
+          pedidos?: number
+          receita?: number
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bi_venda_segmento_dia_canal_fkey"
+            columns: ["canal"]
+            isOneToOne: false
+            referencedRelation: "bi_canal_dim"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
       bling_anuncio: {
         Row: {
           anuncio_loja_id: string | null
@@ -212416,6 +212822,51 @@ export type Database = {
           p_motivo: string
           p_pedido_id: string
         }
+        Returns: Json
+      }
+      fn_bi_formatar: {
+        Args: { p_formato: string; p_valor: number }
+        Returns: string
+      }
+      fn_bi_insight_gerar: {
+        Args: { p_canal: string; p_dia: string }
+        Returns: Json
+      }
+      fn_bi_metrica_valor: {
+        Args: {
+          p_dia: Omit<
+            Database["public"]["Tables"]["bi_venda_dia"]["Row"],
+            Database["public"]["Tables"]["bi_venda_dia"]["ComputedFields"]
+          >
+          p_metrica: string
+        }
+        Returns: number
+      }
+      fn_bi_pode_ler: { Args: Record<PropertyKey, never>; Returns: boolean }
+      fn_bi_regra_dispara: {
+        Args: {
+          p_agora?: string
+          p_comparacao: number
+          p_dia: string
+          p_regra: Omit<
+            Database["public"]["Tables"]["bi_regra_alerta"]["Row"],
+            Database["public"]["Tables"]["bi_regra_alerta"]["ComputedFields"]
+          >
+          p_valor: number
+        }
+        Returns: boolean
+      }
+      fn_bi_report_reservar: {
+        Args: { p_canal: string; p_destinatario: string; p_dia: string }
+        Returns: boolean
+      }
+      fn_bi_rotina: { Args: { p_fechamento?: boolean }; Returns: Json }
+      fn_bi_venda_dia_calcular: {
+        Args: { p_canal: string; p_dia: string }
+        Returns: Json
+      }
+      fn_bi_venda_dia_recalcular: {
+        Args: { p_ate: string; p_canal: string; p_de: string }
         Returns: Json
       }
       fn_bling_card_canonico_recalcular: {

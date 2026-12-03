@@ -354,3 +354,9 @@
 - [x] Migrações aplicadas: Aplicação e Resgate, RPC opcional com guardas de dono/conta, aplicação restrita e prévia somente leitura; motor e desfazer preservados.
 - [x] Checkbox, texto sugerido editável, prévia com debounce de 400ms e bloqueio de dono; parâmetros e toast mantendo saída/desfazer individual.
 - [x] Testes SQL isolados com RPCs reais e frontend; compilação automática OK. Prévia real bloqueou PIX RECEBIDO (8 lançamentos, R$ 11.610,63, 14 créditos com dono); sem classificação real, regra real criada ou publicação.
+
+## Radar — BI B2C fase 1
+- [x] Camada bi_/fn_bi_, dimensões, regras e RLS; 186 dias desde 01/06/2026 até 03/12/2026, 508 insights.
+- [x] Insights e report idempotente implantado: horário, 07h50 e 08h de São Paulo; teste real para o próprio e-mail aprovado.
+- [x] Tela e menu Radar nascidos pela porta oficial, em_construcao; filtros na URL, gráficos e ações protegidas.
+- [x] 18 testes aprovados; recálculo e filtro autenticados, e-mail aceito pelo provedor e conteúdo sem overflow em 390/768px; cabeçalho global pré-existente ainda excede a largura (fora do escopo). Sem publicar.

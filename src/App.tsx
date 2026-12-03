@@ -18,6 +18,7 @@ import { TarefaAbertaGlobal } from "@/components/tarefas/detalhe/TarefaAbertaGlo
 // Layouts são pequenos (~30-80L cada) e não justificam code-splitting.
 import { AppLayout } from "@/components/AppLayout";
 const FinancasLayout = lazy(() => import("./layouts/FinancasLayout"));
+const Radar = lazy(() => import("@/pages/controladoria/Radar"));
 const Faturamento = lazy(() => import("@/pages/administrativo/Faturamento"));
 
 import TILayout from "@/layouts/TILayout";
@@ -915,6 +916,9 @@ const App = () => (
                   ═══════════════════════════════════════════════ */}
               <Route path="/financeiro" element={<FinancasLayout />}>
                 <Route path="conta-corrente-socios" element={<RotaGate><ContaCorrenteSocios /></RotaGate>} />
+              </Route>
+              <Route path="/controladoria" element={<FinancasLayout />}>
+                <Route path="radar" element={<RotaGate><Radar /></RotaGate>} />
               </Route>
               <Route path="/administrativo" element={<FinancasLayout />}>
                 <Route index element={<DashboardFinanceiro />} />

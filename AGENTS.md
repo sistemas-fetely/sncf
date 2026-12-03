@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- Radar materializes Shopify payment-day facts and daily product/payment/UF segments into bi_ tables; service-only calculations and tested SQL rules feed both screen and Vault-backed idempotent reports, while URL filters read only the materialized layer and existing sources remain untouched.
 - Orphan non-receivable learning shares the existing classification engine; the read-only preview owns scoped matching/owner counts, the mutation repeats guards before writing one rule, and isolated PostgreSQL tests execute actual migrations while undo stays individual.
 - Existing VD credit application uses the drawer-only shared partner cache and tested FIFO helper; the live management view supplies applied credit, existing RPCs own amounts/transitions, and rebuild retries never reapply credit, preserving the B2B flow.
 - Operational postal tracking is selected by the database current-tracking view; the same stable predicate guards order-effect triggers while code-bound history and freight documents remain on the base table, so old resend events cannot deliver, dispatch or reopen a return.
