@@ -215037,6 +215037,10 @@ export type Database = {
         Returns: Json
       }
       fn_nf_pos_rateio: { Args: { p_nf_id: number }; Returns: Json }
+      fn_nf_reenvio_aguarda_substituicao: {
+        Args: { p_nf_id: string }
+        Returns: boolean
+      }
       fn_nf_titulo_automatico: { Args: { p_nf_id: string }; Returns: Json }
       fn_nf_titulos_automaticos: {
         Args: { p_dry_run?: boolean; p_parceiro_id?: string }

@@ -338,3 +338,8 @@
 - [x] Escolha e auditoria do CD; saldo disponível informativo; geração respeita CD e fixa o padrão.
 - [x] Roteamento dimensional XPM/Mesa SP; descarte na edge existente, confirmação remota e lease exclusivo.
 - [x] Migração 0149 aplicada; 50 testes aprovados; formulário real desktop/mobile e validação da edge conferidos. DEV-B2C-1423/NF 001206 intacta; nenhum descarte/geração real, sem publicação.
+
+## Reenvio B2C — NF somente na expedição nova da XPM
+- [x] Bloquear fila antes da substituição e inserir/reapontar para o código novo após o aceite, voltando a aguardando_xpm.
+- [x] Defender o POST contra reenvio pendente e divergência, registrando erro e reapontando quando houver código novo.
+- [x] Oito testes sintéticos aprovados, migração aplicada e edge implantada; dados existentes preservados, sem envio real à XPM nem publicação do front.

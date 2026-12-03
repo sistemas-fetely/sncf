@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { decidirDestinoNf, ERRO_CODIGO_EXPEDICAO_DIVERGENTE } from "./destino.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -136,6 +137,56 @@ Deno.serve(async (req) => {
     for (const item of itens) {
       const tIni = Date.now();
       const tentativa = (item.tentativas ?? 0) + 1;
+      const registrarBloqueioDestino = async (
+        motivo: string,
+        status: "erro" | "aguardando_xpm",
+        expedicaoCodigo = item.expedicao_codigo,
+      ) => {
+        const { error } = await sb.from("xpm_nf_fila").update({
+          expedicao_codigo: expedicaoCodigo,
+          status,
+          tentativas: tentativa,
+          ultimo_erro: motivo,
+          ultima_tentativa_em: new Date().toISOString(),
+          enviado_em: null,
+          encerrado_em: null,
+          encerrado_motivo: null,
+        }).eq("id", item.id);
+        if (error) throw new Error(`bloquear destino divergente da NF: ${error.message}`);
+      };
+
+      // REENVIO-B2C (03/12/2026): defesa imediatamente anterior ao POST. Mesmo
+      // uma fila antiga não pode mandar a NF para a expedição substituída.
+      const { data: pedidoAtual, error: ePedidoAtual } = await sb.from("pedidos")
+        .select("xpm_expedicao_codigo")
+        .eq("id", item.pedido_id)
+        .maybeSingle();
+      const { data: aguardandoSubstituicao, error: eReenvio } = await sb.rpc(
+        "fn_nf_reenvio_aguarda_substituicao",
+        { p_nf_id: item.nf_id },
+      );
+
+      if (ePedidoAtual || eReenvio || !pedidoAtual) {
+        const motivo = ePedidoAtual?.message ?? eReenvio?.message ?? "pedido da fila não encontrado";
+        await registrarBloqueioDestino(`verificar destino da NF: ${motivo}`, "erro");
+        bloqueados++;
+        continue;
+      }
+
+      const destino = decidirDestinoNf(
+        item.expedicao_codigo,
+        pedidoAtual.xpm_expedicao_codigo ?? null,
+        aguardandoSubstituicao === true,
+      );
+      if (!destino.podeEnviar) {
+        await registrarBloqueioDestino(
+          destino.motivo ?? ERRO_CODIGO_EXPEDICAO_DIVERGENTE,
+          destino.statusFila ?? "erro",
+          destino.expedicaoCodigo,
+        );
+        bloqueados++;
+        continue;
+      }
 
       const { data: montado, error: eM } = await sb.rpc("fn_xpm_payload_atribui_nf", {
         p_nf_id: item.nf_id,
