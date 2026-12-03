@@ -1261,6 +1261,13 @@
       "when": 1796341500567,
       "tag": "0179_bi_radar_insight_fim_mes",
       "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1796341916747,
+      "tag": "0180_credito_cobre_mata_portao",
+      "breakpoints": true
     }
   ]
 }

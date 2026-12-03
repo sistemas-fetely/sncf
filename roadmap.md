@@ -360,3 +360,8 @@
 - [x] Insights e report idempotente implantado: horário, 07h50 e 08h de São Paulo; teste real para o próprio e-mail aprovado.
 - [x] Tela e menu Radar nascidos pela porta oficial, em_construcao; filtros na URL, gráficos e ações protegidas.
 - [x] 18 testes aprovados; recálculo e filtro autenticados, e-mail aceito pelo provedor e conteúdo sem overflow em 390/768px; cabeçalho global pré-existente ainda excede a largura (fora do escopo). Sem publicar.
+
+## Crédito cobre — cancelar portão obsoleto
+- [x] Migration 0180 aplicada a partir da definição viva; diff limitado ao bloco aprovado e metadados.
+- [x] 6 testes SQL isolados com transação e rollback: cobertura total, diferença, preservações, permissão, adiantamento e restante; definição viva idêntica à migration. Porta de descida simulada com a trava do portão, sem integrações reais.
+- [x] 98 testes crédito/VD e compilação automática OK; VD-0177 e outros dados reais intocados. Sem publicar.
