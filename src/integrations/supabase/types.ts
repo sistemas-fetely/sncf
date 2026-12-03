@@ -103807,6 +103807,34 @@ export type Database = {
         }
         Relationships: []
       }
+      shopify_sku_troca_log: {
+        Row: {
+          criado_em: string
+          dry_run: boolean
+          executado_por: string | null
+          id: string
+          itens: NonNullable<Json>
+          resumo: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          dry_run: boolean
+          executado_por?: string | null
+          id?: string
+          itens?: NonNullable<Json>
+          resumo: NonNullable<Json>
+        }
+        Update: {
+          criado_em?: string
+          dry_run?: boolean
+          executado_por?: string | null
+          id?: string
+          itens?: NonNullable<Json>
+          resumo?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       shopify_variante_peso: {
         Row: {
           inventory_item_id: string

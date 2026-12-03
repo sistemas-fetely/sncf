@@ -1170,6 +1170,13 @@
       "when": 1796259625468,
       "tag": "0166_motor_reembolso_respeita_desfecho",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1796260306371,
+      "tag": "0167_shopify_sku_troca_log",
+      "breakpoints": true
     }
   ]
 }
