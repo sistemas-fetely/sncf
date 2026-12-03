@@ -1,5 +1,6 @@
 import { usePedidoFreteReal } from "@/hooks/pedidos/usePedidoFreteReal";
 import { CorridasDoPedido } from "@/components/pedidos/CorridasDoPedido";
+import { MargemPedidoBloco } from "@/components/pedidos/MargemPedidoBloco";
 
 function fonteLegivel(fonte: string | null): string {
   const partes = (fonte ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -104,6 +105,7 @@ export function CustoRealFreteBloco({ pedidoId }: { pedidoId: string | undefined
         </div>
       )}
       <CorridasDoPedido pedidoId={pedidoId} />
+      <MargemPedidoBloco pedidoId={pedidoId} />
     </div>
   );
 }

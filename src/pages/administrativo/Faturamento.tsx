@@ -35,6 +35,7 @@ import {
 
 } from "@/hooks/financas/useFaturamento";
 import { reagregarProdutoPorSkuCanal } from "@/lib/faturamento/reagregarProduto";
+import { AbaRentabilidadePedido } from "@/components/faturamento/AbaRentabilidadePedido";
 import { PageShell } from "@/components/layout/PageShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useNivel } from "@/hooks/useNivel";
@@ -631,6 +632,7 @@ export default function Faturamento() {
         <TabsList>
           <TabsTrigger value="nfs">NFs consideradas</TabsTrigger>
           {componente !== "frete" && <TabsTrigger value="produto">Rentabilidade por produto</TabsTrigger>}
+          <TabsTrigger value="pedido">Rentabilidade por pedido</TabsTrigger>
         </TabsList>
 
         <TabsContent value="nfs" className="mt-4">
@@ -659,6 +661,10 @@ export default function Faturamento() {
             />
           </TabsContent>
         )}
+
+        <TabsContent value="pedido" className="mt-4">
+          <AbaRentabilidadePedido mes={mesEfetivo} />
+        </TabsContent>
       </Tabs>
 
     </PageShell>
