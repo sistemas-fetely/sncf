@@ -1,1 +1,2 @@
 - Per-order margin: marketplace freight counts only when no own freight cost exists (no double count); see margemPedido.ts.
+- Per-order margin comes only from `vw_pedido_rentabilidade` (mirrored by tested margemPedido.ts): missing parts stay NULL + `pendencias`, never silently zero.
