@@ -4,6 +4,20 @@ export function motivoOrfaoValido(classe: string, motivo: string) {
   return classe.length > 0 && motivo.trim().length >= 5;
 }
 
+export const normalizarPadraoOrfao = (padrao: string) => padrao.trim().toLocaleUpperCase("pt-BR");
+
+export function padraoOrfaoValido(padrao: string) {
+  const texto = normalizarPadraoOrfao(padrao);
+  return texto.length >= 6 && (texto.match(/\p{L}/gu)?.length ?? 0) >= 4;
+}
+
+export function sugerirPadraoOrfao(descricao: string | null) {
+  return normalizarPadraoOrfao((descricao ?? "")
+    .replace(/\d[\d\s./,:-]*\d|\d/g, " ")
+    .replace(/[./,:]+/g, " ")
+    .replace(/\s+/g, " "));
+}
+
 export function filtrarOrfaos(linhas: OrfaoEntrada[], busca: string, conta: string) {
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
   const numero = termo.replace(/[^\d]/g, "");

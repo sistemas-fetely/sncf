@@ -215149,11 +215149,21 @@ export type Database = {
             Returns: number
           }
       fn_orfao_nao_recebivel: {
-        Args: { p_classe: string; p_motivo: string; p_movimentacao_id: string }
+        Args: {
+          p_aprender?: boolean
+          p_classe: string
+          p_motivo: string
+          p_movimentacao_id: string
+          p_padrao?: string
+        }
         Returns: Json
       }
       fn_orfao_nao_recebivel_desfazer: {
         Args: { p_movimentacao_id: string }
+        Returns: Json
+      }
+      fn_orfao_padrao_previa: {
+        Args: { p_movimentacao_id: string; p_padrao: string }
         Returns: Json
       }
       fn_painel_xpm: { Args: { p_dias?: number }; Returns: Json }

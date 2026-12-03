@@ -5,7 +5,7 @@ import { useEstadoTela } from "@/lib/navegacao";
  * O operador diz de quem é o dinheiro; o sistema aprende o pagador e as
  * próximas entradas do mesmo documento entram sozinhas.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -21,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { rawMessage } from "@/lib/format-error";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -273,11 +275,11 @@ function BotaoAceitarSugestao({ orfao }: { orfao: OrfaoEntrada }) {
 import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { useClassesSaidaOrfao, useMarcarNaoRecebivel, useOrfaosResolvidos, useDesfazerNaoRecebivel, type OrfaoResolvido } from "@/hooks/financeiro/useConciliacaoOrfaos";
-import { filtrarOrfaos, motivoOrfaoValido } from "@/lib/financeiro/orfaos";
+import { useClassesSaidaOrfao, useMarcarNaoRecebivel, useOrfaosResolvidos, useDesfazerNaoRecebivel, usePreviaPadraoOrfao, type OrfaoResolvido } from "@/hooks/financeiro/useConciliacaoOrfaos";
+import { filtrarOrfaos, motivoOrfaoValido, normalizarPadraoOrfao, padraoOrfaoValido, sugerirPadraoOrfao } from "@/lib/financeiro/orfaos";
 
 function ErroLeitura({ error }: { error: unknown }) {
-  return <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Não foi possível carregar</AlertTitle><AlertDescription>{(error as { message?: string })?.message ?? String(error)}</AlertDescription></Alert>;
+  return <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Não foi possível carregar</AlertTitle><AlertDescription>{rawMessage(error)}</AlertDescription></Alert>;
 }
 
 function QuemPagou({ linha }: { linha: Pick<OrfaoEntrada, "contraparte_nome" | "contraparte_documento" | "descricao"> }) {
@@ -292,24 +294,49 @@ function DialogNaoRecebivel({ orfao, onFechar }: { orfao: OrfaoEntrada; onFechar
   const desfazer = useDesfazerNaoRecebivel();
   const [classe, setClasse] = useState("");
   const [motivo, setMotivo] = useState("");
+  const [aprender, setAprender] = useState(false);
+  const [padrao, setPadrao] = useState(() => sugerirPadraoOrfao(orfao.descricao));
+  const [padraoPrevia, setPadraoPrevia] = useState("");
+  useEffect(() => {
+    if (!aprender) { setPadraoPrevia(""); return; }
+    const timer = window.setTimeout(() => setPadraoPrevia(normalizarPadraoOrfao(padrao)), 400);
+    return () => window.clearTimeout(timer);
+  }, [aprender, padrao]);
+  const previa = usePreviaPadraoOrfao(orfao.movimentacao_id, padraoPrevia, aprender);
+  const previaAtual = padraoPrevia === normalizarPadraoOrfao(padrao);
+  const podeConfirmar = motivoOrfaoValido(classe, motivo) && (!aprender || (
+    padraoOrfaoValido(padrao) && previaAtual && previa.isSuccess && !previa.isFetching && previa.data.casam_com_dono === 0
+  ));
   async function confirmar() {
-    if (!motivoOrfaoValido(classe, motivo)) return;
+    if (!podeConfirmar) return;
     try {
-      const res = await marcar.mutateAsync({ movimentacao_id: orfao.movimentacao_id, classe, motivo: motivo.trim() });
-      toast.success(`${formatBRL(res.valor ?? orfao.valor)} saiu da fila como ${res.classe_nome ?? classes.data?.find(c => c.codigo === classe)?.nome ?? classe}`, {
+      const res = await marcar.mutateAsync({ movimentacao_id: orfao.movimentacao_id, classe, motivo: motivo.trim(), aprender, padrao: aprender ? padrao : null });
+      const mensagem = res.regra_id
+        ? `${formatBRL(res.valor ?? orfao.valor)} saiu da fila · regra criada · ${res.aplicadas ?? 0} lançamentos classificados`
+        : `${formatBRL(res.valor ?? orfao.valor)} saiu da fila como ${res.classe_nome ?? classes.data?.find(c => c.codigo === classe)?.nome ?? classe}`;
+      toast.success(mensagem, {
         action: { label: "Desfazer", onClick: async () => {
           try { await desfazer.mutateAsync({ movimentacao_id: orfao.movimentacao_id }); toast.success("Crédito devolvido à fila"); }
-          catch (e: any) { toast.error(e?.message ?? String(e)); }
+          catch (e) { toast.error(rawMessage(e)); }
         } },
       });
       onFechar();
-    } catch (e: any) { toast.error(e?.message ?? String(e)); }
+    } catch (e) { toast.error(rawMessage(e)); }
   }
   return <Dialog open onOpenChange={open => !open && !marcar.isPending && onFechar()}><DialogContent>
     <DialogHeader><DialogTitle>Não é recebível</DialogTitle><DialogDescription>{formatBRL(orfao.valor)} · {formatDateBR(orfao.data_transacao)} · {orfao.conta ?? "—"} · {orfao.contraparte_nome || formatarDocumento(orfao.contraparte_documento) || "banco não informou o pagador"}</DialogDescription></DialogHeader>
     {classes.isError ? <ErroLeitura error={classes.error} /> : classes.isLoading ? <Skeleton className="h-10" /> : <div className="space-y-2"><Label htmlFor="classe-orfao">O que é este crédito?</Label><Select value={classe} onValueChange={setClasse}><SelectTrigger id="classe-orfao"><SelectValue placeholder="Selecionar" /></SelectTrigger><SelectContent>{classes.data?.map(c => <SelectItem key={c.codigo} value={c.codigo}>{c.nome}</SelectItem>)}</SelectContent></Select></div>}
     <div className="space-y-2"><Label htmlFor="motivo-orfao">Motivo</Label><Textarea id="motivo-orfao" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: aporte do sócio em 22/01" minLength={5} required /></div>
-    <DialogFooter><Button variant="ghost" disabled={marcar.isPending} onClick={onFechar}>Cancelar</Button><Button disabled={marcar.isPending || classes.isError || !motivoOrfaoValido(classe, motivo)} onClick={confirmar}>{marcar.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Tirar da fila</Button></DialogFooter>
+    <div className="flex items-start gap-2"><Checkbox id="aprender-orfao" checked={aprender} disabled={marcar.isPending} onCheckedChange={v => setAprender(v === true)} /><Label htmlFor="aprender-orfao" className="leading-normal">Aplicar a todos os lançamentos com este texto (cria regra)</Label></div>
+    {aprender && <div className="space-y-2">
+      <Label htmlFor="padrao-orfao">Texto da regra</Label><Input id="padrao-orfao" value={padrao} disabled={marcar.isPending} onChange={e => setPadrao(e.target.value)} />
+      {!padraoOrfaoValido(padrao) ? <p className="text-sm text-destructive">Texto da regra curto demais — use um trecho que identifique só esse tipo de lançamento.</p>
+        : !previaAtual || previa.isFetching ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />Calculando prévia…</p>
+        : previa.isError ? <ErroLeitura error={previa.error} />
+        : previa.data && <><p className="text-sm">Vai classificar {previa.data.casam_sem_classe} lançamentos ({formatBRL(previa.data.valor_total)}) desta conta</p>
+          {previa.data.casam_com_dono > 0 && <p role="alert" className="text-sm text-destructive">Este texto casa com {previa.data.casam_com_dono} créditos que já têm dono — refine</p>}</>}
+    </div>}
+    <DialogFooter><Button variant="ghost" disabled={marcar.isPending} onClick={onFechar}>Cancelar</Button><Button disabled={marcar.isPending || classes.isError || !podeConfirmar} onClick={confirmar}>{marcar.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{aprender ? "Tirar da fila e criar regra" : "Tirar da fila"}</Button></DialogFooter>
   </DialogContent></Dialog>;
 }
 
@@ -336,7 +363,7 @@ function Resolvidos() {
   async function confirmar() {
     if (!confirmacao) return;
     try { await desfazer.mutateAsync({ movimentacao_id: confirmacao.movimentacao_id }); setConfirmacao(null); toast.success("Crédito devolvido à fila"); }
-    catch (e: any) { toast.error(e?.message ?? String(e)); }
+    catch (e) { toast.error(rawMessage(e)); }
   }
   if (query.isLoading) return <Skeleton className="h-9" />;
   if (query.isError) return <ErroLeitura error={query.error} />;

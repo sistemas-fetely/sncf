@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { motivoOrfaoValido, filtrarOrfaos } from "./orfaos";
+import { motivoOrfaoValido, filtrarOrfaos, padraoOrfaoValido, sugerirPadraoOrfao } from "./orfaos";
 import type { OrfaoEntrada } from "@/hooks/financeiro/useConciliacaoOrfaos";
 
 it("exige classe e motivo de pelo menos cinco caracteres após trim", () => {
@@ -15,4 +15,19 @@ it("busca nome sem distinção de caixa, documento formatado e valor BRL", () =>
   }
   expect(filtrarOrfaos(linhas, "", "Itaú").map(o => o.movimentacao_id)).toEqual(["b"]);
   expect(filtrarOrfaos(linhas, "JOSÉ", "Itaú")).toEqual([]);
+});
+
+it("texto da regra exige seis caracteres após trim", () => {
+  expect(padraoOrfaoValido(" ABCDE ")).toBe(false);
+  expect(padraoOrfaoValido(" ABCDEF ")).toBe(true);
+});
+it("texto da regra exige pelo menos quatro letras", () => {
+  expect(padraoOrfaoValido("ABC123")).toBe(false);
+  expect(padraoOrfaoValido("ABCD12")).toBe(true);
+  expect(padraoOrfaoValido("APLICAÇÃO")).toBe(true);
+});
+it("sugestão remove datas, números e CPF/CNPJ sem alterar as palavras", () => {
+  expect(sugerirPadraoOrfao("resgate compromissada 03/12/2026 123.456.789-01 12.345.678/0001-90 981234"))
+    .toBe("RESGATE COMPROMISSADA");
+  expect(sugerirPadraoOrfao(null)).toBe("");
 });

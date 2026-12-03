@@ -10,6 +10,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { invalidarPedido } from "@/lib/pedidos/invalidarPedido";
+import { normalizarPadraoOrfao, padraoOrfaoValido } from "@/lib/financeiro/orfaos";
 
 export const QK_ORFAOS = "conciliacao-orfaos";
 export const QK_ORFAOS_RESOLVIDOS = "orfaos-resolvidos";
@@ -143,14 +144,35 @@ export function useOrfaosResolvidos() {
   });
 }
 
-interface NaoRecebivelResultado { ok: boolean; erro?: string; classe_nome?: string; valor?: number }
+interface NaoRecebivelResultado { ok: boolean; erro?: string; classe_nome?: string; valor?: number; regra_id?: string; aplicadas?: number }
+
+export interface PreviaPadraoOrfao { casam_sem_classe: number; valor_total: number; casam_com_dono: number }
+
+export function usePreviaPadraoOrfao(movimentacaoId: string, padrao: string, enabled: boolean) {
+  const normalizado = normalizarPadraoOrfao(padrao);
+  return useQuery({
+    queryKey: ["orfao-padrao-previa", movimentacaoId, normalizado],
+    enabled: enabled && padraoOrfaoValido(normalizado),
+    staleTime: 0,
+    queryFn: async (): Promise<PreviaPadraoOrfao> => {
+      const { data, error } = await supabase.rpc("fn_orfao_padrao_previa", {
+        p_movimentacao_id: movimentacaoId, p_padrao: normalizado,
+      });
+      if (error) throw error;
+      const res = data as unknown as PreviaPadraoOrfao & { ok?: boolean; erro?: string };
+      if (!res || res.ok === false) throw new Error(res?.erro ?? "O banco recusou a prévia desta regra.");
+      return res;
+    },
+  });
+}
 
 export function useMarcarNaoRecebivel() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { movimentacao_id: string; classe: string; motivo: string }): Promise<NaoRecebivelResultado> => {
+    mutationFn: async (input: { movimentacao_id: string; classe: string; motivo: string; aprender?: boolean; padrao?: string | null }): Promise<NaoRecebivelResultado> => {
       const { data, error } = await (supabase as any).rpc("fn_orfao_nao_recebivel", {
         p_movimentacao_id: input.movimentacao_id, p_classe: input.classe, p_motivo: input.motivo,
+        p_aprender: input.aprender ?? false, p_padrao: input.aprender ? normalizarPadraoOrfao(input.padrao ?? "") : null,
       });
       if (error) throw error;
       if (!data?.ok) throw new Error(data?.erro || "O banco recusou a saída desta entrada.");

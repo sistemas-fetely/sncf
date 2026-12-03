@@ -1,5 +1,6 @@
 # Decisões técnicas
 <!-- LOVABLE:BEGIN -->
+- Orphan non-receivable learning shares the existing classification engine; the read-only preview owns scoped matching/owner counts, the mutation repeats guards before writing one rule, and isolated PostgreSQL tests execute actual migrations while undo stays individual.
 - Existing VD credit application uses the drawer-only shared partner cache and tested FIFO helper; the live management view supplies applied credit, existing RPCs own amounts/transitions, and rebuild retries never reapply credit, preserving the B2B flow.
 - Operational postal tracking is selected by the database current-tracking view; the same stable predicate guards order-effect triggers while code-bound history and freight documents remain on the base table, so old resend events cannot deliver, dispatch or reopen a return.
 - Bling duplicate removal uses a local tested selector and injected operation runner; fresh code/stock checks precede DELETE (positive stock requires explicit permitir_saldo), only HTTP 4xx permits full-card inactivation, and mirrors follow remote success so dry runs cannot remove products.

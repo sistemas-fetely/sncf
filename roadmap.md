@@ -349,3 +349,8 @@
 - [x] Diálogo FIFO pelas RPCs existentes, remontagem da diferença com retry sem reaplicar e painel de pagamento; B2B e banco preservados.
 - [x] Testes da área e compilação automática; prévia real VD-0177, crédito aplicado VD-0052 e ação oculta após avanço. Sem aplicação real nem publicar.
 - [ ] Censo da nova ação em acao_superficie: exige escrita no banco, excluída pelo escopo somente front; usa o slug existente acao.pedido_dinheiro.
+
+## Órfãos — não recebível com aprendizado
+- [x] Migrações aplicadas: Aplicação e Resgate, RPC opcional com guardas de dono/conta, aplicação restrita e prévia somente leitura; motor e desfazer preservados.
+- [x] Checkbox, texto sugerido editável, prévia com debounce de 400ms e bloqueio de dono; parâmetros e toast mantendo saída/desfazer individual.
+- [x] Testes SQL isolados com RPCs reais e frontend; compilação automática OK. Prévia real bloqueou PIX RECEBIDO (8 lançamentos, R$ 11.610,63, 14 créditos com dono); sem classificação real, regra real criada ou publicação.

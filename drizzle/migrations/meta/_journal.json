@@ -1205,6 +1205,20 @@
       "when": 1796323500209,
       "tag": "0171_reenvio_nf_xpm_codigo_novo",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796340162735,
+      "tag": "0172_orfaos_nao_recebivel_aprende",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1796340260657,
+      "tag": "0173_orfaos_regra_exige_conta",
+      "breakpoints": true
     }
   ]
 }
