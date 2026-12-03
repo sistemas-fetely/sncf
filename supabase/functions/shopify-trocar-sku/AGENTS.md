@@ -1,0 +1,1 @@
+- Shopify SKU switch to codigo_externo runs only through the `shopify-trocar-sku` edge (dry_run default, logs in `shopify_sku_troca_log`, touches only the variant inventoryItem SKU), so the Shopify rename is auditable and title/price/stock are never touched.
