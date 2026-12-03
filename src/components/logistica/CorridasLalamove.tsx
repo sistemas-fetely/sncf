@@ -6,6 +6,7 @@ import { Loader2, Upload, Check, Search, Unlink, Home } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEstadoTela } from "@/lib/navegacao";
 import { formatBRL } from "@/lib/format-currency";
+import { formatError as erroMsg } from "@/lib/format-error";
 import { Indicador } from "@/components/shared/Indicador";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,6 @@ import { ratearPorPeso } from "@/lib/logistica/rateioCorrida";
 import { mesInicialCorridas } from "@/lib/logistica/mesCorridas";
 
 const sb = supabase as any;
-const erroMsg = (e: unknown) => (e instanceof Error ? e.message : (e as any)?.message ?? String(e));
 const fimMes = (m: string) => { const [a, n] = m.split("-").map(Number); return new Date(Date.UTC(a, n, 1)).toISOString().slice(0, 10); };
 const dataHora = (s: string | null) => (s ? new Date(s).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 const CLASSES: Record<string, { l: string; c: string }> = {

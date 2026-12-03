@@ -1,6 +1,7 @@
 import { usePedidoRentabilidade } from "@/hooks/financas/usePedidoRentabilidade";
 import { ROTULO_PENDENCIA, ROTULO_TAXA_FONTE } from "@/lib/faturamento/margemPedido";
 import { cn } from "@/lib/utils";
+import { formatError } from "@/lib/format-error";
 
 const brl = (v: number | null | undefined) =>
   v == null ? "não apurado" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -9,7 +10,7 @@ const brl = (v: number | null | undefined) =>
 export function MargemPedidoBloco({ pedidoId }: { pedidoId: string | undefined }) {
   const { data, isLoading, error } = usePedidoRentabilidade(pedidoId);
   if (isLoading) return <div className="border-t pt-3"><div className="h-3 w-40 rounded bg-muted animate-pulse" /></div>;
-  if (error) return <p className="border-t pt-3 text-xs text-destructive">Erro ao carregar margem: {error instanceof Error ? error.message : String(error)}</p>;
+  if (error) return <p className="border-t pt-3 text-xs text-destructive">Erro ao carregar margem: {formatError(error)}</p>;
   if (!data) return null;
   const linhas: [string, number | null, string?][] = [
     ["Receita de produto", data.receita_produto, data.receita_fonte === "pedido" ? "pelos itens do pedido" : "pela NF"],

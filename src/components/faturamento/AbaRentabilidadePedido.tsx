@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Loader2, Download, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatError } from "@/lib/format-error";
 import { useEstadoTela, resolverAcao, abrirDetalhe } from "@/lib/navegacao";
 import { useNivel } from "@/hooks/useNivel";
 import { usePedidoRentabilidadeMes, type PedidoRentabilidade } from "@/hooks/financas/usePedidoRentabilidade";
@@ -115,7 +116,7 @@ export function AbaRentabilidadePedido({ mes }: { mes: string }) {
     return (
       <Card className="border-destructive/50">
         <CardContent className="py-6 text-sm text-destructive">
-          Falha ao carregar a rentabilidade por pedido: {(error as any)?.message ?? String(error)}
+          Falha ao carregar a rentabilidade por pedido: {formatError(error)}
         </CardContent>
       </Card>
     );
