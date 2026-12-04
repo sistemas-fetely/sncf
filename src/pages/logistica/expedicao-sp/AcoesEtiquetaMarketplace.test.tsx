@@ -35,7 +35,7 @@ describe("alternativas da etiqueta marketplace", () => {
     expect(abrir).not.toHaveBeenCalled();
   });
 
-  it("imprime o ZPL como imagens 100x150 mm com @page do tamanho da etiqueta", async () => {
+  it("imprime o ZPL como etiquetas 100x150 mm no canto de uma folha A4", async () => {
     mocks.buscar.mockResolvedValue(base);
     mocks.renderizar.mockResolvedValue(["data:image/png;base64,MQ==", "data:image/png;base64,Mg=="]);
     const janela = janelaFalsa();
@@ -46,8 +46,9 @@ describe("alternativas da etiqueta marketplace", () => {
     const html = janela.document.write.mock.calls[0][0] as string;
     expect(mocks.buscar).toHaveBeenCalledExactlyOnceWith("pedido-1", "ZPL");
     expect(mocks.renderizar).toHaveBeenCalledExactlyOnceWith(base.zpl, 100, 150);
-    expect(html).toContain("@page{size:100mm 150mm;margin:0}");
-    expect(html.match(/<img class="pg"/g)).toHaveLength(2);
+    expect(html).toContain("@page{size:A4 portrait;margin:0}");
+    expect(html.match(/<div class="pg">/g)).toHaveLength(2);
+    expect(html).toContain(".pg img{width:100mm;height:150mm;display:block;margin:8mm 0 0 8mm}");
     expect(html).toContain("window.print()");
     expect(janela.location.href).toBe("");
   });
