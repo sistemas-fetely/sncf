@@ -53,13 +53,14 @@ serve(async (req) => {
     ]);
     if (itensError) throw itensError; if (loteError) throw loteError; if (cfgError) throw cfgError;
     if (!itens?.length) throw new Error("Retorno sem itens para gerar.");
-    const { data: produtos, error: origemErro } = await db.from("sncf_produtos").select("sku,origem_fisc").in("sku", [...new Set(itens.map(i => i.sku))]);
+    const { data: produtos, error: origemErro } = await db.from("sncf_produtos").select("sku,origem_fisc,codigo_externo").in("sku", [...new Set(itens.map(i => i.sku))]);
     if (origemErro) throw origemErro;
+    const codExt = new Map<string, string>((produtos ?? []).filter((p: any) => p.codigo_externo).map((p: any) => [p.sku, String(p.codigo_externo).trim()]));
     const origens = origensFiscaisCadastro(itens.map(i => i.sku), produtos ?? []);
     const itensFiscais = itens.map(i => {
       const origem = origens.get(i.sku);
       if (origem == null) throw new Error(`SKU(s) sem origem fiscal no cadastro: ${i.sku} — nada foi criado.`);
-      return { codigo: i.sku, descricao: i.descricao_origem, unidade: i.unidade || "UN", quantidade: i.quantidade, valor: i.valor_unit_origem, tipo: "P", classificacaoFiscal: i.ncm, origem };
+      return { codigo: codExt.get(i.sku) ?? i.sku, descricao: i.descricao_origem, unidade: i.unidade || "UN", quantidade: i.quantidade, valor: i.valor_unit_origem, tipo: "P", classificacaoFiscal: i.ncm, origem };
     });
     if (!lote.natureza_retorno_bling_id) throw new Error("Lote sem natureza de retorno configurada.");
     if (!lote.destinatario_retorno) throw new Error("Lote sem destinatário de retorno configurado.");
@@ -94,7 +95,7 @@ serve(async (req) => {
           if (!nf) continue;
           const div = divergenciaNfeRetorno(nf, {
             docDestinatario: docEsperado, valor: Number(retorno.valor ?? 0), nfOrigemNumero: String(retorno.nf_origem_numero ?? ""),
-            itens: itens.map((i) => ({ sku: String(i.sku), quantidade: Number(i.quantidade) })),
+            itens: itens.map((i) => ({ sku: String(codExt.get(i.sku) ?? i.sku), quantidade: Number(i.quantidade) })),
           });
           if (!div) candidatas.push({ id: Number(n.id), numero: String(nf.numero ?? n.numero) });
         }

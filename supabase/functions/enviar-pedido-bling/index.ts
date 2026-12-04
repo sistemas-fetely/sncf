@@ -1303,6 +1303,13 @@ if (itensSemProdutoBling.length > 0) {
     // ja e Math.max(0, ...)); se a aritmetica produzir algo que o Bling nao aceita, quem
     // recusa e o Bling, e isso cai em bling_envios_log.
 
+    const skusComCodigo = [...new Set(itens.filter((it: any) => it.sku).map((it: any) => String(it.sku)))];
+    const codExt = new Map<string, string>();
+    if (skusComCodigo.length > 0) {
+      const { data: prodsExt, error: extErro } = await supabase.from("sncf_produtos").select("sku, codigo_externo").in("sku", skusComCodigo);
+      if (extErro) throw new Error(`ler código de cadastro: ${extErro.message}`);
+      for (const p of prodsExt ?? []) if (p.codigo_externo) codExt.set(p.sku, String(p.codigo_externo).trim());
+    }
     const rawItens = itens.length > 0
       ? itens.map((it: any) => {
           const blingProdId = it.sku ? cacheMap[it.sku] : null;
@@ -1316,7 +1323,7 @@ if (itensSemProdutoBling.length > 0) {
           // na NF. Parar de enviar descricao so depois do saneamento do cadastro no Bling.
           return {
             descricao: stripQtdSuffix(it.descricao),
-            ...(it.sku ? { codigo: String(it.sku).trim() } : {}),
+            ...(it.sku ? { codigo: codExt.get(String(it.sku)) ?? String(it.sku).trim() } : {}),
             ...(blingProdId ? { produto: { id: blingProdId } } : {}),
             unidade: "UN",
             quantidade: qty,
