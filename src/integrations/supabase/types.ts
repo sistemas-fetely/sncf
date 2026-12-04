@@ -212506,6 +212506,14 @@ export type Database = {
         Args: { p_shopify_id: string }
         Returns: Json
       }
+      fn_b2c_diff_loja: {
+        Args: { p_pedido_ids: string[] }
+        Returns: {
+          diff: Json
+          pedido_id: string
+          shopify_id: string
+        }[]
+      }
       fn_b2c_encerrar_pedido: {
         Args: { p_motivo: string; p_order_name: string }
         Returns: Json
@@ -212529,12 +212537,17 @@ export type Database = {
         }[]
       }
       fn_b2c_fila_sinal: { Args: Record<PropertyKey, never>; Returns: Json }
+      fn_b2c_itens_loja: { Args: { p_shopify_id: string }; Returns: Json }
       fn_b2c_pedido_venda: {
         Args: Record<PropertyKey, never>
         Returns: {
           numero: string
           numero_loja: string
         }[]
+      }
+      fn_b2c_propagar_edicao_loja: {
+        Args: { p_shopify_id: string }
+        Returns: Json
       }
       fn_b2c_rastreamento: {
         Args: Record<PropertyKey, never>
@@ -215134,6 +215147,14 @@ export type Database = {
         }[]
       }
       fn_mesa_sp_documentos_ok: { Args: { p_pedido_id: string }; Returns: Json }
+      fn_mesa_sp_edicoes_loja: {
+        Args: { p_pedido_ids: string[] }
+        Returns: {
+          itens: Json
+          nf_numero: string
+          pedido_id: string
+        }[]
+      }
       fn_mesa_sp_embalar: {
         Args: {
           p_caixa_codigo?: string
@@ -215248,6 +215269,10 @@ export type Database = {
         }[]
       }
       fn_mesa_sp_trava_cancelamento: {
+        Args: { p_pedido_id: string }
+        Returns: undefined
+      }
+      fn_mesa_sp_trava_edicao_loja: {
         Args: { p_pedido_id: string }
         Returns: undefined
       }

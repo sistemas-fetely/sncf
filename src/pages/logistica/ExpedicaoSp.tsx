@@ -54,10 +54,11 @@ import {
   pedidoEhB2B, colunasQuadro, tempoParado, CENTRO_SITE_SP,
   embalagemDoPedido, modoEntregaVendaDireta, pedidoEhVendaDireta, rotuloEntregaVendaDireta,
   cepDoEndereco,
-  type CancelamentoMesa, type Estacao, type EventoMesa, type ItemConferido, type PedidoMesa,
+  rotuloQuantidadeEdicaoLoja,
+  type CancelamentoMesa, type EdicaoLojaMesa, type Estacao, type EventoMesa, type ItemConferido, type PedidoMesa,
 } from "./expedicao-sp/tipos";
 import {
-  useAChegarMesaSp, useAvisoTransportadoraNf, useAguardandoNfMesa, useCancelamentosMesaSp, useCaixasSugeridas, useChecklistEmbalagem, useDevolverFila, useDespachar, useOrigemPedidoMesa, useDespacharLote, useEmbalar, useEncerrarCancelado, useEventosMesaSp,
+  useAChegarMesaSp, useAvisoTransportadoraNf, useAguardandoNfMesa, useCancelamentosMesaSp, useEdicoesLojaMesaSp, useCaixasSugeridas, useChecklistEmbalagem, useDevolverFila, useDespachar, useOrigemPedidoMesa, useDespacharLote, useEmbalar, useEncerrarCancelado, useEventosMesaSp,
   useIdentidadesMesaSp, useImagensProdutosMesa, useItensPedidoMesa, useMarcacoesEmbalagem, useMarcarRotina, useModaisEntrega, useTrocarModal,
   useEntregarTransferenciaMesa, useEtapasMesaSp, useIniciarConferencia, usePedidosMesaSp, usePuxarPedido, useVoltarSeparacao, useRegistrarConferencia, useRegrasModal, useVdModosModal,
 } from "./expedicao-sp/useMesaSp";
@@ -136,6 +137,11 @@ export default function ExpedicaoSp() {
     () => cancelamentosQ.data ?? new Map<string, CancelamentoMesa>(),
     [cancelamentosQ.data],
   );
+  const edicoesQ = useEdicoesLojaMesaSp(pedidos.map((p) => p.id));
+  const edicoes = useMemo(
+    () => edicoesQ.data ?? new Map<string, EdicaoLojaMesa>(),
+    [edicoesQ.data],
+  );
   const [devolverAberto, setDevolverAberto] = useState(false);
   const [motivoDevolver, setMotivoDevolver] = useState("");
   const [perguntaDevolver, setPerguntaDevolver] = useState<string | null>(null);
@@ -166,8 +172,8 @@ export default function ExpedicaoSp() {
   /** Agendados: na fila, mas com postagem bloqueada pela view (a data e a liberação vêm do banco). */
   const agendadosFila = pedidos.filter((p) => p.etapa === "fila" && p.postagem_bloqueada === true);
   const fila = pedidos.filter((p) => p.etapa === "fila" && p.postagem_bloqueada !== true);
-  /** "Puxar próximo" pula pedido com cancelamento solicitado. */
-  const proximoDaFila = fila.find((p) => !cancelamentos.has(p.id)) ?? null;
+  /** "Puxar próximo" pula pedidos que não podem avançar. */
+  const proximoDaFila = fila.find((p) => !cancelamentos.has(p.id) && !edicoes.has(p.id)) ?? null;
   const naMesa = pedidos.filter((p) => {
     const estacao = estacaoDe.get(p.id);
     return estacao === "separacao" || estacao === "aguardando_item" || estacao === "conferencia" || estacao === "embalagem" || estacao === "documentos";
@@ -218,7 +224,8 @@ export default function ExpedicaoSp() {
     ? vdModosQ.data?.find((item) => item.modo.toLowerCase() === modoEntregaSelecionado)?.modal_codigo ?? null
     : null;
   const cancelamentoSelecionado = selecionado ? cancelamentos.get(selecionado.id) ?? null : null;
-  const bloqueado = cancelamentoSelecionado != null;
+  const edicaoSelecionada = selecionado ? edicoes.get(selecionado.id) ?? null : null;
+  const bloqueado = cancelamentoSelecionado != null || edicaoSelecionada != null;
   const podeDevolver =
     estacaoSelecionada === "separacao" || estacaoSelecionada === "aguardando_item" || estacaoSelecionada === "conferencia" || estacaoSelecionada === "embalagem";
   const selecionadoAguardandoRetirada = selecionado
@@ -261,7 +268,7 @@ export default function ExpedicaoSp() {
     const porModal = new Map<string, GrupoColeta>();
     const coleta = pedidosColetaMesa(prontosDespacho, nfEmitida,
       (id) => { const p = pedidos.find((pedido) => pedido.id === id); return p ? modalDoEmbalado(p, eventosPorPedido.get(id) ?? []) : null; },
-      modaisQ.data ?? [], cancelamentos);
+      modaisQ.data ?? [], cancelamentos).filter((p) => !edicoes.has(p.id));
     for (const p of coleta) {
       const emb = embalagemDoPedido(eventosPorPedido.get(p.id) ?? []);
       if (!emb) continue;
@@ -289,7 +296,7 @@ export default function ExpedicaoSp() {
     const grupos = [...porModal.values()];
     for (const g of grupos) g.caixas.sort((a, b) => a.embaladoEm.localeCompare(b.embaladoEm));
     return grupos.sort((a, b) => a.caixas[0].embaladoEm.localeCompare(b.caixas[0].embaladoEm));
-  }, [pedidos, prontosDespacho, nfEmitida, eventosPorPedido, modaisQ.data, cancelamentos]);
+  }, [pedidos, prontosDespacho, nfEmitida, eventosPorPedido, modaisQ.data, cancelamentos, edicoes]);
 
   const iniciarConferencia = useIniciarConferencia();
   const voltarSeparacao = useVoltarSeparacao();
@@ -302,7 +309,7 @@ export default function ExpedicaoSp() {
     );
   }
 
-  const erro = aChegarQ.error ?? pedidosQ.error ?? cdsMesaQ.error ?? eventosQ.error ?? identidadesQ.error ?? modaisQ.error ?? regrasQ.error ?? etapasQ.error ?? vdModosQ.error ?? cancelamentosQ.error;
+  const erro = aChegarQ.error ?? pedidosQ.error ?? cdsMesaQ.error ?? eventosQ.error ?? identidadesQ.error ?? modaisQ.error ?? regrasQ.error ?? etapasQ.error ?? vdModosQ.error ?? cancelamentosQ.error ?? edicoesQ.error;
 
   return (
     <PageShell variant="dados">
@@ -341,6 +348,7 @@ export default function ExpedicaoSp() {
         colunas={colunas}
         pedidos={pedidos}
         cancelamentos={cancelamentos}
+        edicoes={edicoes}
         selecionadoId={selecionadoId}
         onSelecionar={setSelecionadoId}
       />
@@ -372,7 +380,7 @@ export default function ExpedicaoSp() {
                       <li key={p.id}>
                         <LinhaPedido
                           pedido={p}
- cancelamento={cancelamentos.get(p.id)}
+ cancelamento={cancelamentos.get(p.id)} edicao={edicoes.get(p.id)}
                           ativo={p.id === selecionadoId}
                           rotulo="na fila"
                           onSelecionar={() => setSelecionadoId(p.id)}
@@ -412,7 +420,7 @@ export default function ExpedicaoSp() {
                           <li key={p.id}>
                             <LinhaPedido
                               pedido={p}
- cancelamento={cancelamentos.get(p.id)}
+ cancelamento={cancelamentos.get(p.id)} edicao={edicoes.get(p.id)}
                               ativo={p.id === selecionadoId}
                               onSelecionar={() => setSelecionadoId(p.id)}
                             />
@@ -432,7 +440,7 @@ export default function ExpedicaoSp() {
               <ul className="space-y-2">
                 {aguardandoRetirada.map((p) => (
                   <li key={p.id}>
-                    <LinhaPedido pedido={p} cancelamento={cancelamentos.get(p.id)} ativo={p.id === selecionadoId} rotulo="balcão" onSelecionar={() => setSelecionadoId(p.id)} />
+                    <LinhaPedido pedido={p} cancelamento={cancelamentos.get(p.id)} edicao={edicoes.get(p.id)} ativo={p.id === selecionadoId} rotulo="balcão" onSelecionar={() => setSelecionadoId(p.id)} />
                   </li>
                 ))}
               </ul>
@@ -457,7 +465,7 @@ export default function ExpedicaoSp() {
                       <li key={p.id} className="space-y-1.5">
                         <LinhaPedido
                           pedido={p}
-                          cancelamento={cancelamentos.get(p.id)}
+                          cancelamento={cancelamentos.get(p.id)} edicao={edicoes.get(p.id)}
                           ativo={p.id === selecionadoId}
                           rotulo={medidasColeta(emb?.volumes ?? null, emb?.peso_kg ?? null)}
                           onSelecionar={() => setSelecionadoId(p.id)}
@@ -488,7 +496,7 @@ export default function ExpedicaoSp() {
                       <li key={p.id}>
                         <LinhaPedido
                           pedido={p}
- cancelamento={cancelamentos.get(p.id)}
+ cancelamento={cancelamentos.get(p.id)} edicao={edicoes.get(p.id)}
                           ativo={p.id === selecionadoId}
                           rotulo={`${nf ? `NF ${nf} · ` : ""}${medidasColeta(emb?.volumes ?? null, emb?.peso_kg ?? null)}`}
                           onSelecionar={() => setSelecionadoId(p.id)}
@@ -604,7 +612,7 @@ export default function ExpedicaoSp() {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <MoverPedidoMesa key={selecionado.id} pedidoId={selecionado.id} bloqueado={bloqueado} />
+                    <MoverPedidoMesa key={selecionado.id} pedidoId={selecionado.id} bloqueado={cancelamentoSelecionado != null} />
                     {podeDevolver && (
                       <Button
                         variant="outline"
@@ -623,6 +631,8 @@ export default function ExpedicaoSp() {
                   </div>
                 </CardContent>
               </Card>
+
+              {edicaoSelecionada && <AlertaEdicaoLoja edicao={edicaoSelecionada} />}
 
               {cancelamentoSelecionado && (
                 <div className="flex items-start justify-between gap-2 rounded-md bg-destructive/15 px-3 py-2 text-sm text-destructive-strong">
@@ -911,7 +921,7 @@ export default function ExpedicaoSp() {
                   erroDespacho={despachar.isError && despachar.variables?.p_pedido_id === selecionado.id ? formatError(despachar.error) : null}
                   onDespacharLote={(modalCodigo, itens, aoTerminar) =>
                     {
-                      const lista = itens.filter((i) => !cancelamentos.has(i.pedido_id) && !pedidos.find(p => p.id === i.pedido_id)?.postagem_bloqueada);
+                      const lista = itens.filter((i) => !cancelamentos.has(i.pedido_id) && !edicoes.has(i.pedido_id) && !pedidos.find(p => p.id === i.pedido_id)?.postagem_bloqueada);
                       if (lista.length > 0) despacharLote.mutate({ p_modal: modalCodigo, p_itens: lista }, { onSuccess: aoTerminar });
                     }
                   }
@@ -971,11 +981,38 @@ function medidasColeta(volumes: number | null, pesoKg: number | null): string {
   return partes.join(" · ");
 }
 
+function AlertaEdicaoLoja({ edicao }: { edicao: EdicaoLojaMesa }) {
+  return (
+    <div className="space-y-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-strong" role="alert">
+      <div className="flex items-start gap-2">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <div className="space-y-1">
+          <p className="font-medium">Pedido editado na loja depois da NF {edicao.nf_numero ?? "?"}</p>
+          <p>Não separe nem despache: a nota não bate com o pedido atual e precisa ser refeita. A trava cai sozinha quando a NF nova chegar.</p>
+        </div>
+      </div>
+      <table className="w-full text-left text-xs">
+        <thead><tr className="border-b border-warning/30"><th className="py-1 pr-2 font-medium">Item</th><th className="px-2 py-1 font-medium">Na nota (mesa)</th><th className="py-1 pl-2 font-medium">Na loja agora</th></tr></thead>
+        <tbody>
+          {edicao.itens.map((item) => (
+            <tr key={item.sku} className="border-b border-warning/20 last:border-0">
+              <td className="py-1.5 pr-2"><span className="block">{item.descricao ?? "Item sem descrição"}</span><span className="block text-xs text-muted-foreground">{item.sku}</span></td>
+              <td className="px-2 py-1.5">{rotuloQuantidadeEdicaoLoja(item.qtd_pedido, "nota")}</td>
+              <td className="py-1.5 pl-2">{rotuloQuantidadeEdicaoLoja(item.qtd_loja, "loja")}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function LinhaPedido({
-  pedido, ativo, rotulo, onSelecionar, cancelamento,
+  pedido, ativo, rotulo, onSelecionar, cancelamento, edicao,
 }: {
   pedido: PedidoMesa;
   cancelamento?: CancelamentoMesa;
+  edicao?: EdicaoLojaMesa;
   ativo: boolean;
   /** Opcional: quando a linha já vive num grupo de estação, o rótulo é o grupo. */
   rotulo?: string;
@@ -1000,6 +1037,7 @@ function LinhaPedido({
         {pedidoEhB2B(pedido.canal) && <Selo estado="info">B2B</Selo>}
         <SeloPostagem pedido={pedido} />
         {cancelamento && <Selo estado="destructive">Cancelamento solicitado · {cancelamento.numero}</Selo>}
+        {edicao && <Selo estado="warning">Editado na loja · refazer NF</Selo>}
       </span>
       <span className="block truncate text-xs text-muted-foreground">
         {ehTransferenciaMesa(pedido.canal) ? `${pedido.cd_rotulo ?? "—"} → ${pedido.destino_interno ?? "—"}` : pedido.cliente_nome ?? "cliente sem nome"}
@@ -1019,7 +1057,7 @@ function LinhaPedido({
 }
 
 function QuadroBancada({
-  colunas, pedidos, cancelamentos, selecionadoId, onSelecionar, aChegar, agendadosFila, aChegarCarregando, aChegarErro, onAbrirAChegar,
+  colunas, pedidos, cancelamentos, edicoes, selecionadoId, onSelecionar, aChegar, agendadosFila, aChegarCarregando, aChegarErro, onAbrirAChegar,
 }: {
   aChegar: PedidoAChegar[];
   agendadosFila: PedidoMesa[];
@@ -1029,6 +1067,7 @@ function QuadroBancada({
   colunas: ColunaQuadro[];
   pedidos: PedidoMesa[];
   cancelamentos: Map<string, CancelamentoMesa>;
+  edicoes: Map<string, EdicaoLojaMesa>;
   selecionadoId: string | null;
   onSelecionar: (id: string) => void;
 }) {
@@ -1052,6 +1091,7 @@ function QuadroBancada({
                       <SeloPostagem pedido={p} />
                       {p.cd_codigo && p.cd_codigo !== CENTRO_SITE_SP && p.cd_rotulo && <Selo estado="info">{p.cd_rotulo}</Selo>}
                       {cancelamentos.has(p.id) && <Selo estado="destructive">Cancel.</Selo>}
+                      {edicoes.has(p.id) && <Selo estado="warning">Editado na loja · refazer NF</Selo>}
                     </span>
                     <SeloItensFaltantes pedido={p} />
                     <span className="block truncate text-muted-foreground">{ehTransferenciaMesa(p.canal) ? `${p.cd_rotulo ?? "—"} → ${p.destino_interno ?? "—"}` : p.cliente_nome ?? "cliente sem nome"}</span>

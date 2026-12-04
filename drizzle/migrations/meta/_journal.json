@@ -1310,6 +1310,20 @@
       "when": 1796388537094,
       "tag": "0186_vd_devolucao_parcial_e_desfecho_restaurar_sql_aprovado",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1796388774482,
+      "tag": "0187_edicao_loja_nao_se_perde",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1796388831338,
+      "tag": "0188_edicao_loja_nao_se_perde",
+      "breakpoints": true
     }
   ]
 }

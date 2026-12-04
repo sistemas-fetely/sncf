@@ -1,4 +1,5 @@
 # Roadmap
+- [x] EDICAO-LOJA-NAO-SE-PERDE: SQL final aplicado em 0188 (0187 intermediária), sete travas confirmadas e SHP-1744 com alerta/tabela/bloqueio no navegador; 268 testes e build OK, sem publicação.
 - [x] Mesa SP etiqueta marketplace: Prévia/PDF sem impressão automática e checkbox manual, ZPL atual e bloqueios preservados; 9 testes direcionados e build OK, sem publicação.
 - [x] VD-DEVOLUCAO-PARCIAL-E-DESFECHO: migrações 0185/0186 aplicadas; sete definições vivas comparadas ao SQL aprovado, colunas/gatilho/matriz confirmados. Desfecho Site SP e liberação administrativa de crédito na gaveta; 197 testes e tipos OK. Sem operações reais nem publicação.
 - [x] MESA-SP-DESPACHO-DADOS-ENTREGA: dados copiáveis pelo hook único, telefone/WhatsApp, avisos e reimpressão sem marcar documentos; 85 testes, lint e compilação automática OK. VD-0196 real conferida com cópia de telefone/CEP/tudo e janela de etiqueta, computador/celular sem transbordamento ou erro; Correios sem bloco. Sem banco/RPCs, despacho real ou publicação.

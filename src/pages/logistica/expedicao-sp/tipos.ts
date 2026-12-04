@@ -248,6 +248,17 @@ export interface CancelamentoMesa {
   motivo: string | null;
 }
 
+export type EdicaoLojaMesa = {
+  pedido_id: string;
+  nf_numero: string | null;
+  itens: { sku: string; descricao: string | null; qtd_pedido: number; qtd_loja: number }[];
+};
+
+export function rotuloQuantidadeEdicaoLoja(quantidade: number, origem: "nota" | "loja"): number | string {
+  if (quantidade !== 0) return quantidade;
+  return origem === "nota" ? "entrou" : "saiu";
+}
+
 /**
  * Foto de conferência visual (`vw_produto_imagem_final`). `origem` identifica
  * a fonte escolhida e `imagem_do_produto` distingue a foto exata de referências

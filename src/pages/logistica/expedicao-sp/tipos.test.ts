@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cepDoEndereco, colunasQuadro, modalSugerido, modoEntregaVendaDireta,
-  pedidoEhVendaDireta, tempoParado,
+  pedidoEhVendaDireta, rotuloQuantidadeEdicaoLoja, tempoParado,
   type EtapaMesa, type ModalRegra,
 } from "./tipos";
 
@@ -36,6 +36,18 @@ describe("colunasQuadro", () => {
     ]);
     expect(cols.map((c) => c.codigo)).toEqual(["fila", "nf_emitida"]);
     expect(cols[0].etapas).toEqual(["fila", "fila"]);
+  });
+});
+
+describe("edição da loja depois da NF", () => {
+  it("mostra entrou quando o item não estava na nota", () => {
+    expect(rotuloQuantidadeEdicaoLoja(0, "nota")).toBe("entrou");
+    expect(rotuloQuantidadeEdicaoLoja(2, "nota")).toBe(2);
+  });
+
+  it("mostra saiu quando o item não está mais na loja", () => {
+    expect(rotuloQuantidadeEdicaoLoja(0, "loja")).toBe("saiu");
+    expect(rotuloQuantidadeEdicaoLoja(1, "loja")).toBe(1);
   });
 });
 

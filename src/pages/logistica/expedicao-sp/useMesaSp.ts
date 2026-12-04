@@ -16,7 +16,7 @@ import { transportadoraNfDiverge } from "@/lib/logistica/trocaModalMesa";
 import type { DanfeEtiqueta } from "./impressaoMesa";
 import {
   EVENTO_ROTEADO,
-  type AguardandoNfMesa, type CaixaSugerida, type DadosImpressao, type DocumentoMesa, type EtapaMesa, type CancelamentoMesa, type EventoMesa, type IdentidadesPedidoMesa, type ItemChecklistEmbalagem, type ItemConferido, type ItemPedidoMesa,
+  type AguardandoNfMesa, type CaixaSugerida, type DadosImpressao, type DocumentoMesa, type EtapaMesa, type CancelamentoMesa, type EdicaoLojaMesa, type EventoMesa, type IdentidadesPedidoMesa, type ItemChecklistEmbalagem, type ItemConferido, type ItemPedidoMesa,
   type ImagemProdutoMesa, type ModalEntrega, type ModalRegra, type PedidoMesa, type VdModoModal, type PesoEstimado, type ModalSugerido, type ExecutorMesa,
 } from "./tipos";
 
@@ -41,6 +41,7 @@ export const CHAVE_EVENTOS_MESA = ["mesa-sp", "eventos"] as const;
 export const CHAVE_IDENTIDADES_MESA = ["mesa-sp", "identidades"] as const;
 export const CHAVE_MARCACOES_MESA = ["mesa-sp", "marcacoes-embalagem"] as const;
 export const CHAVE_CANCELAMENTOS_MESA = ["mesa-sp", "cancelamentos"] as const;
+export const CHAVE_EDICOES_LOJA_MESA = ["mesa-sp", "edicoes-loja"] as const;
 export const CHAVE_DOCUMENTOS_MESA = ["mesa-sp", "documentos"] as const;
 export const CHAVE_AGUARDANDO_NF_MESA = ["mesa-sp", "aguardando-nf"] as const;
 export const CHAVE_A_CHEGAR_MESA = ["mesa-sp", "a-chegar"] as const;
@@ -587,6 +588,7 @@ function useRpcMesa<TArgs extends Record<string, unknown>>(
       void qc.invalidateQueries({ queryKey: CHAVE_PEDIDOS_MESA });
       void qc.invalidateQueries({ queryKey: CHAVE_EVENTOS_MESA });
       void qc.invalidateQueries({ queryKey: CHAVE_CANCELAMENTOS_MESA });
+      void qc.invalidateQueries({ queryKey: CHAVE_EDICOES_LOJA_MESA });
       // A embalagem apaga as marcações no próprio banco: a tela só relê.
       void qc.invalidateQueries({ queryKey: CHAVE_MARCACOES_MESA });
       void qc.invalidateQueries({ queryKey: CHAVE_DOCUMENTOS_MESA });
@@ -908,6 +910,7 @@ export function useDespachar() {
       void qc.invalidateQueries({ queryKey: CHAVE_PEDIDOS_MESA });
       void qc.invalidateQueries({ queryKey: CHAVE_EVENTOS_MESA });
       void qc.invalidateQueries({ queryKey: CHAVE_CANCELAMENTOS_MESA });
+      void qc.invalidateQueries({ queryKey: CHAVE_EDICOES_LOJA_MESA });
       void qc.invalidateQueries({ queryKey: CHAVE_DOCUMENTOS_MESA });
     },
     onError: (e: unknown) => {
@@ -928,6 +931,25 @@ export function useCancelamentosMesaSp(pedidoIds: string[]) {
       if (error) throw new Error(`ler cancelamentos solicitados: ${mensagemErro(error)}`);
       const mapa = new Map<string, CancelamentoMesa>();
       for (const linha of (data ?? []) as CancelamentoMesa[]) {
+        if (linha.pedido_id) mapa.set(linha.pedido_id, linha);
+      }
+      return mapa;
+    },
+  });
+}
+
+export function useEdicoesLojaMesaSp(pedidoIds: string[]) {
+  const ids = [...new Set(pedidoIds)].sort();
+  return useQuery({
+    queryKey: [...CHAVE_EDICOES_LOJA_MESA, ids],
+    enabled: ids.length > 0,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    queryFn: async (): Promise<Map<string, EdicaoLojaMesa>> => {
+      const { data, error } = await supabaseMesa.rpc("fn_mesa_sp_edicoes_loja", { p_pedido_ids: ids });
+      if (error) throw new Error(`ler edições da loja: ${mensagemErro(error)}`);
+      const mapa = new Map<string, EdicaoLojaMesa>();
+      for (const linha of (data ?? []) as EdicaoLojaMesa[]) {
         if (linha.pedido_id) mapa.set(linha.pedido_id, linha);
       }
       return mapa;
