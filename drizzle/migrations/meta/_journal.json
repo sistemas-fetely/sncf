@@ -1268,6 +1268,13 @@
       "when": 1796341916747,
       "tag": "0180_credito_cobre_mata_portao",
       "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1796346994213,
+      "tag": "0181_ccl_liquida_acerto_origem_conciliacao",
+      "breakpoints": true
     }
   ]
 }
