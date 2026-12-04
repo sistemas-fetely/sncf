@@ -1324,6 +1324,13 @@
       "when": 1796388831338,
       "tag": "0188_edicao_loja_nao_se_perde",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1796394559214,
+      "tag": "0189_corrigir_nf_loja",
+      "breakpoints": true
     }
   ]
 }

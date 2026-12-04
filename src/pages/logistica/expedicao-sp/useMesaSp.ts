@@ -957,6 +957,23 @@ export function useEdicoesLojaMesaSp(pedidoIds: string[]) {
   });
 }
 
+export function usePedirNfNovaMesa() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (pedidoId: string) => {
+      const { data, error } = await supabaseMesa.rpc("fn_mesa_sp_pedir_nf_nova", { p_pedido_id: pedidoId });
+      if (error) throw new Error(mensagemErro(error));
+      return (data ?? {}) as { devolucao_numero?: string; chamado?: string | null };
+    },
+    onSuccess: async (r) => {
+      toast.success(`NF nova pedida ao Fiscal — correção ${r.devolucao_numero}${r.chamado ? ` · chamado ${r.chamado}` : ""}`);
+      await qc.invalidateQueries({ queryKey: CHAVE_EDICOES_LOJA_MESA });
+      void qc.invalidateQueries({ queryKey: CHAVE_EVENTOS_MESA });
+    },
+    onError: (e) => toast.error(mensagemErro(e)),
+  });
+}
+
 export function useDevolverFila() {
   return useMoverMesaSp("Pedido devolvido para a fila.");
 }

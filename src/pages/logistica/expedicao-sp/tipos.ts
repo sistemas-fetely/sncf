@@ -252,6 +252,8 @@ export type EdicaoLojaMesa = {
   pedido_id: string;
   nf_numero: string | null;
   itens: { sku: string; descricao: string | null; qtd_pedido: number; qtd_loja: number }[];
+  correcao_numero: string | null;
+  correcao_passo: string | null;
 };
 
 export function rotuloQuantidadeEdicaoLoja(quantidade: number, origem: "nota" | "loja"): number | string {

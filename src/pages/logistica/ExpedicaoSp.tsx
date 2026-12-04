@@ -58,7 +58,7 @@ import {
   type CancelamentoMesa, type EdicaoLojaMesa, type Estacao, type EventoMesa, type ItemConferido, type PedidoMesa,
 } from "./expedicao-sp/tipos";
 import {
-  useAChegarMesaSp, useAvisoTransportadoraNf, useAguardandoNfMesa, useCancelamentosMesaSp, useEdicoesLojaMesaSp, useCaixasSugeridas, useChecklistEmbalagem, useDevolverFila, useDespachar, useOrigemPedidoMesa, useDespacharLote, useEmbalar, useEncerrarCancelado, useEventosMesaSp,
+  useAChegarMesaSp, useAvisoTransportadoraNf, useAguardandoNfMesa, useCancelamentosMesaSp, useEdicoesLojaMesaSp, usePedirNfNovaMesa, useCaixasSugeridas, useChecklistEmbalagem, useDevolverFila, useDespachar, useOrigemPedidoMesa, useDespacharLote, useEmbalar, useEncerrarCancelado, useEventosMesaSp,
   useIdentidadesMesaSp, useImagensProdutosMesa, useItensPedidoMesa, useMarcacoesEmbalagem, useMarcarRotina, useModaisEntrega, useTrocarModal,
   useEntregarTransferenciaMesa, useEtapasMesaSp, useIniciarConferencia, usePedidosMesaSp, usePuxarPedido, useVoltarSeparacao, useRegistrarConferencia, useRegrasModal, useVdModosModal,
 } from "./expedicao-sp/useMesaSp";
@@ -982,13 +982,27 @@ function medidasColeta(volumes: number | null, pesoKg: number | null): string {
 }
 
 function AlertaEdicaoLoja({ edicao }: { edicao: EdicaoLojaMesa }) {
+  const pedirNf = usePedirNfNovaMesa();
   return (
     <div className="space-y-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-strong" role="alert">
       <div className="flex items-start gap-2">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <div className="space-y-1">
           <p className="font-medium">Pedido editado na loja depois da NF {edicao.nf_numero ?? "?"}</p>
-          <p>Não separe nem despache: a nota não bate com o pedido atual e precisa ser refeita. A trava cai sozinha quando a NF nova chegar.</p>
+          {edicao.correcao_numero ? (
+            <>
+              <p className="font-semibold">NF nova pedida · {edicao.correcao_numero}</p>
+              {edicao.correcao_passo && <p>{edicao.correcao_passo}</p>}
+            </>
+          ) : (
+            <>
+              <p>Não separe nem despache: a nota não bate com o pedido atual. Peça a NF nova — o Fiscal anula a antiga e transmite a nova; a trava cai sozinha quando ela chegar.</p>
+              <Button size="sm" disabled={pedirNf.isPending} onClick={() => pedirNf.mutate(edicao.pedido_id)}>
+                {pedirNf.isPending && <Loader2 className="mr-1 size-4 animate-spin" aria-hidden="true" />}
+                Pedir NF nova ao Fiscal
+              </Button>
+            </>
+          )}
         </div>
       </div>
       <table className="w-full text-left text-xs">
@@ -1037,7 +1051,7 @@ function LinhaPedido({
         {pedidoEhB2B(pedido.canal) && <Selo estado="info">B2B</Selo>}
         <SeloPostagem pedido={pedido} />
         {cancelamento && <Selo estado="destructive">Cancelamento solicitado · {cancelamento.numero}</Selo>}
-        {edicao && <Selo estado="warning">Editado na loja · refazer NF</Selo>}
+        {edicao && <Selo estado="warning">{edicao.correcao_numero ? "Editado na loja · NF nova pedida" : "Editado na loja · refazer NF"}</Selo>}
       </span>
       <span className="block truncate text-xs text-muted-foreground">
         {ehTransferenciaMesa(pedido.canal) ? `${pedido.cd_rotulo ?? "—"} → ${pedido.destino_interno ?? "—"}` : pedido.cliente_nome ?? "cliente sem nome"}
@@ -1091,7 +1105,7 @@ function QuadroBancada({
                       <SeloPostagem pedido={p} />
                       {p.cd_codigo && p.cd_codigo !== CENTRO_SITE_SP && p.cd_rotulo && <Selo estado="info">{p.cd_rotulo}</Selo>}
                       {cancelamentos.has(p.id) && <Selo estado="destructive">Cancel.</Selo>}
-                      {edicoes.has(p.id) && <Selo estado="warning">Editado na loja · refazer NF</Selo>}
+                      {edicoes.has(p.id) && <Selo estado="warning">{edicoes.get(p.id)?.correcao_numero ? "Editado na loja · NF nova pedida" : "Editado na loja · refazer NF"}</Selo>}
                     </span>
                     <SeloItensFaltantes pedido={p} />
                     <span className="block truncate text-muted-foreground">{ehTransferenciaMesa(p.canal) ? `${p.cd_rotulo ?? "—"} → ${p.destino_interno ?? "—"}` : p.cliente_nome ?? "cliente sem nome"}</span>

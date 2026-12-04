@@ -212537,6 +212537,10 @@ export type Database = {
         }[]
       }
       fn_b2c_fila_sinal: { Args: Record<PropertyKey, never>; Returns: Json }
+      fn_b2c_itens_da_nf: {
+        Args: { p_nf_id: string; p_pedido_id: string }
+        Returns: Json
+      }
       fn_b2c_itens_loja: { Args: { p_shopify_id: string }; Returns: Json }
       fn_b2c_pedido_venda: {
         Args: Record<PropertyKey, never>
@@ -215150,6 +215154,8 @@ export type Database = {
       fn_mesa_sp_edicoes_loja: {
         Args: { p_pedido_ids: string[] }
         Returns: {
+          correcao_numero: string
+          correcao_passo: string
           itens: Json
           nf_numero: string
           pedido_id: string
@@ -215222,6 +215228,7 @@ export type Database = {
         Returns: Json
       }
       fn_mesa_sp_nf_emitida: { Args: { p_pedido_id: string }; Returns: string }
+      fn_mesa_sp_pedir_nf_nova: { Args: { p_pedido_id: string }; Returns: Json }
       fn_mesa_sp_peso_estimado: {
         Args: {
           p_caixa_codigo?: string
