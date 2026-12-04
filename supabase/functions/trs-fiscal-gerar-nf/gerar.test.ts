@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { CNPJ_MATRIZ, codigoItemBling, repararNfDireta, desdeRecuperacao, gerarTrs, payloadTrs, recuperarNfDireta, recusaTrs, transporteTi, transporteFisica, observacaoFisica, valorTrs, type DadosTrs, type Registro } from "./gerar.ts";
+import { CNPJ_MATRIZ, codigoItemBling, repararNfDireta, desdeRecuperacao, gerarTrs, payloadTrs, recuperarNfDireta, recusaTrs, transporteTi, transporteFisica, transportadorBling, conferirTransporte, observacaoFisica, valorTrs, type DadosTrs, type Registro } from "./gerar.ts";
 import { assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
 const d: DadosTrs = { codigo: "TRS-0020", naturezaId: 15110073811, lojaId: 206045757, contato: { id: 18041940230, numeroDocumento: CNPJ_MATRIZ }, itens: [{ sku: "CL-EH-SAC-15-HAL", codigo: "CL-EH-SAC-15-HAL", descricao: "Item", produtoId: 123, quantidade: 3, valor: 12.5, origem: 2 }] };
 for (let origem = 0; origem <= 8; origem++) {
@@ -17,7 +17,7 @@ for (const origem of [NaN, Infinity, -1, 9, 1.5, undefined, null, "2"]) {
   });
 }
 const nat = { familia_processo: "transferencia", exige_expedicao: false, bling_natureza_id: d.naturezaId };
-const nfValida = (dados = d) => ({ numeroPedidoLoja: "", numero: "000141", naturezaOperacao: { id: dados.naturezaId }, loja: { id: dados.lojaId }, contato: { numeroDocumento: CNPJ_MATRIZ }, observacoes: `Transferência ${dados.codigo} via SNCF`, valorNota: valorTrs(dados) });
+const nfValida = (dados = d) => ({ numeroPedidoLoja: "", numero: "000141", naturezaOperacao: { id: dados.naturezaId }, loja: { id: dados.lojaId }, contato: { numeroDocumento: CNPJ_MATRIZ }, observacoes: `Transferência ${dados.codigo} via SNCF`, valorNota: valorTrs(dados), ...(dados.transporte ? { transporte: { fretePorConta: dados.transporte.fretePorConta, transportador: { nome: dados.transporte.transportador?.nome ?? "", numeroDocumento: dados.transporte.transportador?.numeroDocumento ?? "" }, volumes: [] } } : {}) });
 const criterio = { codigo: d.codigo, naturezaId: d.naturezaId, lojaId: d.lojaId, valorEsperado: 37.5, desde: "2026-11-15" };
 const semEspera = async (_ms: number) => {};
 Deno.test("payload natureza correta", () => assertEquals(payloadTrs(d).naturezaOperacao.id, 15110073811));
@@ -27,7 +27,7 @@ Deno.test("TRS mantém transporte e observação originais", () => { assertEqual
 Deno.test("TI usa natureza de remessa, loja SP, referência e transporte próprio", () => {
   const payload = payloadTrs({ ...d, codigo: "TI-0013", naturezaId: 987, lojaId: 206300501, transporte: transporteTi({ volumes: 12, peso_kg: 85.4 }), observacao: "Remessa para venda fora do estabelecimento TI-0013 via SNCF — transmitir no Bling após conferência." });
   assertEquals(payload.naturezaOperacao.id, 987); assertEquals(payload.loja.id, 206300501); assertEquals(payload.numeroPedidoLoja, "TI-0013");
-  assertEquals(payload.transporte, { fretePorConta: 3, quantidadeVolumes: 12, pesoBruto: 85.4 }); assertEquals(payload.contato.numeroDocumento, CNPJ_MATRIZ);
+  assertEquals(payload.transporte, { fretePorConta: 3, volume: { quantidade: 12, especie: 4, pesoBruto: 85.4, pesoLiquido: 85.4 } }); assertEquals(payload.contato.numeroDocumento, CNPJ_MATRIZ);
   assertEquals(payload.observacoes, "Remessa para venda fora do estabelecimento TI-0013 via SNCF — transmitir no Bling após conferência.");
 });
 Deno.test("TI sem embalagem é recusada", () => { assertThrows(() => transporteTi(null), Error, "Registre a embalagem na Mesa SP antes de gerar a NF de remessa."); });
@@ -37,14 +37,51 @@ Deno.test("payload referencia canônica da captura", () => assertEquals(payloadT
 Deno.test("payload itens a custo sem duplicatas", () => { assertEquals(payloadTrs(d).itens[0].valor, 12.5); assertEquals(valorTrs(d), 37.5); assertEquals(payloadTrs(d).parcelas, []); });
 Deno.test("recusa transferência física sem habilitação", () => assertEquals(recusaTrs({ ...nat, exige_expedicao: true }, false, null), "Transferência física: mantenha o envio por pedido de venda ao Bling."));
 Deno.test("aceita transferência física habilitada", () => assertEquals(recusaTrs({ ...nat, exige_expedicao: true }, true, null), null));
-Deno.test("física sem modalidade de frete", () => { assertThrows(() => transporteFisica({ modFrete: null, transportadoraBlingId: 5, volumes: 2, peso: 3 }), Error, "Tipo de frete da TRS sem modalidade de NF (frete_tipos)."); });
-Deno.test("física sem transportadora no Bling", () => { assertThrows(() => transporteFisica({ modFrete: 0, transportadoraBlingId: null, volumes: 2, peso: 3 }), Error, "Transportadora da TRS sem contato no Bling — sincronize antes."); });
-for (const [volumes, peso] of [[0, 3], [1.5, 3], [2, 0], [2, null]]) Deno.test(`física sem volumes/peso ${volumes}/${peso}`, () => { assertThrows(() => transporteFisica({ modFrete: 0, transportadoraBlingId: 5, volumes, peso }), Error, "A XPM ainda não informou volumes e peso desta TRS."); });
-Deno.test("física com transporte completo vai em transporte.contato", () => {
-  const t = transporteFisica({ modFrete: "0", transportadoraBlingId: "777", volumes: 4, peso: 12.34567 });
-  assertEquals(t, { fretePorConta: 0, contato: { id: 777 }, quantidadeVolumes: 4, pesoBruto: 12.346 });
+const braspress = { nome: "BRASPRESS TRANSPORTES URGENTES LTDA", numeroDocumento: "48.740.351/0001-65" };
+Deno.test("física sem modalidade de frete", () => { assertThrows(() => transporteFisica({ modFrete: null, transportador: braspress, volumes: 2, peso: 3 }), Error, "Tipo de frete da TRS sem modalidade de NF (frete_tipos)."); });
+for (const [volumes, peso] of [[0, 3], [1.5, 3], [2, 0], [2, null]]) Deno.test(`física sem volumes/peso ${volumes}/${peso}`, () => { assertThrows(() => transporteFisica({ modFrete: 0, transportador: braspress, volumes, peso }), Error, "A XPM ainda não informou volumes e peso desta TRS."); });
+Deno.test("física com transportadora vai no formato NF-e (transportador + volume, sem contato/volumes[])", () => {
+  const t = transporteFisica({ modFrete: "0", transportador: braspress, cnpjEfetivo: "48740351000165", volumes: 30, peso: 160.70049 });
+  assertEquals(t, { fretePorConta: 0, transportador: { nome: "BRASPRESS TRANSPORTES URGENTES LTDA", numeroDocumento: "48740351000165" }, volume: { quantidade: 30, especie: 4, pesoBruto: 160.7, pesoLiquido: 160.7 } });
   const p = payloadTrs({ ...d, transporte: t, observacao: observacaoFisica("TRS-0020", "SITE-SP") });
-  assertEquals((p.transporte as { contato?: unknown }).contato, { id: 777 }); assertStringIncludes(p.observacoes, "TRS-0020"); assertEquals(p.observacoes, "Transferência TRS-0020 XPM-SC → SITE-SP via SNCF.");
+  assertEquals(p.transporte, t); assertEquals("contato" in p.transporte, false); assertEquals("volumes" in p.transporte, false);
+  assertEquals(p.observacoes, "Transferência TRS-0020 XPM-SC → SITE-SP via SNCF.");
+});
+for (const [cad, campo] of [[{ nome: "", numeroDocumento: "48740351000165" }, "nome"], [{ nome: "Braspress", numeroDocumento: "" }, "CNPJ"], [null, "nome"]] as const) Deno.test(`física recusa transportadora sem ${campo} no Bling`, () => {
+  assertThrows(() => transporteFisica({ modFrete: 0, transportador: cad, volumes: 2, peso: 3 }), Error, `Transportadora da TRS sem ${campo} no cadastro do Bling`);
+});
+Deno.test("física recusa contato Bling com CNPJ diferente da transportadora efetiva", () => {
+  assertThrows(() => transporteFisica({ modFrete: 0, transportador: braspress, cnpjEfetivo: "11.111.111/0001-11", volumes: 2, peso: 3 }), Error, "diverge do cadastro SNCF");
+});
+Deno.test("frete próprio/sem transporte não exige transportador", () => {
+  assertEquals(transporteFisica({ modFrete: 3, transportador: null, volumes: 1, peso: 2.41 }), { fretePorConta: 3, volume: { quantidade: 1, especie: 4, pesoBruto: 2.41, pesoLiquido: 2.41 } });
+});
+Deno.test("transportadorBling lê nome/documento de /contatos/{id} e recusa id inválido", async () => {
+  const caminhos: string[] = [];
+  assertEquals(await transportadorBling(async p => { caminhos.push(p); return { data: braspress }; }, "777"), { nome: braspress.nome, numeroDocumento: "48740351000165" });
+  assertEquals(caminhos, ["/contatos/777"]);
+  await assertRejects(() => transportadorBling(async () => ({}), null), Error, "Transportadora da TRS sem contato no Bling — sincronize antes.");
+});
+Deno.test("portão: transporte vazio no read-back é apontado pelo campo", () => {
+  const t = transporteFisica({ modFrete: 0, transportador: braspress, volumes: 30, peso: 160.7 });
+  assertStringIncludes(conferirTransporte(t, { transporte: { fretePorConta: 1, transportador: { nome: "", numeroDocumento: "" }, volumes: [] } }) ?? "", "transporte.fretePorConta veio 1, esperado 0");
+  assertStringIncludes(conferirTransporte(t, { transporte: { fretePorConta: 0, transportador: { nome: "", numeroDocumento: "" } } }) ?? "", "transporte.transportador.numeroDocumento veio vazio, esperado 48740351000165");
+  assertEquals(conferirTransporte(t, { transporte: { fretePorConta: 0, transportador: { numeroDocumento: "48.740.351/0001-65" } } }), null);
+  assertEquals(conferirTransporte(transporteTi({ volumes: 1, peso_kg: 2 }), { transporte: { fretePorConta: 3, transportador: { nome: "", numeroDocumento: "" } } }), null);
+});
+Deno.test("portão na geração: read-back vazio vira erro com id preservado e sem evento de rascunho", async () => {
+  const t = transporteFisica({ modFrete: 0, transportador: braspress, volumes: 30, peso: 160.7 });
+  const dados = { ...d, transporte: t, observacao: "x" };
+  const registros: Registro[] = []; const eventos: string[] = [];
+  await assertRejects(() => gerarTrs(dados, false, { bling: { post: async () => ({ data: { id: 55, numero: "001300" } }), get: async () => ({ data: { ...nfValida(dados), transporte: { fretePorConta: 1, transportador: { nome: "", numeroDocumento: "" }, volumes: [] } } }) }, registrar: async r => { registros.push(r); }, evento: async e => { eventos.push(e); }, esperar: semEspera }), Error, "transporte.fretePorConta veio 1");
+  assertEquals(registros.at(-1)?.status, "erro"); assertEquals(registros.at(-1)?.bling_nfe_id, 55); assertEquals(eventos, []);
+});
+Deno.test("portão no reparo: PUT com transporte vazio no read-back é recusado", async () => {
+  const t = transporteFisica({ modFrete: 0, transportador: braspress, volumes: 30, peso: 160.7 });
+  const dados = { ...d, transporte: t, observacao: "x" };
+  let put: { transporte?: unknown } | null = null; let leituras = 0;
+  await assertRejects(() => repararNfDireta(dados, 55, { bling: { get: async () => ({ data: leituras++ === 0 ? { situacao: 1, numero: "001300" } : { ...nfValida(dados), numero: "001300", transporte: { fretePorConta: 0, transportador: { numeroDocumento: "" } } } }), put: async (_p: string, b: { transporte?: unknown }) => { put = b; return {}; } }, evento: async () => {} }), Error, "transporte.transportador.numeroDocumento veio vazio");
+  assertEquals((put as { transporte?: unknown } | null)?.transporte, t);
 });
 Deno.test("recusa sem natureza", () => assertStringIncludes(recusaTrs(null, true, null) ?? "", "natureza"));
 Deno.test("recusa sem natureza Bling", () => assertStringIncludes(recusaTrs({ ...nat, bling_natureza_id: null }, true, null) ?? "", "fiscal"));

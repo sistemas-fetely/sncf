@@ -5,7 +5,7 @@ import { ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client
 import { resolverProdutoBling } from "../_shared/bling/resolver-produto.ts";
 import { origensFiscaisCadastro } from "../_shared/bling/origem-fiscal.ts";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
-import { CNPJ_MATRIZ, codigoItemBling, gerarTrs, payloadTrs, repararNfDireta, recusaTrs, transporteTi, transporteFisica, observacaoFisica, type DadosTrs, type Registro } from "./gerar.ts";
+import { CNPJ_MATRIZ, codigoItemBling, gerarTrs, payloadTrs, repararNfDireta, recusaTrs, transporteTi, transporteFisica, transportadorBling, exigeTransportador, modFreteNf, observacaoFisica, type DadosTrs, type Registro } from "./gerar.ts";
 import { transmitirTrs } from "./transmitir.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -80,7 +80,19 @@ Deno.serve(async req => {
       const pr = Array.isArray(pesoReal) ? pesoReal[0] : pesoReal;
       const tr = Array.isArray(transp) ? transp[0] : transp;
       if (pr?.fonte !== "xpm") return json({ ok: false, erro: "A XPM ainda não informou volumes e peso desta TRS." }, 409);
-      try { transporte = transporteFisica({ modFrete: frete?.mod_frete_nf, transportadoraBlingId: tr?.bling_id, volumes: pr?.volumes ?? pr?.n_volumes, peso: pr?.peso_kg ?? pr?.peso }); }
+      try {
+        const base = { modFrete: frete?.mod_frete_nf, volumes: pr?.volumes ?? pr?.n_volumes, peso: pr?.peso_kg ?? pr?.peso };
+        transporte = transporteFisica({ ...base, modFrete: 9 }); // valida volumes/peso antes de consultar o Bling
+        let transportador = null;
+        if (exigeTransportador(modFreteNf(base.modFrete))) {
+          const { data: bcfg, error: be } = await db.from("integracoes_config").select("*").eq("sistema", "bling").maybeSingle();
+          if (be) throw be;
+          if (!bcfg?.access_token) throw new Error("Bling não conectado — não foi possível ler o cadastro da transportadora.");
+          const cliente = makeBlingClient(db, bcfg, await ensureFreshToken(db, bcfg));
+          transportador = await transportadorBling(path => cliente.get(path), tr?.bling_id);
+        }
+        transporte = transporteFisica({ ...base, transportador, cnpjEfetivo: tr?.cnpj });
+      }
       catch (e) { return json({ ok: false, erro: msg(e) }, 409); }
       const codigoDe = (id: string | null) => centros?.find(c => c.id === id)?.codigo;
       if (pedido.origem_centro_id) {
@@ -110,7 +122,7 @@ Deno.serve(async req => {
       if (!cfg?.access_token || !nat || !itens?.length) throw new Error("Bling, natureza ou itens indisponíveis para conferir transmissão.");
       const valorEsperado = Math.round(itens.reduce((s, i) => s + Number(i.quantidade) * Number(i.valor_unitario), 0) * 100) / 100;
       let erroEsperado = registro.erro;
-      return transmitirTrs({ ...registro, automatico: true, naturezaId: Number(nat.bling_natureza_id), valorEsperado }, {
+      return transmitirTrs({ ...registro, automatico: true, naturezaId: Number(nat.bling_natureza_id), valorEsperado, transporte }, {
         bling: makeBlingClient(db, cfg, await ensureFreshToken(db, cfg)), evento,
         reservar: async marcador => {
           // CAS sobre o erro atual: marcador permanece em rascunho/erro até autorização.

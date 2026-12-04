@@ -17,26 +17,71 @@ export type DadosTrs = {
   codigo: string; naturezaId: number; lojaId: number;
   contato: { id: number; numeroDocumento: string };
   itens: Array<{ sku: string; codigo: string; descricao: string; quantidade: number; valor: number; produtoId: number; origem: number }>;
-  transporte?: { fretePorConta: number; contato?: { id: number }; quantidadeVolumes?: number; pesoBruto?: number };
+  transporte?: TransporteNfe;
   observacao?: string;
   destinatarioDocumento?: string; referencia?: string; valorEsperado?: number; descricaoDocumento?: string;
 };
-export function transporteTi(metadata: unknown): NonNullable<DadosTrs["transporte"]> {
+// TRS-NF-TRANSPORTE (04/12/2026): formato NF-e do Bling v3 (OpenAPI NotasFiscaisTransportePostDTO):
+// transportador {nome, numeroDocumento} e volume {quantidade, especie, pesoBruto, pesoLiquido} → XML transp/transporta e transp/vol.
+// O formato de pedido de venda (contato/quantidadeVolumes/pesoBruto) é descartado pelo POST /nfe.
+export const ESPECIE_CAIXA = 4; // NotasFiscaisTransporteDadosVolumeDTO.especie: 4 = Caixa(s)
+export type TransportadorNfe = { nome: string; numeroDocumento: string };
+export type TransporteNfe = {
+  fretePorConta: number;
+  transportador?: TransportadorNfe;
+  volume?: { quantidade: number; especie: number; pesoBruto: number; pesoLiquido: number };
+};
+const digitos = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+const volumeNfe = (quantidade: number, peso: number) => {
+  const p = Math.round(peso * 1000) / 1000;
+  return { quantidade, especie: ESPECIE_CAIXA, pesoBruto: p, pesoLiquido: p };
+};
+/** Frete contratado (0 CIF, 1 FOB, 2 terceiros) exige transportador na NF; 3/4 próprio e 9 sem transporte não. */
+export const exigeTransportador = (fretePorConta: number) => [0, 1, 2].includes(fretePorConta);
+export function modFreteNf(modFrete: unknown): number {
+  const mod = modFrete == null || modFrete === "" ? NaN : Number(modFrete);
+  if (!Number.isInteger(mod) || mod < 0) throw new Error("Tipo de frete da TRS sem modalidade de NF (frete_tipos).");
+  return mod;
+}
+/** Nome e documento do contato da transportadora no Bling (GET /contatos/{id}); o POST /nfe não aceita só o id. */
+export async function transportadorBling(get: (path: string) => Promise<unknown>, blingId: unknown): Promise<TransportadorNfe> {
+  const id = blingId == null || blingId === "" ? NaN : Number(blingId);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Transportadora da TRS sem contato no Bling — sincronize antes.");
+  const r = await get(`/contatos/${id}`) as { data?: { nome?: unknown; numeroDocumento?: unknown } } | null;
+  return { nome: String(r?.data?.nome ?? "").trim(), numeroDocumento: digitos(r?.data?.numeroDocumento) };
+}
+export function transporteTi(metadata: unknown): TransporteNfe {
   const m = metadata && typeof metadata === "object" ? metadata as Record<string, unknown> : {};
   const volumes = Number(m.volumes), peso = Number(m.peso_kg);
   if (!Number.isSafeInteger(volumes) || volumes < 1 || !Number.isFinite(peso) || peso <= 0) throw new Error("Registre a embalagem na Mesa SP antes de gerar a NF de remessa.");
-  return { fretePorConta: 3, quantidadeVolumes: volumes, pesoBruto: peso };
+  return { fretePorConta: 3, volume: volumeNfe(volumes, peso) };
 }
-// Bling v3: transportadora vive em transporte.contato. Peso/volumes sempre os informados pela XPM.
-export function transporteFisica(x: { modFrete: unknown; transportadoraBlingId: unknown; volumes: unknown; peso: unknown }): NonNullable<DadosTrs["transporte"]> {
-  const mod = x.modFrete == null || x.modFrete === "" ? NaN : Number(x.modFrete);
-  if (!Number.isInteger(mod) || mod < 0) throw new Error("Tipo de frete da TRS sem modalidade de NF (frete_tipos).");
-  const tid = x.transportadoraBlingId == null || x.transportadoraBlingId === "" ? NaN : Number(x.transportadoraBlingId);
-  if (!Number.isSafeInteger(tid) || tid <= 0) throw new Error("Transportadora da TRS sem contato no Bling — sincronize antes.");
+// Peso/volumes sempre os informados pela XPM; transportador do cadastro Bling da transportadora efetiva.
+export function transporteFisica(x: { modFrete: unknown; transportador?: TransportadorNfe | null; cnpjEfetivo?: unknown; volumes: unknown; peso: unknown }): TransporteNfe {
+  const mod = modFreteNf(x.modFrete);
   const volumes = x.volumes == null ? NaN : Number(x.volumes), peso = x.peso == null ? NaN : Number(x.peso);
   if (!Number.isSafeInteger(volumes) || volumes < 1 || !Number.isFinite(peso) || peso <= 0) throw new Error("A XPM ainda não informou volumes e peso desta TRS.");
-  return { fretePorConta: mod, contato: { id: tid }, quantidadeVolumes: volumes, pesoBruto: Math.round(peso * 1000) / 1000 };
+  if (!exigeTransportador(mod)) return { fretePorConta: mod, volume: volumeNfe(volumes, peso) };
+  const nome = String(x.transportador?.nome ?? "").trim(), doc = digitos(x.transportador?.numeroDocumento);
+  if (!nome || !doc) throw new Error(`Transportadora da TRS sem ${!nome ? "nome" : "CNPJ"} no cadastro do Bling — corrija o contato no Bling. Nada foi criado.`);
+  const efetivo = digitos(x.cnpjEfetivo);
+  if (efetivo && efetivo !== doc) throw new Error(`CNPJ do contato da transportadora no Bling (${doc}) diverge do cadastro SNCF (${efetivo}). Nada foi criado.`);
+  return { fretePorConta: mod, transportador: { nome, numeroDocumento: doc }, volume: volumeNfe(volumes, peso) };
 }
+/** Portão pós-criação/reparo: GET /nfe/{id} precisa devolver fretePorConta e documento do transportador iguais ao enviado. */
+export function conferirTransporte(esperado: TransporteNfe | undefined, nf: unknown): string | null {
+  // Sem transporte declarado (acerto/bonificação, fretePorConta 9): nada a conferir, comportamento anterior.
+  if (!esperado || (!esperado.transportador && !esperado.volume)) return null;
+  const t = (nf && typeof nf === "object" ? (nf as { transporte?: unknown }).transporte : null) as { fretePorConta?: unknown; transportador?: { numeroDocumento?: unknown } } | null;
+  const frete = t?.fretePorConta == null || t.fretePorConta === "" ? NaN : Number(t.fretePorConta);
+  if (frete !== esperado.fretePorConta) return `transporte.fretePorConta veio ${t?.fretePorConta ?? "vazio"}, esperado ${esperado.fretePorConta}`;
+  if (esperado.transportador) {
+    const doc = digitos(t?.transportador?.numeroDocumento);
+    if (doc !== esperado.transportador.numeroDocumento) return `transporte.transportador.numeroDocumento veio ${doc || "vazio"}, esperado ${esperado.transportador.numeroDocumento}`;
+  }
+  return null;
+}
+export const erroTransporte = (numero: string | null, campo: string) => `NF ${numero ? `nº ${numero} ` : ""}com transporte não conferido no Bling: ${campo}. Não transmitida — corrija e repare o rascunho.`;
 export const observacaoFisica = (codigo: string, destino: string) => `Transferência ${codigo} XPM-SC → ${destino} via SNCF.`;
 export function payloadTrs(d: DadosTrs, agora = new Date()) {
   if (!d.codigo.trim() || !d.naturezaId || !d.lojaId || !d.contato.id || d.contato.numeroDocumento.replace(/\D/g, "") !== (d.destinatarioDocumento ?? CNPJ_MATRIZ).replace(/\D/g, "")) throw new Error("NF de transferência sem código, natureza, filial SC ou destinatário matriz válido.");
@@ -163,6 +208,8 @@ export async function gerarTrs(d: DadosTrs, recuperar: boolean, deps: Deps) {
     const nf = (await deps.bling.get(`/nfe/${id}`))?.data;
     if (!nf) throw new Error("NF criada, mas leitura de volta falhou — confira no Bling antes de transmitir.");
     numero = nf.numero == null ? numero : String(nf.numero);
+    const faltaTransporte = conferirTransporte(d.transporte, nf);
+    if (faltaTransporte) throw new Error(erroTransporte(numero, faltaTransporte));
     const naturezaConferida = Number(nf.naturezaOperacao?.id) === d.naturezaId;
     const alertas: string[] = [];
     if (!naturezaConferida) alertas.push("Bling não confirmou a natureza — confira antes de transmitir.");
@@ -199,6 +246,8 @@ export async function repararNfDireta(d: DadosTrs, id: number, deps: DepsReparo)
   const naturezaConferida = Number(lida.naturezaOperacao?.id) === d.naturezaId;
   if (!naturezaConferida) throw new Error(`NF nº ${numero} reparada, mas o Bling não confirmou a natureza — confira antes de transmitir.`);
   if (!Number.isFinite(Number(lida.valorNota)) || Math.abs(Number(lida.valorNota) - valorEsperado) > 0.020000001) throw new Error(`NF nº ${numero} reparada, mas o valor diverge (Bling ${lida.valorNota}, esperado ${valorEsperado}) — confira antes de transmitir.`);
+  const faltaTransporte = conferirTransporte(d.transporte, lida);
+  if (faltaTransporte) throw new Error(erroTransporte(numero, faltaTransporte));
   await deps.evento(`NF nº ${numero} reparada: códigos dos itens alinhados ao Bling (id ${id}, ${d.itens.length} itens).`);
   return { reparada: true as const, situacao: Number(lida.situacao), numero, natureza_conferida: true };
 }

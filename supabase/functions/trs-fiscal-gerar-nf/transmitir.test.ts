@@ -48,4 +48,14 @@ Deno.test("falha POST não reenvia e preserva marcador e erro", async () => {
 Deno.test("retorno pendente mantém rascunho com marcador para cron consultar sem reenviar", async () => {
   const c = contexto([nf, { ...nf, situacao: 3 }]); const r = await transmitirTrs(entrada, c.deps); assertEquals(r.status, "rascunho"); assertStringIncludes(r.erro ?? "", marcadorEnvio(99));
   const proxima = contexto([{ ...nf, situacao: 3 }]); await transmitirTrs({ ...entrada, erro: r.erro }, proxima.deps); assertEquals(proxima.chamadas().posts, 0);
+});Deno.test("portão: rascunho com transporte vazio no Bling vira erro e não transmite", async () => {
+  const transporte = { fretePorConta: 0, transportador: { nome: "Braspress", numeroDocumento: "48740351000165" }, volume: { quantidade: 30, especie: 4, pesoBruto: 160.7, pesoLiquido: 160.7 } };
+  const c = contexto([{ ...nf, transporte: { fretePorConta: 1, transportador: { nome: "", numeroDocumento: "" }, volumes: [] } } as NfLida]);
+  const r = await transmitirTrs({ ...entrada, transporte }, c.deps);
+  assertEquals(c.chamadas().posts, 0); assertEquals(c.chamadas().reservas, 0); assertEquals(r.status, "erro"); assertStringIncludes(r.erro ?? "", "transporte.fretePorConta");
+});
+Deno.test("portão: transporte conferido segue para transmissão", async () => {
+  const transporte = { fretePorConta: 0, transportador: { nome: "Braspress", numeroDocumento: "48740351000165" } };
+  const c = contexto([{ ...nf, transporte: { fretePorConta: 0, transportador: { numeroDocumento: "48.740.351/0001-65" } } } as NfLida, { ...nf, situacao: 5 }]);
+  const r = await transmitirTrs({ ...entrada, transporte }, c.deps); assertEquals(c.chamadas().posts, 1); assertEquals(r.status, "transmitida");
 });

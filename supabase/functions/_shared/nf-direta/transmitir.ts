@@ -1,8 +1,8 @@
 import { BlingHttpError, type BlingClient } from "../bling/bling-client.ts";
-import type { Registro } from "./gerar.ts";
+import { conferirTransporte, erroTransporte, type Registro, type TransporteNfe } from "./gerar.ts";
 
 export type NfLida = { situacao?: number; numero?: string; naturezaOperacao?: { id?: number }; valorNota?: number; mensagem?: string; motivo?: string; mensagemRejeicao?: string; situacaoCancelamento?: unknown; cancelamento?: unknown };
-type Entrada = Registro & { automatico: boolean; naturezaId: number; valorEsperado: number };
+type Entrada = Registro & { automatico: boolean; naturezaId: number; valorEsperado: number; transporte?: TransporteNfe };
 type Deps = {
   bling: Pick<BlingClient, "get" | "post">;
   reservar: (marcador: string) => Promise<boolean>;
@@ -31,6 +31,11 @@ export async function transmitirTrs(e: Entrada, deps: Deps) {
   if (autorizada(nf)) return salvar("transmitida", null, `NF direta ${base.numero ?? id} já autorizada no Bling; nenhum envio repetido (id ${id}).`);
   if ([2, 4, 9, 11].includes(Number(nf.situacao))) return salvar("erro", `${e.erro?.includes(marca) ? `${marca} · ` : ""}${nf.mensagemRejeicao ?? nf.motivo ?? nf.mensagem ?? `NF impedida no Bling (situação ${nf.situacao}); conferir com Eva.`}`, `NF direta ${id}: rejeitada/impedida; conferir com Eva.`);
   if (e.erro?.includes(marca)) return { ok: e.status !== "erro", ...base, idempotente: true, alertas: ["Envio já iniciado; aguardando autorização ou conferência da Eva. Não será reenviado automaticamente."] };
+  const faltaTransporte = conferirTransporte(e.transporte, nf);
+  if (faltaTransporte) {
+    const erro = erroTransporte(base.numero, faltaTransporte);
+    return { ...(await salvar("erro", erro, `NF direta ${id}: ${erro}`)), alertas: [erro] };
+  }
   if (!e.natureza_conferida || Number(nf.naturezaOperacao?.id) !== e.naturezaId || !valorConferido(nf.valorNota, e.valorEsperado)) {
     const alerta = "Natureza não conferida ou valor divergente; transmissão automática bloqueada — conferir com Eva.";
     const r = await salvar("rascunho", alerta, `NF direta ${id}: ${alerta}`);
