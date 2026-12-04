@@ -1282,6 +1282,13 @@
       "when": 1796348070911,
       "tag": "0182_credito_e_prova_transicionar_pedido",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1796348614852,
+      "tag": "0183_seguranca_rls_backups_e_funcoes_definer",
+      "breakpoints": true
     }
   ]
 }
