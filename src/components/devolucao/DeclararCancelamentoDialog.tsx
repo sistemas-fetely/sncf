@@ -22,6 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import { interpretarListaColada, type ResultadoColagem } from "@/lib/devolucao/colarListaItens";
 import { normalizarNumeroPedido } from "@/lib/devolucao/normalizarNumeroPedido";
 import { textoMotivoCancelamento, usaMotivosTransferencia } from "@/lib/devolucao/motivoCancelamento";
+import { desfechoAoMudarContexto, OPCOES_DESFECHO_SITE_SP, podeVerPreviaSiteSp } from "@/lib/devolucao/desfechoCancelamento";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Tipo = "total" | "parcial";
@@ -181,10 +182,11 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
     }
     return { itens: n, unidades, valor };
   }, [itensQ.data, qtds]);
-  const mostrarDesfecho = m?.canal_devolucao === "b2b" && (
+  const siteSpComNf = m?.canal_devolucao === "site_sp" && esteiraAtual?.rpc_alvo === "vd_abrir_cancelamento_com_nf";
+  const mostrarDesfecho = siteSpComNf || (m?.canal_devolucao === "b2b" && (
     ["entregue", "nf_nao_expedida"].includes(m.momento) ||
     (previa?.pendencias ?? []).some((p: string) => /desfecho/i.test(p))
-  );
+  ));
 
   // B2B parcial: dívida em aberto define se haver/reembolso são possíveis.
   const b2bParcial = m?.canal_devolucao === "b2b" && tipo === "parcial";
@@ -197,10 +199,9 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
   const emAberto = b2bParcial ? Number(haverQ.data?.aberto ?? 0) : 0;
   const bloqueiaCredito = emAberto > 0;
   useEffect(() => {
-    if (b2bParcial && (desfecho === "" || (bloqueiaCredito && (desfecho === "haver" || desfecho === "reembolso")))) setDesfecho("nenhum");
-    if (!b2bParcial && (desfecho === "abater_divida" || desfecho === "nenhum")) setDesfecho("");
+    setDesfecho((atual) => desfechoAoMudarContexto({ atual, b2bParcial, bloqueiaCredito, siteSpComNf: !!siteSpComNf }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bloqueiaCredito, b2bParcial]);
+  }, [bloqueiaCredito, b2bParcial, siteSpComNf]);
   const dicaCredito = `Pedido com ${formatBRL(emAberto)} em aberto — devolução sobre dívida é abatida na parcela. Crédito/reembolso só sobre o que já foi pago.`;
 
   async function buscar() {
@@ -355,7 +356,7 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
 
   const motivoOk = motivo.trim().length >= 5;
   const parcialOk = tipo !== "parcial" || itens.length > 0;
-  const podePrevia = !!m && motivoOk && parcialOk && !!esteiraAtual?.permitido && !!esteiraAtual?.implementado;
+  const podePrevia = !!m && motivoOk && parcialOk && !!esteiraAtual?.permitido && !!esteiraAtual?.implementado && podeVerPreviaSiteSp(!!siteSpComNf, desfecho);
 
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
@@ -524,6 +525,9 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
                 {mostrarDesfecho && (
                   <div className="space-y-2">
                     <DesfechoDevolucaoCampo value={desfecho} onChange={setDesfecho}>
+                      {siteSpComNf ? OPCOES_DESFECHO_SITE_SP.map((opcao) => (
+                        <SelectItem key={opcao.value} value={opcao.value}>{opcao.label}</SelectItem>
+                      )) : <>
                         {b2bParcial && <SelectItem value="nenhum">A definir</SelectItem>}
                         {b2bParcial && <SelectItem value="abater_divida">Abater dívida</SelectItem>}
                         {bloqueiaCredito ? (
@@ -539,6 +543,7 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
                               <TooltipContent className="max-w-xs">{dicaCredito}</TooltipContent></Tooltip>
                           </TooltipProvider>
                         ) : <SelectItem value="reembolso">Reembolso</SelectItem>}
+                      </>}
                     </DesfechoDevolucaoCampo>
                     {haverQ.isError && <p className="text-xs text-destructive">{(haverQ.error as Error).message}</p>}
                   </div>

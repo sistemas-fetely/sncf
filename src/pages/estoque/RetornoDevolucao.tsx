@@ -68,6 +68,7 @@ import { linhaTrsRetorno, type TrsRetorno } from "@/lib/devolucao/trsRetorno";
 import { CorrecoesNfLista, contarCorrecoesAbertas, useCorrecoesNf } from "@/components/devolucao/CorrecoesNfLista";
 import { DEVOLUCAO_ATIVA, useDevolucoesVD } from "@/components/venda-direta/DevolucaoVendaDireta";
 import { AcoesAdminDevolucao, ReenvioPainel, SeloReenvio, useReenvios } from "@/components/devolucao/ReenvioDevolucao";
+import { LiberarCreditoDevolucao } from "@/components/devolucao/LiberarCreditoDevolucao";
 import { BannerDivergenciaLoja, EditarDeclaracaoDialog, IconeDivergenciaLoja, podeEditarDeclaracao, type ItemDeclaracao } from "@/components/devolucao/EditarDeclaracaoDialog";
 
 type Funil = {
@@ -90,6 +91,7 @@ type Funil = {
   nf_vinculo_sugerido_id: string | null; grau_sugerido?: string | null;
   motivo_codigo?: string | null;
   desfecho: string | null; e_decisao_comercial: boolean | null; e_estoque_ajustado: boolean | null;
+  haver_id: string | null;
   refund_ok: boolean | null; refund_valor: number | null;
   recebido_em: string | null; criado_em: string | null; encerrado_em: string | null;
 };
@@ -561,6 +563,7 @@ export default function RetornoDevolucao() {
                                 </div>
                               )}
                               <AcoesAdminDevolucao devolucao={{ id: d.id, numero: d.numero, canal: d.canal, desfecho: d.desfecho, motivo_codigo: d.motivo_codigo ?? null, encerrada: ["encerrada", "cancelada"].includes(d.status_efetivo ?? d.status ?? "") }} onMudou={invalidar} />
+                              <LiberarCreditoDevolucao devolucao={{ id: d.id, canal: d.canal, desfecho: d.desfecho, haver_id: d.haver_id, status: d.status_efetivo ?? d.status }} onLiberado={invalidar} />
                               {reenviosQ.data?.get(d.id) && <ReenvioPainel r={reenviosQ.data.get(d.id)!} onMudou={invalidar} />}
                               {mostrarRessarcimentoExtrato(d) && <RessarcimentoExtrato key={d.id} devolucaoId={d.id} movimentoId={d.ressarcimento_mov_id ?? null} valor={d.valor_credito} />}
                             </div>

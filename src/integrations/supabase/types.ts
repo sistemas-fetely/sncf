@@ -38415,6 +38415,9 @@ export type Database = {
           cancelado_por: string | null
           centro_nf_nova: string | null
           chamado_id: string | null
+          credito_liberado_em: string | null
+          credito_liberado_motivo: string | null
+          credito_liberado_por: string | null
           criado_em: string
           criado_por: string | null
           desfecho: string | null
@@ -38491,6 +38494,9 @@ export type Database = {
           cancelado_por?: string | null
           centro_nf_nova?: string | null
           chamado_id?: string | null
+          credito_liberado_em?: string | null
+          credito_liberado_motivo?: string | null
+          credito_liberado_por?: string | null
           criado_em?: string
           criado_por?: string | null
           desfecho?: string | null
@@ -38566,6 +38572,9 @@ export type Database = {
           cancelado_por?: string | null
           centro_nf_nova?: string | null
           chamado_id?: string | null
+          credito_liberado_em?: string | null
+          credito_liberado_motivo?: string | null
+          credito_liberado_por?: string | null
           criado_em?: string
           criado_por?: string | null
           desfecho?: string | null
@@ -212024,6 +212033,10 @@ export type Database = {
         }
         Returns: Json
       }
+      devolucao_liberar_credito: {
+        Args: { p_devolucao_id: string; p_motivo: string }
+        Returns: Json
+      }
       devolucao_marcar_nao_entregue: {
         Args: { p_devolucao_id: string; p_motivo: string }
         Returns: Json
@@ -214223,6 +214236,10 @@ export type Database = {
       fn_devolucao_retorno_xpm: {
         Args: { p_devolucao_id: string }
         Returns: boolean
+      }
+      fn_devolucao_site_sp_abrir_reembolso: {
+        Args: { p_devolucao_id: string }
+        Returns: string
       }
       fn_devolucao_sugerir_vinculos: {
         Args: Record<PropertyKey, never>
@@ -219054,7 +219071,10 @@ export type Database = {
       }
       vd_abrir_cancelamento_com_nf: {
         Args: {
+          p_desfecho?: string
+          p_itens?: Json
           p_motivo: string
+          p_motivo_codigo?: string
           p_pedido_id: string
           p_produto_saiu?: boolean
         }
