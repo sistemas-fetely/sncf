@@ -1,0 +1,53 @@
+import {useState} from 'react';
+import {useQuery} from '@tanstack/react-query';
+import {ResponsiveContainer,ComposedChart,Area,Line,BarChart,Bar,XAxis,YAxis,Tooltip,CartesianGrid,Legend} from 'recharts';
+import {Card,CardContent} from '@/components/ui/card';
+import {ToggleGroup,ToggleGroupItem} from '@/components/ui/toggle-group';
+import {supabase} from '@/integrations/supabase/client';
+import {formatError} from '@/lib/format-error';
+import {formatarRadar,somarDias} from '@/lib/radar/metricas';
+import {faixaAtualSP,montarCurva,porDia,resumoCurva,type MetricaCurva,type PeriodoRadar} from '@/lib/radar/curvaDia';
+
+const CORES=['hsl(var(--chart-2))','hsl(var(--chart-3))','hsl(var(--chart-4))','hsl(var(--chart-1))','hsl(var(--chart-5))','hsl(var(--info))'];
+const ouro='hsl(var(--primary))',info='hsl(var(--info))';
+const dataCurta=(d:string)=>d.slice(8)+'/'+d.slice(5,7);
+
+export function CurvaDoDia({dia,hoje}:{dia:string;hoje:string}){
+ const [visao,setVisao]=useState<'curva'|'dia'>('curva');const [metrica,setMetrica]=useState<MetricaCurva>('receita_liquida');
+ const [ocultas,setOcultas]=useState<Set<number>>(new Set());
+ const de=somarDias(dia,-28);
+ const q=useQuery({queryKey:['bi-venda-periodo','b2c',de,dia],queryFn:async()=>{
+  const [p,l]=await Promise.all([supabase.from('bi_periodo_dim').select('*').order('ordem'),supabase.from('bi_venda_periodo').select('*').eq('canal','b2c').gte('dia',de).lte('dia',dia).order('dia').order('periodo')]);
+  if(p.error)throw p.error;if(l.error)throw l.error;
+  return {faixas:p.data??[],linhas:(l.data??[]) as PeriodoRadar[]};
+ },staleTime:60_000,refetchInterval:dia===hoje?300_000:false});
+ const formato=metrica==='pedidos'?'inteiro':'moeda';
+ const fmt=(v:number)=>formatarRadar(v,formato);
+ const rotulo=(p:number)=>q.data?.faixas.find(f=>f.codigo===p)?.label??String(p);
+ const ultima=dia===hoje?faixaAtualSP():5;
+ const curva=q.data?montarCurva(q.data.linhas,dia,metrica,ultima).map(c=>({...c,label:rotulo(c.periodo)})):[];
+ const resumo=q.data?resumoCurva(curva,ultima):null;
+ const barras=q.data?porDia(q.data.linhas,dia,metrica):[];
+ const nomeDia=dia===hoje?'Hoje':dataCurta(dia);
+ return <section className="space-y-3 border-t border-border pt-6">
+  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-2xl">Curva do dia</h2>
+   <div className="flex flex-wrap gap-2">
+    <ToggleGroup type="single" size="sm" variant="outline" value={metrica} onValueChange={v=>v&&setMetrica(v as MetricaCurva)}><ToggleGroupItem value="receita_liquida">Receita líquida</ToggleGroupItem><ToggleGroupItem value="pedidos">Pedidos</ToggleGroupItem></ToggleGroup>
+    <ToggleGroup type="single" size="sm" variant="outline" value={visao} onValueChange={v=>v&&setVisao(v as 'curva'|'dia')}><ToggleGroupItem value="curva">Curva do dia</ToggleGroupItem><ToggleGroupItem value="dia">Por dia</ToggleGroupItem></ToggleGroup>
+   </div></div>
+  <Card className="min-w-0 card-shadow"><CardContent className="p-4">
+   {q.isPending?<div className="h-72 animate-pulse rounded-md bg-muted"/>:q.error?<p className="text-destructive">{formatError(q.error)}</p>:visao==='curva'?<>
+    {resumo&&<div className="mb-3 flex justify-end"><span className="rounded-full border border-border bg-muted/40 px-3 py-1 text-xs tabular-nums">{nomeDia} {fmt(resumo.hoje)} · Esperado até agora {fmt(resumo.esperado)}{resumo.variacao!==null&&<span className={resumo.variacao>=0?' text-success':' text-destructive'}> ({resumo.variacao>=0?'+':'−'}{Math.abs(resumo.variacao).toLocaleString('pt-BR',{maximumFractionDigits:1})}%)</span>}</span></div>}
+    <div className="h-72 w-full min-w-0"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={curva} margin={{top:10,right:12,bottom:0,left:0}}><CartesianGrid vertical={false} stroke="hsl(var(--border))"/><XAxis dataKey="label" tick={{fontSize:11}} interval={0}/><YAxis width={70} tick={{fontSize:10}} tickFormatter={v=>fmt(Number(v))}/>
+     <Tooltip formatter={(v,n)=>n==='faixa'?null:fmt(Number(v))}/>
+     <Area dataKey="faixa" stroke="none" fill={ouro} fillOpacity={0.12} legendType="none" connectNulls={false} isAnimationActive={false}/>
+     <Line dataKey="esperado" name="Esperado (mesmo dia da semana, 4 sem.)" stroke={info} strokeWidth={2} strokeDasharray="5 4" dot={false}/>
+     <Line dataKey="hoje" name={nomeDia} stroke={ouro} strokeWidth={2.5} dot={{r:3}} connectNulls={false}/>
+     <Legend/></ComposedChart></ResponsiveContainer></div></>
+   :<div className="h-72 w-full min-w-0"><ResponsiveContainer width="100%" height="100%"><BarChart data={barras} margin={{top:10,right:12,bottom:0,left:0}}><CartesianGrid vertical={false} stroke="hsl(var(--border))"/><XAxis dataKey="dia" tickFormatter={dataCurta} tick={{fontSize:11}} minTickGap={12}/><YAxis width={70} tick={{fontSize:10}} tickFormatter={v=>fmt(Number(v))}/>
+     <Tooltip content={({active,payload,label})=>active&&payload?.length?<div className="rounded-md border border-border bg-popover p-2 text-xs shadow"><div className="mb-1 font-medium">{dataCurta(String(label))}</div>{[0,1,2,3,4,5].map(p=><div key={p} className="flex justify-between gap-4"><span style={{color:CORES[p]}}>{rotulo(p)}</span><span className="tabular-nums">{fmt(Number(payload[0].payload['f'+p]))}</span></div>)}<div className="mt-1 flex justify-between gap-4 border-t border-border pt-1 font-medium"><span>Total</span><span className="tabular-nums">{fmt(Number(payload[0].payload.total))}</span></div></div>:null}/>
+     <Legend onClick={e=>{const p=Number(String(e.dataKey).slice(1));setOcultas(s=>{const n=new Set(s);n.has(p)?n.delete(p):n.add(p);return n;});}} wrapperStyle={{cursor:'pointer',fontSize:12}}/>
+     {[0,1,2,3,4,5].map(p=><Bar key={p} dataKey={'f'+p} name={rotulo(p)} stackId="d" fill={CORES[p]} hide={ocultas.has(p)}/>)}
+    </BarChart></ResponsiveContainer></div>}
+  </CardContent></Card></section>;
+}

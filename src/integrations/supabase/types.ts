@@ -13004,6 +13004,31 @@ export type Database = {
         }
         Relationships: []
       }
+      bi_periodo_dim: {
+        Row: {
+          codigo: number
+          hora_fim: number
+          hora_ini: number
+          label: string
+          ordem: number
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: number
+          hora_fim: number
+          hora_ini: number
+          label: string
+          ordem: number
+        }
+        Update: {
+          codigo?: number
+          hora_fim?: number
+          hora_ini?: number
+          label?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
       bi_regra_alerta: {
         Row: {
           ativo: boolean
@@ -13246,6 +13271,52 @@ export type Database = {
             columns: ["canal"]
             isOneToOne: false
             referencedRelation: "bi_canal_dim"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      bi_venda_periodo: {
+        Row: {
+          calculado_em: string
+          canal: string
+          dia: string
+          itens: number
+          pedidos: number
+          periodo: number
+          receita_liquida: number
+        }
+        ComputedFields: never
+        Insert: {
+          calculado_em?: string
+          canal: string
+          dia: string
+          itens?: number
+          pedidos?: number
+          periodo: number
+          receita_liquida?: number
+        }
+        Update: {
+          calculado_em?: string
+          canal?: string
+          dia?: string
+          itens?: number
+          pedidos?: number
+          periodo?: number
+          receita_liquida?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bi_venda_periodo_canal_fkey"
+            columns: ["canal"]
+            isOneToOne: false
+            referencedRelation: "bi_canal_dim"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "bi_venda_periodo_periodo_fkey"
+            columns: ["periodo"]
+            isOneToOne: false
+            referencedRelation: "bi_periodo_dim"
             referencedColumns: ["codigo"]
           },
         ]
@@ -212897,6 +212968,10 @@ export type Database = {
       }
       fn_bi_venda_dia_recalcular: {
         Args: { p_ate: string; p_canal: string; p_de: string }
+        Returns: Json
+      }
+      fn_bi_venda_periodo_calcular: {
+        Args: { p_canal: string; p_dia: string }
         Returns: Json
       }
       fn_bling_card_canonico_recalcular: {
