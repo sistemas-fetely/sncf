@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatBRL } from "@/lib/format-currency";
 import { formatError } from "@/lib/format-error";
-import { supabase } from "@/integrations/supabase/client";
 import { useRegistrarEventoPedido } from "@/hooks/pedidos/useRegistrarEventoPedido";
 import { confirmarEtiquetaMarketplace, type EtiquetaMarketplace } from "@/lib/logistica/etiquetaMarketplace";
 import { escolherImpressora, imprimirZpl, listarImpressoras, qzDisponivel } from "@/lib/impressao/qz";
@@ -21,6 +20,8 @@ import { EtiquetaFetelyZebra } from "./EtiquetaFetelyZebra";
 import type { DadosImpressao, DocumentoMesa, EmbalagemRegistrada, ItemPedidoMesa, PedidoMesa } from "./tipos";
 import { SeloServicoCorreios } from "./SeloServicoCorreios";
 import { AcoesEtiquetaCorreiosZpl } from "./AcoesEtiquetaCorreiosZpl";
+import { AcoesEtiquetaMarketplace } from "./AcoesEtiquetaMarketplace";
+import { buscarEtiquetaMarketplace } from "./buscarEtiquetaMarketplace";
 import { useConcluirDocumentos, useDadosImpressao, useDanfeEtiqueta, useDocumentosMesa, useMarcarDocumento, usePostarAgencia, usePrepostagemViva, useGerarEtiquetaCorreios, useRegistrarRastreio, useEtiquetaSncfAgencia, useCaixasAtivas, useCorrigirCaixaEmbalagem, useModaisEntrega } from "./useMesaSp";
 import { SeletorCaixaAvulsa } from "./SeletorCaixaAvulsa";
 import { TrocarModalDocumentosDialog } from "./TrocarModalDocumentosDialog";
@@ -176,9 +177,15 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
   function acao(d: DocumentoMesa) {
     if (d.codigo === "etiqueta_marketplace") return (
       <div className="space-y-2">
-        <AvisoPostagem mensagem={aviso}><Button size="sm" variant="outline" disabled={bloqueado || postagemBloqueada || ocupadoMkt} onClick={() => void imprimirMarketplace(d)}>
-          {ocupadoMkt ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Printer aria-hidden="true" />}Imprimir etiqueta
-        </Button></AvisoPostagem>
+        <div className="flex flex-wrap items-center gap-2">
+          <AvisoPostagem mensagem={aviso}><Button size="sm" variant="outline" disabled={bloqueado || postagemBloqueada || ocupadoMkt} onClick={() => void imprimirMarketplace(d)}>
+            {ocupadoMkt ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Printer aria-hidden="true" />}Imprimir etiqueta
+          </Button></AvisoPostagem>
+          <AvisoPostagem mensagem={aviso}><span className="inline-flex flex-wrap gap-2">
+            <AcoesEtiquetaMarketplace pedidoId={pedido.id} disabled={bloqueado || postagemBloqueada} />
+          </span></AvisoPostagem>
+          {caixaMarcacao(d)}
+        </div>
         {erroMkt && <p role="alert" className="break-words text-sm text-destructive">{erroMkt}</p>}
       </div>
     );
@@ -361,16 +368,7 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
     const janela = window.open("", "_blank");
     setOcupadoMkt(true); setErroMkt(null); setEtiquetaMkt(null);
     try {
-      const buscar = async (formato_preferido: "ZPL" | "PDF") => {
-        const { data, error } = await supabase.functions.invoke<EtiquetaMarketplace>("bling-marketplace-sync", { body: { acao: "etiqueta_zpl", pedido_id: pedido.id, formato_preferido } });
-        if (error) {
-          const resposta = error.context instanceof Response ? await error.context.clone().json().catch(() => null) : null;
-          throw new Error(resposta?.erro ?? resposta?.error ?? formatError(error));
-        }
-        if (!data?.ok) throw new Error(data?.erro ?? "Bling não retornou a etiqueta.");
-        return data;
-      };
-      let data = await buscar("ZPL");
+      let data = await buscarEtiquetaMarketplace(pedido.id, "ZPL");
       if (data.formato === "ZPL" && data.zpl) {
         let impressa = false;
         try {
@@ -390,7 +388,7 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
           toast.success("Etiqueta enviada à Zebra.");
           return;
         }
-        data = await buscar("PDF");
+        data = await buscarEtiquetaMarketplace(pedido.id, "PDF");
       } else { toast.info("Etiqueta disponível em PDF — abrindo PDF"); }
       if (data.formato !== "PDF" || !data.pdf_base64) {
         throw new Error("Bling retornou somente ZPL. A etiqueta PDF não está disponível para impressão.");
