@@ -1303,7 +1303,6 @@ if (itensSemProdutoBling.length > 0) {
     // ja e Math.max(0, ...)); se a aritmetica produzir algo que o Bling nao aceita, quem
     // recusa e o Bling, e isso cai em bling_envios_log.
 
-    const skusComCodigo = [...new Set(itens.filter((it: any) => it.sku).map((it: any) => String(it.sku)))];
     const codExt = new Map<string, string>();
     if (skusComCodigo.length > 0) {
       const { data: prodsExt, error: extErro } = await supabase.from("sncf_produtos").select("sku, codigo_externo").in("sku", skusComCodigo);
