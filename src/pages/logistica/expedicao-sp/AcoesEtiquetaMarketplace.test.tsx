@@ -4,22 +4,19 @@ import type { EtiquetaMarketplace } from "@/lib/logistica/etiquetaMarketplace";
 
 const mocks = vi.hoisted(() => ({
   buscar: vi.fn(), renderizar: vi.fn(), erro: vi.fn(),
-  pdf: { addPage: vi.fn(), addImage: vi.fn(), output: vi.fn() },
 }));
 vi.mock("./buscarEtiquetaMarketplace", () => ({ buscarEtiquetaMarketplace: mocks.buscar }));
 vi.mock("./useMesaSp", () => ({ renderizarZplPng: mocks.renderizar }));
-vi.mock("jspdf", () => ({ jsPDF: vi.fn(() => mocks.pdf) }));
 vi.mock("sonner", () => ({ toast: { error: mocks.erro } }));
 import { AcoesEtiquetaMarketplace } from "./AcoesEtiquetaMarketplace";
 
 const base: EtiquetaMarketplace = { ok: true, bling_pedido_id: "123", formato: "ZPL", zpl: "^XA^XZ^XA^XZ", arquivos: [] };
 function janelaFalsa() {
-  return { closed: false, close: vi.fn(), print: vi.fn(), location: { href: "" } };
+  return { closed: false, close: vi.fn(), print: vi.fn(), location: { href: "" }, document: { write: vi.fn(), close: vi.fn() } };
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.pdf.output.mockReturnValue(new Blob(["pdf"], { type: "application/pdf" }));
   Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:etiqueta") });
   Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
 });
@@ -38,36 +35,40 @@ describe("alternativas da etiqueta marketplace", () => {
     expect(abrir).not.toHaveBeenCalled();
   });
 
-  it("abre o PDF oficial sem disparar impressão automática", async () => {
-    mocks.buscar.mockResolvedValue({ ...base, formato: "PDF", pdf_base64: "JVBERg==" });
-    const janela = janelaFalsa();
-    vi.spyOn(window, "open").mockReturnValue(janela as unknown as Window);
-    render(<AcoesEtiquetaMarketplace pedidoId="pedido-1" />);
-    fireEvent.click(screen.getByRole("button", { name: "Abrir PDF" }));
-    await waitFor(() => expect(janela.location.href).toBe("blob:etiqueta"));
-    expect(mocks.buscar).toHaveBeenCalledExactlyOnceWith("pedido-1", "PDF");
-    expect(janela.print).not.toHaveBeenCalled();
-    expect(janela.close).not.toHaveBeenCalled();
-  });
-
-  it("converte o ZPL devolvido ao pedir PDF em um documento 100x150 mm", async () => {
+  it("imprime o ZPL como imagens 100x150 mm com @page do tamanho da etiqueta", async () => {
     mocks.buscar.mockResolvedValue(base);
     mocks.renderizar.mockResolvedValue(["data:image/png;base64,MQ==", "data:image/png;base64,Mg=="]);
     const janela = janelaFalsa();
     vi.spyOn(window, "open").mockReturnValue(janela as unknown as Window);
     render(<AcoesEtiquetaMarketplace pedidoId="pedido-1" />);
-    fireEvent.click(screen.getByRole("button", { name: "Abrir PDF" }));
-    await waitFor(() => expect(janela.location.href).toBe("blob:etiqueta"));
+    fireEvent.click(screen.getByRole("button", { name: "Imprimir em outra impressora" }));
+    await waitFor(() => expect(janela.document.write).toHaveBeenCalledTimes(1));
+    const html = janela.document.write.mock.calls[0][0] as string;
+    expect(mocks.buscar).toHaveBeenCalledExactlyOnceWith("pedido-1", "ZPL");
     expect(mocks.renderizar).toHaveBeenCalledExactlyOnceWith(base.zpl, 100, 150);
-    expect(mocks.pdf.addPage).toHaveBeenCalledExactlyOnceWith([100, 150], "portrait");
-    expect(mocks.pdf.addImage).toHaveBeenCalledTimes(2);
+    expect(html).toContain("@page{size:100mm 150mm;margin:0}");
+    expect(html.match(/<img class="pg"/g)).toHaveLength(2);
+    expect(html).toContain("window.print()");
+    expect(janela.location.href).toBe("");
+  });
+
+  it("sem ZPL, abre o PDF do Bling sem impressão automática", async () => {
+    mocks.buscar.mockResolvedValue({ ...base, formato: "PDF", zpl: undefined, pdf_base64: "JVBERg==" });
+    const janela = janelaFalsa();
+    vi.spyOn(window, "open").mockReturnValue(janela as unknown as Window);
+    render(<AcoesEtiquetaMarketplace pedidoId="pedido-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Imprimir em outra impressora" }));
+    await waitFor(() => expect(janela.location.href).toBe("blob:etiqueta"));
+    expect(janela.document.write).not.toHaveBeenCalled();
+    expect(mocks.renderizar).not.toHaveBeenCalled();
+    expect(janela.close).not.toHaveBeenCalled();
   });
 
   it("bloqueios impedem prévia e PDF", () => {
     const abrir = vi.spyOn(window, "open");
     render(<AcoesEtiquetaMarketplace pedidoId="pedido-1" disabled />);
     expect(screen.getByRole("button", { name: "Prévia" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Abrir PDF" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Imprimir em outra impressora" })).toBeDisabled();
     expect(mocks.buscar).not.toHaveBeenCalled();
     expect(abrir).not.toHaveBeenCalled();
   });

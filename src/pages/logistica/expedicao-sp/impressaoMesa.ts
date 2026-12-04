@@ -35,6 +35,16 @@ function abrir(titulo: string, css: string, corpo: string): boolean {
   return true;
 }
 
+/** Imprime imagens de etiqueta 10x15 cm numa janela já reservada no clique (tamanho real em qualquer impressora). */
+export function imprimirImagensEtiqueta(titulo: string, imgs: string[], janela: Window): void {
+  const css = `@page{size:100mm 150mm;margin:0} img.pg{width:100mm;height:150mm;display:block;page-break-after:always} img.pg:last-child{page-break-after:auto}`;
+  const corpo = imgs.map((src, i) => `<img class="pg" src="${esc(src)}" alt="Página ${i + 1}">`).join("");
+  janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
+    *{box-sizing:border-box} body{margin:0}
+    ${css}</style></head><body>${corpo}<script>window.onload=function(){window.print()}</script></body></html>`);
+  janela.document.close();
+}
+
 const CSS_ZEBRA = `
   @page{size:100mm 150mm;margin:0}
   .et{width:100mm;height:150mm;padding:5mm;page-break-after:always;display:flex;flex-direction:column;gap:2.5mm;font-size:12px;overflow:hidden}

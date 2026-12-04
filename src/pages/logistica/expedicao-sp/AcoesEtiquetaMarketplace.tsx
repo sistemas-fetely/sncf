@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Eye, FileText, Loader2 } from "lucide-react";
+import { Eye, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
-import { jsPDF } from "jspdf";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatError } from "@/lib/format-error";
 import { buscarEtiquetaMarketplace } from "./buscarEtiquetaMarketplace";
 import { renderizarZplPng } from "./useMesaSp";
+import { imprimirImagensEtiqueta } from "./impressaoMesa";
 
 type Acao = "previa" | "pdf";
 const POPUP = "O navegador bloqueou a janela. Libere pop-ups para esta página.";
@@ -35,22 +35,19 @@ export function AcoesEtiquetaMarketplace({ pedidoId, disabled }: { pedidoId: str
     if (!janela) { toast.error(POPUP); return; }
     setOcupado("pdf");
     try {
-      const data = await buscarEtiquetaMarketplace(pedidoId, "PDF");
-      let blob: Blob;
-      if (data.formato === "PDF" && data.pdf_base64) {
-        const bin = atob(data.pdf_base64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        blob = new Blob([bytes], { type: "application/pdf" });
-      } else if (data.formato === "ZPL" && data.zpl) {
+      const data = await buscarEtiquetaMarketplace(pedidoId, "ZPL");
+      if (data.formato === "ZPL" && data.zpl) {
         const imgs = await renderizarZplPng(data.zpl, 100, 150);
-        const doc = new jsPDF({ unit: "mm", format: [100, 150], orientation: "portrait" });
-        imgs.forEach((img, i) => { if (i > 0) doc.addPage([100, 150], "portrait"); doc.addImage(img, "PNG", 0, 0, 100, 150); });
-        blob = doc.output("blob");
-      } else {
-        throw new Error("Bling não retornou conteúdo para a etiqueta em PDF.");
+        if (janela.closed) { toast.error(POPUP); return; }
+        imprimirImagensEtiqueta("Etiqueta marketplace", imgs, janela);
+        return;
       }
-      const url = URL.createObjectURL(blob);
+      // Fallback: o Bling só devolveu PDF — abre o PDF oficial como antes.
+      if (data.formato !== "PDF" || !data.pdf_base64) throw new Error("Bling não retornou conteúdo para a etiqueta.");
+      const bin = atob(data.pdf_base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
       if (janela.closed) { URL.revokeObjectURL(url); toast.error(POPUP); return; }
       janela.location.href = url;
       window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
@@ -69,7 +66,7 @@ export function AcoesEtiquetaMarketplace({ pedidoId, disabled }: { pedidoId: str
         {ocupado === "previa" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Eye aria-hidden="true" />}Prévia
       </Button>
       <Button type="button" size="sm" variant="outline" disabled={off} onClick={() => void abrirPdf()}>
-        {ocupado === "pdf" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />}Abrir PDF
+        {ocupado === "pdf" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Printer aria-hidden="true" />}Imprimir em outra impressora
       </Button>
       <Dialog open={previa.aberta} onOpenChange={(aberta) => setPrevia((atual) => ({ ...atual, aberta }))}>
         <DialogContent className="max-w-md">
