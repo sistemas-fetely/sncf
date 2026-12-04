@@ -8,7 +8,8 @@ const texto = (v: unknown) => typeof v === "string" ? v.trim() : "";
 const id = (v: unknown) => Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : null;
 export type GetBling = (path: string) => Promise<unknown>;
 export type FretePedido = { alias: string; transportadorId: number };
-export type ContextoLogistica = { nfOriginalId: number; trocaCd: boolean; fretePedido: () => Promise<FretePedido>; origem?: (fonte: "nf_mae" | "pedido_cd") => void };
+export type OrigemLogistica = "nf_mae" | "pedido_cd" | "mae_sem_logistica";
+export type ContextoLogistica = { nfOriginalId: number; trocaCd: boolean; fretePedido: () => Promise<FretePedido>; origem?: (fonte: OrigemLogistica) => void };
 
 function aliasServico(s: Objeto): string {
   const aliases = Array.isArray(s.aliases) ? s.aliases.map(texto).filter(Boolean) : [];
@@ -71,6 +72,12 @@ export async function transporteIntegrado(base: Objeto, contexto: ContextoLogist
   if (!resposta.data || typeof resposta.data !== "object") throw new Error("Bling não retornou a NF original.");
   const transporteMae = objeto(objeto(resposta.data).transporte);
   const volumesMae = Array.isArray(transporteMae.volumes) ? transporteMae.volumes : [];
+  if (!contexto.trocaCd && volumesMae.length === 0) {
+    // MAE-SEM-LOGISTICA-ESPELHA: mãe sem logística integrada (etiqueta SNCF) → substituta espelha, sem volumes/transportador.
+    const { volumes: _v, transportador: _t, contato: _c, codigoRastreamento: _r, ...restante } = base;
+    contexto.origem?.("mae_sem_logistica");
+    return { ...restante };
+  }
   const volumes: Array<{ servico: string }> = [];
   let transportadorId: number | null = null;
   if (!contexto.trocaCd) {

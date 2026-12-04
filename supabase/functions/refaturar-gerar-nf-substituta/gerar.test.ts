@@ -108,3 +108,13 @@ describe("NF substituta", () => {
     for (const patch of [{ tipo: 0 }, { situacao: 6 }, { valorNota: 101 }, { contato: { numeroDocumento: "999" } }, { itens: [{ codigo: "01895", quantidade: 1, valor: 90 }] }, { itens: [...nf.itens, { codigo: "extra", quantidade: 1, valor: 1 }] }]) expect(candidataSubstituta({ ...nf, ...patch }, d)).toBe(false);
   });
 });
+describe("MAE-SEM-LOGISTICA-ESPELHA no payload", () => {
+  it("sem logística integrada não exige serviço e mantém frete", () => {
+    const p = payloadSubstituta({ ...d, transporte: { fretePorConta: 0 }, sem_logistica_integrada: true });
+    expect(p.transporte).not.toHaveProperty("volumes");
+    expect(p.transporte).not.toHaveProperty("transportador");
+  });
+  it("com logística integrada continua exigindo serviço", () => {
+    expect(() => payloadSubstituta({ ...d, transporte: { fretePorConta: 0 } })).toThrow("sem serviço de frete");
+  });
+});

@@ -7,7 +7,7 @@ import { z } from "npm:zod@3";
 import { ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
 import { gerarSubstituta, payloadSubstituta, type DadosSubstituta } from "./gerar.ts";
 import { descartarRascunho } from "./descartar.ts";
-import { objeto, SEM_SERVICO, transporteIntegrado } from "./logistica.ts";
+import { objeto, SEM_SERVICO, transporteIntegrado, type OrigemLogistica } from "./logistica.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const mensagem = (e: unknown) => e instanceof Error ? e.message : e && typeof e === "object" && "message" in e ? String(e.message) : String(e);
@@ -88,7 +88,7 @@ serve(async (req) => {
   }
   let d: DadosSubstituta; let bling;
   let logistica: (dados: DadosSubstituta) => Promise<Record<string, unknown>>;
-  let origemLogistica: "nf_mae" | "pedido_cd" | null = null;
+  let origemLogistica: OrigemLogistica | null = null;
   try {
     const { data, error } = await db.rpc("fn_refaturar_dados_nf_substituta", { p_devolucao_id: devId });
     if (error) throw error;
@@ -134,10 +134,12 @@ serve(async (req) => {
   }
   try {
     if (previa) {
-      const payload = payloadSubstituta({ ...d, transporte: await logistica(d) });
+      const transporte = await logistica(d);
+      const payload = payloadSubstituta({ ...d, transporte, sem_logistica_integrada: origemLogistica === "mae_sem_logistica" });
       return json({ ok: true, previa: true, origem_logistica: origemLogistica, payload });
     }
     const resultado = await gerarSubstituta(d, {
+      semLogistica: () => origemLogistica === "mae_sem_logistica",
       bling: { get: (path) => comPrazo(bling.get(path)), post: (path, body, opts) => comPrazo(bling.post(path, body, opts)) }, registrar, logistica,
       idsUsados: async () => {
         const ids = new Set<number>();

@@ -29,9 +29,24 @@ describe("logística integrada da NF substituta (refaturar e reenvio)", () => {
     expect(c.fretePedido).not.toHaveBeenCalled();
     expect(get.mock.calls.map(([p]) => p)).toEqual(["/nfe/27088558420", "/logisticas/objetos/16256204230", "/logisticas/servicos/17"]);
   });
-  it("sem volumes na mãe usa modal/transportadora do pedido", async () => {
+  it("mãe sem volumes e sem troca de CD espelha a mãe, sem logística integrada", async () => {
+    const get = leitura(); get.mockImplementation(async (p) => p.startsWith("/nfe/") ? { data: { transporte: { volumes: [], transportador: {} } } } : { data: [servico] });
+    const c = { ...contexto(), origem: vi.fn() };
+    const r = await transporteIntegrado({ ...base, volumes: [{ id: 1 }], transportador: { id: 2 } }, c, get);
+    expect(r).not.toHaveProperty("volumes"); expect(r).not.toHaveProperty("transportador");
+    expect(r.frete).toBe(32.85); expect(r.etiqueta).toEqual(base.etiqueta); expect(r.fretePorConta).toBe(0);
+    expect(c.fretePedido).not.toHaveBeenCalled(); expect(c.origem).toHaveBeenCalledWith("mae_sem_logistica");
+    expect(get.mock.calls.map(([p]) => p)).toEqual(["/nfe/27088558420"]);
+  });
+  it("mãe sem volumes COM troca de CD continua exigindo serviço do pedido", async () => {
+    const get = leitura(); get.mockImplementation(async (p) => p.startsWith("/nfe/") ? { data: { transporte: { volumes: [] } } } : { data: [] });
+    const c = { ...contexto(), trocaCd: true };
+    await expect(transporteIntegrado(base, c, get)).rejects.toThrow(SEM_SERVICO);
+    expect(c.fretePedido).toHaveBeenCalledOnce();
+  });
+  it("sem volumes na mãe com troca de CD usa modal/transportadora do pedido", async () => {
     const get = leitura(); get.mockImplementation(async (p) => p.startsWith("/nfe/") ? { data: { transporte: { volumes: [] } } } : p.startsWith("/contatos/") ? { data: { nome: "Agência SNCF", numeroDocumento: "123" } } : { data: [servico] });
-    const c = contexto(); const r = await transporteIntegrado(base, c, get);
+    const c = { ...contexto(), trocaCd: true }; const r = await transporteIntegrado(base, c, get);
     expect(r.volumes).toEqual([{ servico: "PAC CONTRATO AG" }]);
     expect(c.fretePedido).toHaveBeenCalledOnce();
   });
@@ -54,7 +69,7 @@ describe("logística integrada da NF substituta (refaturar e reenvio)", () => {
   });
   it("sem mãe e sem serviço do pedido falha com a mensagem pedida", async () => {
     const get = vi.fn().mockResolvedValue({ data: { transporte: { volumes: [] } } });
-    await expect(transporteIntegrado(base, { ...contexto(), fretePedido: async () => ({ alias: "", transportadorId: 90 }) }, get)).rejects.toThrow(SEM_SERVICO);
+    await expect(transporteIntegrado(base, { ...contexto(), trocaCd: true, fretePedido: async () => ({ alias: "", transportadorId: 90 }) }, get)).rejects.toThrow(SEM_SERVICO);
     expect(get).toHaveBeenCalledTimes(1);
   });
   it("recusa serviço duplicado em vez de escolher arbitrariamente", async () => {
