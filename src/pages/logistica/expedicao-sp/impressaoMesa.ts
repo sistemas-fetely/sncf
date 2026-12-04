@@ -37,7 +37,7 @@ function abrir(titulo: string, css: string, corpo: string): boolean {
 
 /** Imprime imagens de etiqueta 10x15 cm em folha A4 (etiqueta em tamanho físico fixo no canto superior esquerdo), numa janela já reservada no clique. */
 export function imprimirImagensEtiqueta(titulo: string, imgs: string[], janela: Window): void {
-  const css = `@page{size:A4 portrait;margin:0} .pg{width:210mm;height:297mm;page-break-after:always} .pg:last-child{page-break-after:auto} .pg img{width:100mm;height:150mm;display:block;margin:8mm 0 0 8mm}`;
+  const css = `@page{size:A4 portrait;margin:0} .pg{width:210mm;height:297mm;page-break-after:always} .pg:last-child{page-break-after:auto} .pg img{width:87mm;height:130.5mm;display:block;margin:8mm 0 0 8mm}`;
   const corpo = imgs.map((src, i) => `<div class="pg"><img src="${esc(src)}" alt="Página ${i + 1}"></div>`).join("");
   janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
     *{box-sizing:border-box} body{margin:0}

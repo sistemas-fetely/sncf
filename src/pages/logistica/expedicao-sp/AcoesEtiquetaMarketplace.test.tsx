@@ -48,7 +48,7 @@ describe("alternativas da etiqueta marketplace", () => {
     expect(mocks.renderizar).toHaveBeenCalledExactlyOnceWith(base.zpl, 100, 150);
     expect(html).toContain("@page{size:A4 portrait;margin:0}");
     expect(html.match(/<div class="pg">/g)).toHaveLength(2);
-    expect(html).toContain(".pg img{width:100mm;height:150mm;display:block;margin:8mm 0 0 8mm}");
+    expect(html).toContain(".pg img{width:87mm;height:130.5mm;display:block;margin:8mm 0 0 8mm}");
     expect(html).toContain("window.print()");
     expect(janela.location.href).toBe("");
   });
