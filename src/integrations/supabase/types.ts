@@ -63084,6 +63084,40 @@ export type Database = {
         }
         Relationships: []
       }
+      ncm_nf_confirmacao: {
+        Row: {
+          cod_cadastro: string | null
+          confirmado_em: string
+          confirmado_por: string
+          id: string
+          ncm_cadastro: string
+          ncm_nf: string
+          nf_numero: string
+          sku: string
+        }
+        ComputedFields: never
+        Insert: {
+          cod_cadastro?: string | null
+          confirmado_em?: string
+          confirmado_por: string
+          id?: string
+          ncm_cadastro: string
+          ncm_nf: string
+          nf_numero: string
+          sku: string
+        }
+        Update: {
+          cod_cadastro?: string | null
+          confirmado_em?: string
+          confirmado_por?: string
+          id?: string
+          ncm_cadastro?: string
+          ncm_nf?: string
+          nf_numero?: string
+          sku?: string
+        }
+        Relationships: []
+      }
       ncm_oficial: {
         Row: {
           ato_legal: string | null
@@ -215573,6 +215607,10 @@ export type Database = {
       fn_nav_saude_prompt: {
         Args: { p_achado: string; p_chave: string }
         Returns: string
+      }
+      fn_ncm_nf_confirmar_planilha: {
+        Args: { p_nf_numero: string; p_sku: string }
+        Returns: Json
       }
       fn_nf_cancelada_propagar: {
         Args: { p_motivo?: string; p_nf_id: string }

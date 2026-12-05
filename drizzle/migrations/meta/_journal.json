@@ -1401,6 +1401,20 @@
       "when": 1796504324930,
       "tag": "0199_vd_showroom_balcao",
       "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1796508513942,
+      "tag": "0200_catalogo_ncm_nf_confirmacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1796508580721,
+      "tag": "0201_catalogo_ncm_nf_privilegios",
+      "breakpoints": true
     }
   ]
 }

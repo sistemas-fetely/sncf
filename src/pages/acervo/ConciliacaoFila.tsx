@@ -39,8 +39,8 @@ import { CorrigirBlingLote } from "@/components/acervo/CorrigirBlingLote";
 // 20/10/2026 (Flavio): Mesa = área de trabalho (só tabela); todo processo de consistência/correção vive na Conciliação de Cadastro
 import { VarreduraSistemaCard } from "@/components/acervo/ConsistenciaBlingCard";
 import { BlingSyncControle } from "@/components/acervo/CadastroBlingSync";
-import { canaisDaSuperficie, type LinhaPendencia } from "@/lib/acervo/conciliacaoSuperficie";
-import { PendenciasCadastroConciliacao } from "@/components/acervo/PendenciasCadastroConciliacao";
+import { canaisDaSuperficie } from "@/lib/acervo/conciliacaoSuperficie";
+import { useAlertasNfCatalogo } from "@/hooks/useAlertasNfCatalogo";
 import { agruparPorProduto, ordenarProdutos, regrasDoProduto, resumoCampos, contarPorCanal, type ProdutoFila } from "@/lib/acervo/conciliacaoProdutos";
 import { CorrigirShopifyLote } from "@/components/acervo/CorrigirShopifyLote";
 // 20/10/2026 (Flavio): porta única de ajuste de cadastro = Conciliação; Mesa = só tabela
@@ -292,16 +292,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
       return (data ?? []) as { slug: string; onde_resolver: string | null; superficie: string | null }[];
     },
   });
-  const pendCad = useQuery({
-    queryKey: ["conciliacao-pendencias-cadastro"],
-    queryFn: async () => {
-      await garantirFilaFresca();
-      const { data, error } = await supabase.rpc("fn_conciliacao_pendencias_cadastro" as never);
-      if (error) throw error;
-      if (!Array.isArray(data)) throw new Error("fn_conciliacao_pendencias_cadastro não devolveu uma lista.");
-      return data as unknown as LinhaPendencia[];
-    },
-  });
+  const alertasNf = useAlertasNfCatalogo();
   const carregando = fila.isLoading || sistemasDim.isLoading || regrasSup.isLoading;
   const erro = fila.error;
   const atualizando = fila.isFetching;
@@ -309,7 +300,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
   const linhas = useMemo(() => fila.data ?? [], [fila.data]);
   const abaResolvida = resolverAbaConciliacao(sp.get('aba'), location.hash, catalogo.pendencias, linhas.length);
   const aba = modo === 'divergencias' ? 'saida' : abaResolvida === 'saida' ? 'ajustes' : abaResolvida;
-  const contadores = contadoresConciliacao(estadoLeituraCatalogo(catalogo.ultima.data, catalogo.referencia.data).totais, catalogo.pendencias, linhas.length, pendCad.data?.length ?? 0);
+  const contadores = contadoresConciliacao(estadoLeituraCatalogo(catalogo.ultima.data, catalogo.referencia.data).totais, catalogo.pendencias, linhas.length, alertasNf.data?.length ?? 0);
   const setAba = (valor: string) => {
     if (modo !== 'catalogo' || (valor !== 'novos' && valor !== 'ajustes')) return;
     const novo = new URLSearchParams(sp);
@@ -548,8 +539,8 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
 
   const seletorConciliacao = <TabsList className="h-auto max-w-full flex-wrap justify-start" aria-label="Fluxo da conciliação">
     <TabsTrigger value="novos" className="gap-2">Novos ·<Badge variant="secondary">{catalogo.pronto ? contadores.novos : '…'}</Badge></TabsTrigger>
-    <Tooltip><TooltipTrigger asChild><TabsTrigger value="ajustes" className="gap-2">Ajustes ·<Badge variant="secondary">{catalogo.pronto && pendCad.isSuccess ? contadores.ajustes : '…'}</Badge></TabsTrigger></TooltipTrigger>
-      <TooltipContent>{contadores.ajustesMudancas} mudança(s) da planilha · {contadores.ajustesPendencias} pendência(s) de cadastro</TooltipContent></Tooltip>
+    <Tooltip><TooltipTrigger asChild><TabsTrigger value="ajustes" className="gap-2">Ajustes ·<Badge variant="secondary">{catalogo.pronto && alertasNf.isSuccess ? contadores.ajustes : '…'}</Badge></TabsTrigger></TooltipTrigger>
+      <TooltipContent>{contadores.ajustesMudancas} mudança(s) da planilha · {contadores.ajustesAlertasNf} alerta(s) NF</TooltipContent></Tooltip>
   </TabsList>;
 
   return <TooltipProvider delayDuration={200}><PageShell>
@@ -575,7 +566,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
     <ProdutoAbas />
 
     <Tabs value={aba} onValueChange={setAba} className="space-y-4">
-      {aba === 'saida' ? null : <AtualizacaoCatalogoDia seletor={seletorConciliacao} pendenciasCadastro={<PendenciasCadastroConciliacao linhas={pendCad.data ?? []} carregando={pendCad.isLoading} erro={pendCad.error as Error | null} />} />}
+      {aba === 'saida' ? null : <AtualizacaoCatalogoDia seletor={seletorConciliacao} />}
       {catalogo.erro && <Alert variant="destructive"><AlertDescription>Não foi possível consultar as pendências da planilha: {catalogo.erro.message}</AlertDescription></Alert>}
       <TabsContent value="saida" className="space-y-4">
         <p className="text-sm text-muted-foreground">O que já está cadastrado no Bling, na XPM, no Shopify e no Mercado Livre e ficou diferente do SNCF.</p>

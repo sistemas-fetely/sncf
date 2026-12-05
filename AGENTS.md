@@ -188,3 +188,5 @@
 - Bloco K: `centro_distribuicao.posse`; gaps: RPC uses keys across output/own input/returns, deduplicated per issuer/series/number.
 - VD `data_expectativa_cliente` is written only via `fn_vd_aplicar_expectativa_cliente` (logs event) and never feeds deadline/forecast views: it is informational.
 - VD balcão per CD type lives only in `vd_modo_centro_tipo` (modo×tipo→natureza); Show Room uses `venda_imediata` (Site SP Bling natureza, no expedição) so NF closes as entregue, never Mesa SP.
+
+- Catalog NF alerts stay separate from change cells; audited NCM pairs filter the shared pending-refresh queue.
