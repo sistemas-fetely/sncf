@@ -116,6 +116,14 @@ export const CENTRO_SITE_SP = "SITE-SP";
 export interface PedidoMesa {
   /** Current modal from the board, including changes after packaging. */
   modal_efetivo?: string | null;
+  /** VD-DESPACHAR-ATE: calculado em fn_vd_despacho_alvo; nulo fora do Site SP ou sem expectativa. */
+  despachar_ate?: string | null;
+  despacho_rotulo?: string | null;
+  despacho_situacao?: string | null;
+  despacho_motivo_sem_data?: string | null;
+  despacho_servico?: string | null;
+  despacho_prazo_dias?: number | null;
+  data_expectativa_cliente?: string | null;
   itens_faltando?: unknown;
   item_pode_ter_chegado?: boolean;
   instrucao_expedicao: string | null;

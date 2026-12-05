@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CreditCard, Gift, Paperclip, Smartphone, Loader2, Minus, PackageSearch, Plus, Printer, QrCode, Search, ShoppingBag, Trash2, UserPlus, X, Zap } from "lucide-react";
 import { expectativaInvalidaNaCriacao, hojeSaoPaulo } from "@/lib/pedidos/expectativaCliente";
+import { avisoFreteNaoChega } from "@/lib/pedidos/despachoAlvo";
 import { definirInstrucaoExpedicao, instrucaoMudou, observacaoComInstrucaoExpedicao } from "@/lib/pedidos/instrucaoExpedicao";
 import { invalidarPedido } from "@/lib/pedidos/invalidarPedido";
 import { toast } from "sonner";
@@ -447,6 +448,18 @@ export default function VendaDiretaNovo() {
   const servicoSelecionado = frete.servicos.find((s) => s.modo === modo);
   const expressoSelecionado = servicoSelecionado?.expresso === true;
   const opcaoSel = frete.opcoes.find((o) => o.modal === modo);
+  // VD-DESPACHAR-ATE: aviso (não bloqueia) pelo mesmo cálculo do banco, antes de salvar.
+  const prazoContratado = modo === "retirada" || modo === "transportadora" ? null : opcaoSel?.prazo_dias ?? null;
+  const avisoDespachoQ = useQuery({
+    queryKey: ["vd-despacho-previa", expectativaCliente, modo, prazoContratado],
+    enabled: !!expectativaCliente && prazoContratado != null,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("fn_vd_despacho_calc", { p_expectativa: expectativaCliente, p_modal: modo, p_prazo_dias: prazoContratado as number });
+      if (error) throw error;
+      const r = (data ?? [])[0];
+      return r ? avisoFreteNaoChega({ ...r, despacho_servico: modo, despacho_prazo_dias: prazoContratado }, expectativaCliente, hojeSaoPaulo()) : null;
+    },
+  });
   const freteCotado = modo === "retirada" ? 0 : modo === "transportadora" ? Number(transpSel?.valor ?? 0) : (opcaoSel?.cobrado ?? 0);
   const ben = calcularBeneficio(bonif || socio ? BENEFICIO_VAZIO : beneficio, valorItens, freteCotado, modo !== "retirada" && !expressoSelecionado);
   const freteCobrado = ben.freteCobrado;
@@ -1134,6 +1147,8 @@ export default function VendaDiretaNovo() {
         <CardContent className="space-y-2">
           <Input type="date" aria-label="Cliente espera receber em" className="max-w-[12rem]" value={expectativaCliente}
             min={edicao ? undefined : hojeSaoPaulo()} onChange={(e) => setExpectativaCliente(e.target.value)} disabled={criar.isPending} />
+          {avisoDespachoQ.data && <p className="flex items-start gap-2 text-sm text-warning-strong"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{avisoDespachoQ.data}</p>}
+          {avisoDespachoQ.error && <p className="text-sm text-destructive">{rawMessage(avisoDespachoQ.error)}</p>}
           <p className="text-sm text-muted-foreground">Opcional. É só a expectativa informada pelo cliente — não muda o prazo calculado do pedido.</p>
         </CardContent>
       </Card>

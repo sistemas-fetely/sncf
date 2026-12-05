@@ -6,6 +6,7 @@ const pedido = (pedido_id: string, cd_codigo: string | null, canal: string): Ped
   estagio: null, estagio_rotulo: null, horas_desde_recebido: null, id_externo: null,
   motivo_liberado: null, proxima_acao: null, recebido_em: null, ultimo_evento: null,
   ultimo_evento_em: null, valor_liquido: null,
+  despachar_ate: null, despacho_rotulo: null, despacho_situacao: null, despacho_motivo_sem_data: null, despacho_servico: null, despacho_prazo_dias: null,
 });
 const pedidos = [pedido("1", "SITE-SP", "B2B"), pedido("2", "XPM-SC", "B2C"), pedido("3", null, "interno")];
 

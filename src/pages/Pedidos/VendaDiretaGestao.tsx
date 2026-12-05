@@ -15,7 +15,7 @@ import { usePermissaoAcao } from "@/hooks/usePermissaoAcao";
 import { TrocarCdVDDialog } from "@/components/venda-direta/TrocarCdVDDialog";
 import { EscolhaCdLinhaVD } from "@/components/venda-direta/EscolhaCdLinhaVD";
 import { IconeObservacaoVD } from "@/components/venda-direta/ObservacoesPedidoVD";
-import { LinhaExpectativaVD } from "@/components/venda-direta/ExpectativaClienteVD";
+import { SeloDespachoVD } from "@/components/venda-direta/SeloDespachoVD";
 import { controlesCdLinhaVD } from "@/components/venda-direta/escolherCdVD";
 import { podeTrocarCdVD } from "@/components/venda-direta/trocarCdVD";
 import { RemontarPagamentoDialog } from "@/components/venda-direta/RemontarPagamento";
@@ -104,6 +104,12 @@ interface Linha extends LinhaVD, ClassificacaoVD {
   instrucao_expedicao: string | null;
   observacao_pedido: string | null;
   data_expectativa_cliente: string | null;
+  despachar_ate?: string | null;
+  despacho_rotulo?: string | null;
+  despacho_situacao?: string | null;
+  despacho_motivo_sem_data?: string | null;
+  despacho_servico?: string | null;
+  despacho_prazo_dias?: number | null;
 }
 
 
@@ -433,7 +439,7 @@ export default function VendaDiretaGestao() {
                         {!l.marcos?.bling_numero && !l.marcos?.nf_numero && <span className="text-muted-foreground">—</span>}
                       </div>
                     </TableCell>
-                    <TableCell data-coluna="Data / Idade">{fmtDataHora(l.recebido_em)}<div className="text-xs text-muted-foreground">na fase há {tempoDesde(l.entrou_na_fase_em)}</div><LinhaExpectativaVD data={l.data_expectativa_cliente} estagio={l.estagio} /></TableCell>
+                    <TableCell data-coluna="Data / Idade">{fmtDataHora(l.recebido_em)}<div className="text-xs text-muted-foreground">na fase há {tempoDesde(l.entrou_na_fase_em)}</div><SeloDespachoVD d={l} expectativa={l.data_expectativa_cliente} /></TableCell>
                     <TableCell data-coluna="Cliente">
                       {l.cliente_id ? <Tooltip><TooltipTrigger asChild><Button variant="link" className="h-auto max-w-full whitespace-normal p-0 text-left text-xs" onClick={() => {
                         if (l.cliente_id) setClienteSheet({ parceiroId: l.cliente_id, pedidoId: l.id, filaId: l.fila_erro ? l.fila_id ?? undefined : undefined, filaErro: l.fila_erro });

@@ -171539,6 +171539,12 @@ export type Database = {
           cd_rotulo: string | null
           cliente_nome: string | null
           com_erro: boolean | null
+          despachar_ate: string | null
+          despacho_motivo_sem_data: string | null
+          despacho_prazo_dias: number | null
+          despacho_rotulo: string | null
+          despacho_servico: string | null
+          despacho_situacao: string | null
           estagio: string | null
           estagio_rotulo: string | null
           horas_desde_recebido: number | null
@@ -171570,6 +171576,12 @@ export type Database = {
           cd_rotulo: string | null
           cliente_nome: string | null
           conferido_em: string | null
+          despachar_ate: string | null
+          despacho_motivo_sem_data: string | null
+          despacho_prazo_dias: number | null
+          despacho_rotulo: string | null
+          despacho_servico: string | null
+          despacho_situacao: string | null
           embalado_em: string | null
           endereco_entrega: Json | null
           entrou_em: string | null
@@ -208174,6 +208186,12 @@ export type Database = {
           codigo_rastreio: string | null
           credito_aplicado: number | null
           data_expectativa_cliente: string | null
+          despachar_ate: string | null
+          despacho_motivo_sem_data: string | null
+          despacho_prazo_dias: number | null
+          despacho_rotulo: string | null
+          despacho_servico: string | null
+          despacho_situacao: string | null
           embalado: boolean | null
           endereco_entrega: Json | null
           entrou_na_fase_em: string | null
@@ -214370,6 +214388,10 @@ export type Database = {
         Args: { p_data: string; p_dias: number }
         Returns: string
       }
+      fn_dia_util_sub: {
+        Args: { p_data: string; p_dias: number }
+        Returns: string
+      }
       fn_dias_uteis_entre: {
         Args: { p_ate: string; p_de: string }
         Returns: number
@@ -217011,6 +217033,32 @@ export type Database = {
       fn_vd_desfazer_escolha_cd: {
         Args: { p_pedido_id: string }
         Returns: Json
+      }
+      fn_vd_despacho_alvo: {
+        Args: { p_pedido_id: string }
+        Returns: {
+          despachar_ate: string
+          despacho_motivo_sem_data: string
+          despacho_prazo_dias: number
+          despacho_rotulo: string
+          despacho_servico: string
+          despacho_situacao: string
+        }[]
+      }
+      fn_vd_despacho_calc: {
+        Args: {
+          p_expectativa: string
+          p_finalizado?: boolean
+          p_hoje?: string
+          p_modal: string
+          p_prazo_dias: number
+        }
+        Returns: {
+          despachar_ate: string
+          despacho_motivo_sem_data: string
+          despacho_rotulo: string
+          despacho_situacao: string
+        }[]
       }
       fn_vd_escolher_cd: {
         Args: {

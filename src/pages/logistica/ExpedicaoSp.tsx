@@ -25,6 +25,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Selo } from "@/components/ui/selo";
 import { SeloServicoCorreios } from "./expedicao-sp/SeloServicoCorreios";
+import { SeloDespachoVD } from "@/components/venda-direta/SeloDespachoVD";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
@@ -1050,6 +1051,7 @@ function LinhaPedido({
         {pedidoEhVendaDireta(pedido.id_externo) && <Selo estado="info">Site SP · venda direta</Selo>}
         {pedidoEhB2B(pedido.canal) && <Selo estado="info">B2B</Selo>}
         <SeloPostagem pedido={pedido} />
+        <SeloDespachoVD d={pedido} expectativa={pedido.data_expectativa_cliente} variante="selo" />
         {cancelamento && <Selo estado="destructive">Cancelamento solicitado · {cancelamento.numero}</Selo>}
         {edicao && <Selo estado="warning">{edicao.correcao_numero ? "Editado na loja · NF nova pedida" : "Editado na loja · refazer NF"}</Selo>}
       </span>
@@ -1103,6 +1105,7 @@ function QuadroBancada({
                       {pedidoEhVendaDireta(p.id_externo) && <Selo estado="info">VD</Selo>}
                       {pedidoEhB2B(p.canal) && <Selo estado="info">B2B</Selo>}
                       <SeloPostagem pedido={p} />
+                      <SeloDespachoVD d={p} expectativa={p.data_expectativa_cliente} variante="selo" />
                       {p.cd_codigo && p.cd_codigo !== CENTRO_SITE_SP && p.cd_rotulo && <Selo estado="info">{p.cd_rotulo}</Selo>}
                       {cancelamentos.has(p.id) && <Selo estado="destructive">Cancel.</Selo>}
                       {edicoes.has(p.id) && <Selo estado="warning">{edicoes.get(p.id)?.correcao_numero ? "Editado na loja · NF nova pedida" : "Editado na loja · refazer NF"}</Selo>}
@@ -1155,6 +1158,7 @@ function QuadroBancada({
                   <span className="font-medium">{p.id_externo}</span>
                   <Selo estado="info">{ehTransferenciaMesa(p.canal) ? "Transferência" : pedidoEhVendaDireta(p.id_externo ?? "") ? "VD" : p.canal?.toUpperCase()}</Selo>
                   {p.com_erro && <Selo estado="warning">erro</Selo>}
+                  <SeloDespachoVD d={p} expectativa={p.data_expectativa_cliente} variante="selo" />
                 </span>
                 <span className="block truncate text-muted-foreground">{p.cliente_nome ?? "cliente sem nome"}</span>
                 <span className="block text-muted-foreground">{p.estagio_rotulo}</span>

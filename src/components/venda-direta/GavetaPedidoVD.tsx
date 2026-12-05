@@ -48,6 +48,12 @@ export interface LinhaGaveta {
   instrucao_expedicao?: string | null;
   observacao_pedido?: string | null;
   data_expectativa_cliente?: string | null;
+  despachar_ate?: string | null;
+  despacho_rotulo?: string | null;
+  despacho_situacao?: string | null;
+  despacho_motivo_sem_data?: string | null;
+  despacho_servico?: string | null;
+  despacho_prazo_dias?: number | null;
 }
 
 interface Item { id: string; sku: string; descricao: string | null; quantidade: number; valor_unitario: number | null; subtotal: number | null }
@@ -201,7 +207,7 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
         {l && (
           <div className="flex-1 space-y-5 overflow-y-auto p-4">
             <ExpectativaClienteVD key={`exp-${l.id}`} pedidoId={l.id} data={l.data_expectativa_cliente} estagio={l.estagio}
-              cancelado={!!l.cancelado_em} podeEditar={podeEditar} />
+              cancelado={!!l.cancelado_em} podeEditar={podeEditar} despacho={l} />
             {classificacao && <LinhaDoTempo c={classificacao} />}
             <BlocosObservacaoVD instrucao={l.instrucao_expedicao} observacao={l.observacao_pedido} />
             <EscolherCdVD key={l.id} pedido={l} etapa={classificacao?.etapa ?? null} podeEditar={podeEditar}

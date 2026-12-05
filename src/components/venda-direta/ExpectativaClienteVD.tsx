@@ -4,7 +4,8 @@ import { CalendarClock, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { rawMessage } from "@/lib/format-error";
-import { fmtDataIso, tomExpectativa } from "@/lib/pedidos/expectativaCliente";
+import { fmtDataIso, hojeSaoPaulo, tomExpectativa } from "@/lib/pedidos/expectativaCliente";
+import { avisoFreteNaoChega, rotuloServico, tomDespacho, type DespachoAlvo } from "@/lib/pedidos/despachoAlvo";
 import { invalidarPedido } from "@/lib/pedidos/invalidarPedido";
 import { invalidarVendaDireta } from "./queryKeys";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,8 @@ import { cn } from "@/lib/utils";
 const TOM: Record<string, string> = { normal: "", atencao: "text-warning-strong", erro: "text-destructive-strong" };
 
 /** Gaveta: "Cliente espera receber em" + definir/alterar/limpar (fn_vd_definir_expectativa_cliente). */
-export function ExpectativaClienteVD({ pedidoId, data, estagio, cancelado, podeEditar }: {
-  pedidoId: string; data?: string | null; estagio?: string | null; cancelado: boolean; podeEditar: boolean;
+export function ExpectativaClienteVD({ pedidoId, data, estagio, cancelado, podeEditar, despacho }: {
+  pedidoId: string; data?: string | null; estagio?: string | null; cancelado: boolean; podeEditar: boolean; despacho?: DespachoAlvo;
 }) {
   const qc = useQueryClient();
   const [aberto, setAberto] = useState(false);
@@ -25,19 +26,24 @@ export function ExpectativaClienteVD({ pedidoId, data, estagio, cancelado, podeE
   const bloqueado = cancelado || entregue || estagio === "cancelado";
   const salvar = useMutation({
     mutationFn: async (p: string | null) => {
-      const { error } = await supabase.rpc("fn_vd_definir_expectativa_cliente", { p_pedido_id: pedidoId, p_data: p as string });
+      const { data: r, error } = await supabase.rpc("fn_vd_definir_expectativa_cliente", { p_pedido_id: pedidoId, p_data: p as string });
       if (error) throw error;
+      return (r ?? {}) as DespachoAlvo;
     },
-    onSuccess: async (_d, p) => {
+    onSuccess: async (r, p) => {
       await Promise.all([invalidarVendaDireta(qc), invalidarPedido(qc, pedidoId)]);
       setAberto(false);
       toast.success(p ? `Expectativa do cliente: ${fmtDataIso(p)}` : "Expectativa do cliente removida.");
+      // VD-DESPACHAR-ATE: aviso sem bloquear, a partir do cálculo devolvido pela RPC.
+      const aviso = avisoFreteNaoChega(r, p, hojeSaoPaulo());
+      if (aviso) toast.warning(aviso);
     },
     onError: (e) => toast.error(rawMessage(e)),
   });
   if (!data && (!podeEditar || bloqueado)) return null;
   const tom = tomExpectativa(data, entregue);
   return (
+    <div className="space-y-0.5">
     <div className="flex items-center gap-2 text-sm">
       <CalendarClock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className={cn(tom && TOM[tom], tom && tom !== "normal" && "font-medium")}>
@@ -62,12 +68,22 @@ export function ExpectativaClienteVD({ pedidoId, data, estagio, cancelado, podeE
         </Popover>
       )}
     </div>
+    {data && despacho && <LinhaDespachoGaveta d={despacho} />}
+    </div>
   );
 }
 
-/** Lista: linha extra "espera dd/mm" na coluna Data / Idade. */
-export function LinhaExpectativaVD({ data, estagio }: { data?: string | null; estagio?: string | null }) {
-  if (!data) return null;
-  const tom = tomExpectativa(data, estagio === "entregue");
-  return <div className={cn("text-xs text-muted-foreground", tom && tom !== "normal" && cn("font-medium", TOM[tom]))}>espera {fmtDataIso(data, true)}</div>;
+const TOM_DESP = { normal: "text-muted-foreground", atencao: "font-medium text-warning-strong", erro: "font-medium text-destructive-strong" } as const;
+
+/** "Despachar até dd/mm (frete SEDEX, 1 dia útil)" — menor, abaixo da expectativa. */
+function LinhaDespachoGaveta({ d }: { d: DespachoAlvo }) {
+  let texto: string;
+  if (d.despachar_ate && d.despacho_rotulo === "separar") texto = `Separar até ${fmtDataIso(d.despachar_ate, true)}`;
+  else if (d.despachar_ate) {
+    const n = d.despacho_prazo_dias ?? 0;
+    texto = `Despachar até ${fmtDataIso(d.despachar_ate, true)} (frete ${rotuloServico(d.despacho_servico)}, ${n} dia${n === 1 ? " útil" : "s úteis"})`;
+  } else if (d.despacho_motivo_sem_data) texto = "Sem prazo do frete contratado para calcular o despacho";
+  else return null;
+  return <p className={cn("pl-6 text-xs", TOM_DESP[d.despachar_ate ? tomDespacho(d) : "normal"])}>{texto}</p>;
 }
+

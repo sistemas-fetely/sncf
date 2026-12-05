@@ -55,9 +55,20 @@ export function useAChegarMesaSp() {
       const { data, error } = await supabase.from("vw_mesa_sp_a_chegar")
         .select("*").order("recebido_em", { ascending: true });
       if (error) throw error;
-      return data ?? [];
+      const exp = await expectativasDoDespacho((data ?? []).flatMap((p) => p.pedido_id && (p.despachar_ate || p.despacho_motivo_sem_data) ? [p.pedido_id] : []));
+      return (data ?? []).map((p) => ({ ...p, data_expectativa_cliente: p.pedido_id ? exp.get(p.pedido_id) ?? null : null }));
     },
   });
+}
+
+/** VD-DESPACHAR-ATE: data que o cliente espera receber, só para o tooltip do selo de despacho. */
+async function expectativasDoDespacho(ids: string[]): Promise<Map<string, string | null>> {
+  const m = new Map<string, string | null>();
+  if (!ids.length) return m;
+  const { data, error } = await supabase.from("pedidos").select("id, data_expectativa_cliente").in("id", ids);
+  if (error) throw new Error(`ler expectativa do cliente: ${mensagemErro(error)}`);
+  for (const r of data ?? []) m.set(r.id, r.data_expectativa_cliente);
+  return m;
 }
 
 /**
@@ -80,7 +91,7 @@ export function usePedidosMesaSp() {
       const { data, error } = await supabaseMesa
         .from("vw_mesa_sp_quadro")
         .select(
-          "pedido_id, id_externo, canal, estagio, valor_liquido, recebido_em, endereco_entrega, cliente_nome, cd_codigo, cd_rotulo, etapa, etapa_ordem, etapa_rotulo, limite_min, entrou_em, minutos_parado, estourou_limite, servico_correios, frete_cliente_valor, frete_gratis, instrucao_expedicao, instrucao_expedicao_lida_em, instrucao_pendente, ti_exige_nf, agendado_para, postagem_bloqueada, liberado_para_postar, itens_faltando, item_pode_ter_chegado, modal_efetivo",
+          "pedido_id, id_externo, canal, estagio, valor_liquido, recebido_em, endereco_entrega, cliente_nome, cd_codigo, cd_rotulo, etapa, etapa_ordem, etapa_rotulo, limite_min, entrou_em, minutos_parado, estourou_limite, servico_correios, frete_cliente_valor, frete_gratis, instrucao_expedicao, instrucao_expedicao_lida_em, instrucao_pendente, ti_exige_nf, agendado_para, postagem_bloqueada, liberado_para_postar, itens_faltando, item_pode_ter_chegado, modal_efetivo, despachar_ate, despacho_rotulo, despacho_situacao, despacho_motivo_sem_data, despacho_servico, despacho_prazo_dias",
         )
         .order("recebido_em", { ascending: true });
       if (error) throw new Error(`ler quadro da mesa: ${mensagemErro(error)}`);
@@ -91,10 +102,12 @@ export function usePedidosMesaSp() {
         if (ed) throw new Error(`ler destinos internos: ${mensagemErro(ed)}`);
         for (const d of ds ?? []) destinos.set(d.id, d);
       }
+      const expectativas = await expectativasDoDespacho((data ?? []).flatMap((p) => p.despachar_ate || p.despacho_motivo_sem_data ? [p.pedido_id] : []));
       return ((data ?? []) as (Omit<PedidoMesa, "id"> & { pedido_id: string })[]).map(({ pedido_id, ...p }) => ({
         ...p,
         id: pedido_id,
         ...destinos.get(pedido_id),
+        data_expectativa_cliente: expectativas.get(pedido_id) ?? null,
         ...(ehTransferenciaMesa(p.canal) ? { instrucao_expedicao: null, instrucao_expedicao_lida_em: null, instrucao_pendente: false } : {}),
         valor_liquido: Number(p.valor_liquido ?? 0),
         minutos_parado: p.minutos_parado == null ? null : Number(p.minutos_parado),
