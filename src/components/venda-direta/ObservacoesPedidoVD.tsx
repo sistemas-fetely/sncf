@@ -13,8 +13,8 @@ export function BlocosObservacaoVD({ instrucao, observacao }: { instrucao?: stri
         <section aria-label="Instrução para expedição" className="flex items-start gap-2 rounded-md border border-warning bg-warning/25 p-3 text-warning-strong">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <h3 className="text-xs font-semibold uppercase tracking-wide">Instrução para expedição</h3>
-            <p className="whitespace-pre-wrap break-words text-sm font-semibold">{instrucao}</p>
+            <h3 className="text-xs font-medium uppercase tracking-wide">Instrução para expedição</h3>
+            <p className="whitespace-pre-wrap break-words text-sm font-medium">{instrucao}</p>
           </div>
         </section>
       )}
@@ -22,7 +22,7 @@ export function BlocosObservacaoVD({ instrucao, observacao }: { instrucao?: stri
         <section aria-label="Observação do pedido" className="flex items-start gap-2 rounded-md border bg-muted/40 p-3">
           <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div className="min-w-0">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Observação do pedido</h3>
+            <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Observação do pedido</h3>
             <p className="whitespace-pre-wrap break-words text-sm">{observacao}</p>
           </div>
         </section>
@@ -45,8 +45,8 @@ export function IconeObservacaoVD({ instrucao, observacao }: { instrucao?: strin
           </span>
         </TooltipTrigger>
         <TooltipContent className="max-w-sm space-y-2 whitespace-pre-wrap break-words">
-          {ti && <div><div className="font-semibold">Instrução para expedição</div>{instrucao}</div>}
-          {to && <div><div className="font-semibold">Observação do pedido</div>{observacao}</div>}
+          {ti && <div><div className="font-medium">Instrução para expedição</div>{instrucao}</div>}
+          {to && <div><div className="font-medium">Observação do pedido</div>{observacao}</div>}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

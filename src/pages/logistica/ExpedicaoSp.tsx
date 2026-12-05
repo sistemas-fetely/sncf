@@ -992,7 +992,7 @@ function AlertaEdicaoLoja({ edicao }: { edicao: EdicaoLojaMesa }) {
           <p className="font-medium">Pedido editado na loja depois da NF {edicao.nf_numero ?? "?"}</p>
           {edicao.correcao_numero ? (
             <>
-              <p className="font-semibold">NF nova pedida · {edicao.correcao_numero}</p>
+              <p className="font-medium">NF nova pedida · {edicao.correcao_numero}</p>
               {edicao.correcao_passo && <p>{edicao.correcao_passo}</p>}
             </>
           ) : (
