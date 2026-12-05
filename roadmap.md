@@ -376,3 +376,8 @@
 - [x] Auditar todas as formas de vínculo e medir órfãos em 45 dias e no histórico antes de liberar a fila: 67/45 dias, 40 vinculadas e 27 sem NSU; histórico 145, 117 vinculadas e 28 sem NSU. As 27 PIX sem NSU casam em valor e horário com links já pagos.
 - [ ] Bloqueado: o relatório `safrapay_link_pagamento` parou em 03/09/2026; os links PIX novos guardam `transactionId` UUID e a venda diária só tem NSU numérico. Falta uma fonte que una NSU numérico ↔ charge/link/transactionId antes de criar a fila.
 - [ ] Depois do desbloqueio: resolução e sugestão únicas, vendas D+1 em Órfãos, portas de confirmação, saída "Não é recebível", contadores, testes e typecheck; repasses intactos e sem publicar.
+
+## CATALOGO-BOTOES-SIMPLES — 05/12/2026
+- [x] Só no cabeçalho da Atualização do dia: retirar Gerar planilha v2, Ler de novo comparando e Cópia da planilha.
+- [x] Ler agora sempre compara; arquivo lido abre a URL assinada na linha de status quando houver storage_path.
+- [x] Dois testes de interação e prévia real autenticada aprovados; requisição simulada com reprocessar=true, sem escrita real, erros ou publicação. Edges e cron intactos.

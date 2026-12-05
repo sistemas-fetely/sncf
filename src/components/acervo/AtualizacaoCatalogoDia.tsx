@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { toast } from "sonner";
-import { RefreshCw, Loader2, Download, Check, X, ChevronDown, ChevronRight, ChevronLeft, Search } from "lucide-react";
+import { RefreshCw, Loader2, Check, X, ChevronDown, ChevronRight, ChevronLeft, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { BotaoGuardado } from "@/components/acesso/BotaoGuardado";
@@ -239,18 +239,6 @@ export function AtualizacaoCatalogoDia({ seletor }: { seletor?: ReactNode }) {
     setPrevia(null); setProgresso(null); setResultado(null); modalEmExecucao.current = false;
     setSelecionados(new Set()); setEscolhas({}); await qc.invalidateQueries();
   };
-  const [gerandoV2, setGerandoV2] = useState(false);
-  const gerarV2 = async () => {
-    setGerandoV2(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error('Sessão expirada. Entre de novo.');
-      const r = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/catalogo-planilha-gerar-v2`, { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY } });
-      if (!r.ok) { const t = await r.text(); let m = t; try { const j = JSON.parse(t); m = j.erro ?? j.error ?? j.message ?? t; } catch { /* texto */ } throw new Error(m || `Erro ${r.status}`); }
-      const blob = await r.blob();
-      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'catalogo_fetely_completo_v2.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    } catch (e) { toast.error(formatError(e)); } finally { setGerandoV2(false); }
-  };
   const copiar = async () => {
     const path = ultima.data?.storage_path; if (!path) return;
     const r = await supabase.storage.from('catalogo-planilha').createSignedUrl(path, 300);
@@ -307,10 +295,13 @@ export function AtualizacaoCatalogoDia({ seletor }: { seletor?: ReactNode }) {
         {ultima.data && !lendoPlanilha && !estadoLeitura.erro && <p className="text-sm font-medium">{texto(totais.mudanca ?? 0)} mudanças (Operações {mudancasDono.operacoes} · Produto {mudancasDono.produto}) · <span className="text-warning">{texto(totais.conflito ?? 0)} conflitos</span> · <span className="text-destructive">{texto(totais.erro ?? 0)} erros</span> · {texto(totais.sem_cadastro ?? 0)} sem cadastro</p>}
         <p className="text-sm text-warning">{alertasNf.isLoading ? '…' : alertasNf.data?.length ?? 0} alertas NF</p>
         {!!blocos.length && <p className="text-xs text-muted-foreground">{blocos.map(b => `${legivel(b)}: ${porBloco[b] ?? 0} mudanças${b === blocoDe.ncm ? ` · ${alertasNf.data?.length ?? 0} alertas NF` : ''}`).join(' · ')}</p>}
-        <p className="text-xs text-muted-foreground">{ultima.isLoading ? 'Lendo…' : ultima.data ? `${ultima.data.status.replace(/_/g, ' ')} · ${fmtDataHora(ultima.data.lida_em)}` : 'Nenhuma leitura.'}</p>
+        <p className="text-xs text-muted-foreground">
+          {ultima.isLoading ? 'Lendo…' : ultima.data ? `${ultima.data.status.replace(/_/g, ' ')} · ${fmtDataHora(ultima.data.lida_em)}` : 'Nenhuma leitura.'}
+          {!!ultima.data?.storage_path && <> · <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => void copiar()}>arquivo lido</button></>}
+        </p>
         {referencia.data && ultima.data?.id !== referencia.data.id && <p className="text-xs text-muted-foreground">Pendências da leitura de {fmtDataHora(referencia.data.lida_em)}</p>}
       </div>
-      <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => void copiar()} disabled={!ultima.data?.storage_path}><Download className="mr-2 h-4 w-4" />Cópia da planilha</Button><BotaoGuardado slug="acao.produto_importar_planilha_cadastro" rotuloAcao="Gerar planilha v2" size="sm" variant="outline" disabled={gerandoV2} onClick={() => void gerarV2()}><Download className="mr-2 h-4 w-4" />{gerandoV2 ? 'Gerando…' : 'Gerar planilha v2'}</BotaoGuardado><BotaoGuardado slug="acao.produto_importar_planilha_cadastro" rotuloAcao="Ler catálogo" size="sm" disabled={lendoPlanilha} onClick={() => ler.mutate(false)}>{lendoPlanilha ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <RefreshCw className="mr-2 h-4 w-4" />}{lendoPlanilha ? 'Lendo a planilha…' : 'Ler agora'}</BotaoGuardado><BotaoGuardado slug="acao.produto_importar_planilha_cadastro" rotuloAcao="Ler de novo comparando" size="sm" variant="outline" disabled={lendoPlanilha} title="Compara a planilha com o SNCF mesmo que o arquivo não tenha mudado" onClick={() => ler.mutate(true)}><RefreshCw className="mr-2 h-4 w-4" />Ler de novo comparando</BotaoGuardado></div>
+      <div className="flex flex-wrap gap-2"><BotaoGuardado slug="acao.produto_importar_planilha_cadastro" rotuloAcao="Ler catálogo" size="sm" disabled={lendoPlanilha} onClick={() => ler.mutate(true)}>{lendoPlanilha ? <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" /> : <RefreshCw className="mr-2 h-4 w-4" />}{lendoPlanilha ? 'Lendo a planilha…' : 'Ler agora'}</BotaoGuardado></div>
     </div>
     {lendoPlanilha && <div role="status" className="flex items-center gap-2 rounded-md bg-info/10 p-3 text-sm text-info"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />{ler.isPending ? 'Lendo a planilha…' : 'Leitura em andamento'} desde {fmtDataHora(estadoLeitura.inicio ?? inicioLeitura ?? ultima.data?.lida_em ?? '')}</div>}
     {estadoLeitura.erro && <Alert variant="destructive"><AlertDescription className="whitespace-pre-wrap break-words">{fmtDataHora(ultima.data?.lida_em ?? '')} · {estadoLeitura.erro}</AlertDescription></Alert>}
