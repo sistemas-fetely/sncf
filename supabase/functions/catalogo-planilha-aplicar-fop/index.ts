@@ -14,6 +14,7 @@ import { aplicarComDimensoes, type ResultadoAjuste, type ResultadoSncf } from '.
 import { ROTINA_CATALOGO, usuarioAuditoria } from '../_shared/catalogo-dimensao/auditoria.ts';
 import { normalizarCodigo } from '../_shared/catalogo-planilha/comparacao.ts';
 import * as XLSX from "https://esm.sh/xlsx@0.18.5";
+import { linhasDimensoes } from "../_shared/catalogo-planilha/linhas-dimensoes.ts";
 
 const Body = z.object({ leitura_id: z.string().uuid(), ids: z.array(z.string().uuid()).min(1).max(5000) }).strict();
 // Daily cron (after the reading): applies on its own only clean changes (tipo mudanca, no error).
@@ -35,6 +36,13 @@ Deno.serve(async req => {
   const sb = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
   const cron = !!req.headers.get("x-cron-secret");
   let trava: Awaited<ReturnType<typeof pegarTrava>> | null = null;
+  // Worker killed by the platform (CPU/memory): release the lock instead of leaving it until expiry.
+  const interromper = () => {
+    console.error("[catalogo-planilha-aplicar-fop] worker interrompido pela plataforma antes de concluir; soltando a trava");
+    const runtime = (globalThis as unknown as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
+    runtime?.waitUntil((async () => { await trava?.soltar().catch(e => console.error("[catalogo-trava-soltar]", msg(e))); })());
+  };
+  addEventListener('beforeunload', interromper);
   try {
     let leitura_id: string;
     let ids: string[];
@@ -178,12 +186,9 @@ Deno.serve(async req => {
         const wb = XLSX.read(await arquivo.data.arrayBuffer(), { type: 'array', sheets: aba, cellStyles: false, cellHTML: false, cellFormula: false });
         const ws = wb.Sheets[aba];
         if (!ws) throw new Error('Aba da cópia original indisponível.');
-        const rows = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null });
-        const slugs = (rows[2] ?? []).map(v => String(v ?? '').trim());
-        for (const row of rows.slice(4)) {
-          const cod = normalizarCodigo(row[slugs.indexOf('cod_cadastro')]);
-          for (const campo of ['cor', 'cor_nome', 'colecao', 'grupo']) {
-            const valor = row[slugs.indexOf(campo)];
+        for (const { cod: codBruto, campos } of linhasDimensoes(ws)) {
+          const cod = normalizarCodigo(codBruto);
+          for (const [campo, valor] of Object.entries(campos)) {
             if (typeof valor !== 'string' || !valor.trim()) continue;
             originais.set(`${cod}:${campo}`, valor);
             const key = `${kindOriginal(campo)}:${chaveDimensao(valor)}`;
@@ -270,6 +275,7 @@ Deno.serve(async req => {
     console.error("[catalogo-planilha-aplicar-fop]", msg(e));
     return json({ ok: false, erro: msg(e), codigo: e instanceof ErroCatalogo ? e.codigo : undefined }, e instanceof ErroCatalogo ? e.status : 502);
   } finally {
+    removeEventListener('beforeunload', interromper);
     await trava?.soltar().catch(e => console.error("[catalogo-trava-soltar]", msg(e)));
   }
 });

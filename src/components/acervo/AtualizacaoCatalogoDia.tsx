@@ -35,7 +35,7 @@ import { ColecoesNovasCatalogo } from './ColecoesNovasCatalogo';
 import { ProdutosNovosCatalogo } from './ProdutosNovosCatalogo';
 import { estadoLeituraCatalogo } from '@/lib/acervo/estadoLeituraCatalogo';
 import { agruparMensagens, ErroCatalogo, deveAtualizarLeitura } from '@/lib/acervo/mensagensCatalogo';
-import { executarLotesCatalogo, FalhaLoteCatalogo, motivosAgrupados, resultadoVazio, type ProgressoAplicacao, type ResultadoAplicacao, type RespostaLote } from '@/lib/acervo/aplicacaoCatalogo';
+import { executarLotesCatalogo, mensagemErroEdge, FalhaLoteCatalogo, motivosAgrupados, resultadoVazio, type ProgressoAplicacao, type ResultadoAplicacao, type RespostaLote } from '@/lib/acervo/aplicacaoCatalogo';
 
 const texto = (v: unknown) => v == null ? '—' : v === 'true' || v === true ? 'Sim' : v === 'false' || v === false ? 'Não' : typeof v === 'object' ? JSON.stringify(v) : String(v);
 const TAMANHO_PAGINA = 25;
@@ -127,7 +127,7 @@ export function AtualizacaoCatalogoDia({ seletor }: { seletor?: ReactNode }) {
   const erroResposta = async (erro: Error, prefixo = '') => {
     if (erro instanceof FunctionsHttpError) {
       const corpo = await erro.context.json().catch(() => null);
-      return new ErroCatalogo(prefixo + (corpo?.erro ?? erro.message), erro.context.status, corpo?.codigo);
+      return new ErroCatalogo(prefixo + mensagemErroEdge(corpo, erro.message), erro.context.status, corpo?.codigo);
     }
     return new Error(prefixo + erro.message);
   };

@@ -97,3 +97,8 @@ describe('aplicação frontal do catálogo', () => {
     expect(falhaTransporte(new FalhaLoteCatalogo('Sem permissão', 403))).toBe(false);
   });
 });
+import { mensagemErroEdge, MSG_SERVIDOR_INTERROMPEU } from './aplicacaoCatalogo';
+it('resposta sem corpo JSON mostra que o servidor interrompeu; corpo com erro mantém a mensagem do banco', () => {
+  expect(mensagemErroEdge(null, 'Edge Function returned a non-2xx status code')).toBe(MSG_SERVIDOR_INTERROMPEU);
+  expect(mensagemErroEdge({ erro: 'Trava ocupada' }, 'x')).toBe('Trava ocupada');
+});

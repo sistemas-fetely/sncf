@@ -82,3 +82,8 @@ export async function executarLotesCatalogo(celulas: CelulaLote[], deps: {
   }
   return resultado;
 }
+export const MSG_SERVIDOR_INTERROMPEU = 'O servidor interrompeu a aplicação antes de concluir. Tente de novo.';
+/** Edge reply without a JSON body (platform 5xx/546 = worker killed) gets a clear message instead of the SDK's generic text. */
+export function mensagemErroEdge(corpo: { erro?: string } | null, mensagemSdk: string): string {
+  return corpo?.erro ?? (corpo ? mensagemSdk : MSG_SERVIDOR_INTERROMPEU);
+}
