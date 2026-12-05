@@ -1,6 +1,6 @@
 import type { BlingClient } from "./bling-client.ts";
 import { resolverParceiroBling } from "./parceiro-resolver.ts";
-import { cachearNfSaida } from "../nf-cache-storage.ts";
+import { cachearNfSaida, semDocumentoFiscal } from "../nf-cache-storage.ts";
 import {
   alertarDevolucaoSemReferencia,
   extrairFinNFeDoXml,
@@ -334,10 +334,10 @@ export async function processarNfItem(supabase: any, client: BlingClient, nf: an
     if (registro.situacao === "autorizada" || registro.situacao === "cancelada") {
       try {
         const { data: row } = await supabase.from("nfs_emitidas")
-          .select("id, bling_id, numero, serie, pdf_url, xml_url, data_emissao, situacao, xml_storage_path, pdf_storage_path, arquivos_erro")
+          .select("id, bling_id, numero, serie, pdf_url, xml_url, data_emissao, situacao, chave_acesso, xml_storage_path, pdf_storage_path, arquivos_erro")
           .eq("bling_id", blingId).maybeSingle();
         const falta = row && (!row.xml_storage_path || !row.pdf_storage_path) && !row.arquivos_erro;
-        if (row && (falta || virouCancelada)) await cachearNfSaida(supabase, row);
+        if (row && !semDocumentoFiscal(row) && (falta || virouCancelada)) await cachearNfSaida(supabase, row);
       } catch (e) {
         const msg = (e as Error).message;
         console.error(`[cache-nf] NF ${registro.numero ?? blingId}: ${msg}`);

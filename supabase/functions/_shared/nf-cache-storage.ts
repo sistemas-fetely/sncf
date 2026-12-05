@@ -7,6 +7,15 @@ import { gerarResumoNfePdf } from "./nfe-resumo-pdf.ts";
 
 export const BUCKET_CONTABIL = "contabil";
 
+/** NF-SEM-CHAVE-FORA-DO-PACOTE (05/12/2026): NF de saída cancelada sem chave de
+ *  44 dígitos nunca foi autorizada na SEFAZ — não existe documento fiscal.
+ *  Não é erro nem faltante: retrofit, sync e pacote a ignoram. */
+export const CHAVE_NFE_REGEX = /^\d{44}$/;
+export function semDocumentoFiscal(nf: { situacao?: string | null; chave_acesso?: string | null }): boolean {
+  if (nf.situacao !== "cancelada") return false;
+  return !CHAVE_NFE_REGEX.test(String(nf.chave_acesso ?? "").trim());
+}
+
 export type NfCacheRow = {
   id: string;
   bling_id: string | null;
@@ -16,6 +25,7 @@ export type NfCacheRow = {
   xml_url: string | null;
   data_emissao: string | null;
   situacao: string | null;
+  chave_acesso?: string | null;
   origem?: string | null;
   xml_storage_path?: string | null;
   pdf_storage_path?: string | null;

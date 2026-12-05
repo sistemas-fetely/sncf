@@ -6,6 +6,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { Zip, ZipDeflate, ZipPassThrough } from "npm:fflate@0.8.2";
 import { PDFDocument, StandardFonts } from "npm:pdf-lib@1.17.1";
+import { semDocumentoFiscal } from "../_shared/nf-cache-storage.ts";
 import { causaXmlEntrada, separarCobertas, tipoFaltante } from "../_shared/pacote-contador/cobertura.ts";
 import { assinarPartes, BUCKET, enviarEmailRemessa, type Parte } from "../_shared/pacote-contador/remessa.ts";
 import { gerarResumoEntrada } from "../_shared/pacote-contador/resumo-entrada.ts";
@@ -376,11 +377,13 @@ export async function inventario(c: { admin: any; userDb: any }, rem: any, simul
   const despesasManifesto = { tipos_esperados: tiposDesp.filter((t: any) => t.ativo).length, enviados_no_mes: docsMes.length, faltam: despesaFaltam, multiplos: documentosMultiplos };
 
   // 02_nfs_saida
-  const nfs = await todas(admin.from("nfs_emitidas").select("id,numero,serie,situacao,valor_nota,xml_storage_path,pdf_storage_path,pdf_origem,arquivos_erro")
+  const nfs = await todas(admin.from("nfs_emitidas").select("id,numero,serie,situacao,chave_acesso,data_emissao,valor_nota,xml_storage_path,pdf_storage_path,pdf_origem,arquivos_erro")
     .eq("tipo", "saida").gte("data_emissao", ini).lte("data_emissao", `${fimP}T23:59:59`).order("numero"));
   const pdfOrigem = { bling: 0, gerado_xml: 0, sem_pdf: 0 };
   const eventos: { numero: string; situacao: string; aviso: string }[] = [];
+  const semDocumento: { numero: string | null; serie: string | null; data_emissao: string | null }[] = [];
   for (const nf of nfs) {
+    if (semDocumentoFiscal(nf)) { semDocumento.push({ numero: nf.numero ?? null, serie: nf.serie ?? null, data_emissao: nf.data_emissao ? String(nf.data_emissao).slice(0, 10) : null }); continue; }
     const ref = `NF ${nf.numero ?? "?"}/${nf.serie ?? "?"}`;
     const sub = nf.situacao === "autorizada" ? "autorizadas" : nf.situacao === "cancelada" ? "canceladas" : null;
     if (!sub) { faltantes.push({ pasta: "02_nfs_saida", referencia: ref, motivo: `Situação '${nf.situacao}' — não autorizada nem cancelada` }); continue; }
@@ -501,6 +504,7 @@ export async function inventario(c: { admin: any; userDb: any }, rem: any, simul
     total_arquivos: entradas.length + 2,
     pastas, pdf_origem: { danfe_bling: pdfOrigem.bling, resumo_nfe_gerado_xml: pdfOrigem.gerado_xml, sem_pdf: pdfOrigem.sem_pdf },
     conferencia, bancos, nfs_entrada: nfsEntradaManifesto, eventos_nf: eventos,
+    nfs_sem_documento_fiscal: { total: semDocumento.length, itens: semDocumento },
     faltantes_por_tipo: porTipo, cobertas_reimportacao: { total: cobertasReimportacao.length, itens: cobertasReimportacao },
     faltantes: faltantesTipados,
     avisos_extratos_mensais: avisosMensais,
@@ -679,6 +683,10 @@ export function pdfManifesto(m: any): Promise<Uint8Array> {
   }
   L.push("", `NFs CANCELADAS (${(m.eventos_nf ?? []).length}) - evento de cancelamento/CC-e indisponível na origem`);
   for (const e of m.eventos_nf ?? []) L.push(`  NF ${e.numero}`);
+  if (m.nfs_sem_documento_fiscal?.total) {
+    L.push("", `NFs CANCELADAS SEM DOCUMENTO FISCAL (nunca autorizadas) — informativo (${m.nfs_sem_documento_fiscal.total})`);
+    for (const i of m.nfs_sem_documento_fiscal.itens) L.push(`  NF ${i.numero ?? "?"}/${i.serie ?? "?"} · ${i.data_emissao ?? "?"}`);
+  }
   if (m.cobertas_reimportacao?.total) {
     const rot: Record<string, string> = { mesmo_nome: "mesmo nome", periodo_coberto_na_competencia: "período coberto na competência" };
     L.push("", `COBERTAS POR REIMPORTAÇÃO (${m.cobertas_reimportacao.total})`);

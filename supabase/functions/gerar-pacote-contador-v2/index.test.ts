@@ -5,12 +5,12 @@ const servir = Deno.serve;
 const { inventario, pdfManifesto } = await import("./index.ts");
 (Deno as any).serve = servir;
 
-function clientesInventario(erroUpload = false) {
+function clientesInventario(erroUpload = false, nfs: any[] = []) {
   const uploads: string[] = [];
   const client: any = { from: (tabela: string) => {
     const q: any = {};
-    const data = tabela === "contabil_fechamento" ? { id: "fech", status: "fechado" } : tabela === "vw_recebivel_b2b" ? [{ id: "t", cliente: "Cliente", parceiro_id: "p", data_compra: "2026-10-01", data_vencimento: "2026-10-30", data_recebimento: "2026-11-05", valor: 120.25 }] : [];
-    for (const m of ["select", "eq", "gte", "lte", "lt", "neq", "not", "or", "order", "in", "limit", "single", "range"]) q[m] = () => q;
+    const data = tabela === "contabil_fechamento" ? { id: "fech", status: "fechado" } : tabela === "nfs_emitidas" ? nfs : tabela === "vw_recebivel_b2b" ? [{ id: "t", cliente: "Cliente", parceiro_id: "p", data_compra: "2026-10-01", data_vencimento: "2026-10-30", data_recebimento: "2026-11-05", valor: 120.25 }] : [];
+    for (const m of ["select", "eq", "gte", "lte", "lt", "neq", "not", "or", "order", "in", "limit", "single", "maybeSingle", "range"]) q[m] = () => q;
     q.then = (resolve: any, reject: any) => Promise.resolve({ data, error: null, count: 0 }).then(resolve, reject);
     return q;
   }, rpc: () => { const q: any = { range: () => q, then: (resolve: any) => Promise.resolve({ data: [], error: null }).then(resolve) }; return q; }, storage: { from: () => ({ upload: async (path: string) => { uploads.push(path); return { error: erroUpload && path.endsWith("clientes_em_aberto.xlsx") ? { message: "armazenamento negado" } : null }; } }) } };
@@ -36,4 +36,13 @@ Deno.test("inventário real grava relatório no caminho versionado e propaga err
   assertEquals(uploads.filter(p => p.endsWith("estoque_por_estabelecimento.xlsx")), ["pacotes/2026-10/v7/estoque_por_estabelecimento.xlsx"]);
   const ruim = clientesInventario(true);
   await assertRejects(() => inventario({ admin: ruim.client, userDb: ruim.client }, rem), Error, "Falha ao gravar Clientes em aberto: armazenamento negado");
+});
+Deno.test("NF cancelada sem chave não vira faltante nem evento, entra como informativa", async () => {
+  const nfs = [{ id: "n1", numero: "000116", serie: "1", situacao: "cancelada", chave_acesso: null, data_emissao: "2026-10-05T10:00:00", xml_storage_path: null, pdf_storage_path: null, arquivos_erro: "Bling 404" }];
+  const { client } = clientesInventario(false, nfs);
+  const r = await inventario({ admin: client, userDb: client }, rem, true);
+  assertEquals(r.manifesto.faltantes.filter((f: any) => f.pasta.startsWith("02_nfs_saida")), []);
+  assertEquals(r.manifesto.eventos_nf, []);
+  assertEquals(r.manifesto.nfs_sem_documento_fiscal, { total: 1, itens: [{ numero: "000116", serie: "1", data_emissao: "2026-10-05" }] });
+  assertEquals((await pdfManifesto({ ...r.manifesto, partes: 1, gerado_em: "2026-11-16" })).length > 0, true);
 });

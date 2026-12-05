@@ -57,7 +57,9 @@ Deno.serve(async (req) => {
       .select("id, bling_id, numero, serie, pdf_url, xml_url, data_emissao, situacao, origem, xml_storage_path, pdf_storage_path, pdf_origem", { count: "exact" })
       .gte("data_emissao", ini).lt("data_emissao", fim)
       .in("situacao", ["autorizada", "cancelada"])
-      .or("xml_storage_path.is.null,pdf_storage_path.is.null");
+      .or("xml_storage_path.is.null,pdf_storage_path.is.null")
+      // semDocumentoFiscal (_shared/nf-cache-storage.ts) no filtro: cancelada sem chave de 44 dígitos fica fora
+      .or("situacao.eq.autorizada,chave_acesso.match.^[0-9]{44}$");
       if (body.tipo === "saida_sublimity") query = query.eq("origem", "sublimity").eq("serie", "2");
       if (importacao) query = query.in("chave_acesso", body.chaves);
       return query;
