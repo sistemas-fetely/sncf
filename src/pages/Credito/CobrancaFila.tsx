@@ -28,6 +28,7 @@ import ReguaTab from "@/pages/Credito/ReguaTab";
 import SemProvaTab from "@/pages/Credito/SemProvaTab";
 import OrfaosTab from "@/components/cobranca/OrfaosTab";
 import { useConciliacaoOrfaos } from "@/hooks/financeiro/useConciliacaoOrfaos";
+import { useVendasSafrapayOrfas } from "@/hooks/financeiro/useVendasSafrapayOrfas";
 
 import MesaCobranca, { FILAS_AGIR_AGORA, ehLinhaDaMesa } from "@/pages/Credito/MesaCobranca";
 
@@ -1458,6 +1459,7 @@ export default function CobrancaFila() {
   const permBanco = usePodeVerAba("tela.cobranca_remessa");
   const permOrfaos = usePodeVerAba("tela.fin_orfaos_entrada");
   const orfaosQ = useConciliacaoOrfaos(permOrfaos.podeVer && !permOrfaos.carregando);
+  const vendasSafrapayQ = useVendasSafrapayOrfas(permOrfaos.podeVer && !permOrfaos.carregando);
 
   const permissoes: Record<AbaCobranca, { podeVer: boolean; carregando: boolean }> = {
     mesa: permMesa,
@@ -1619,7 +1621,7 @@ export default function CobrancaFila() {
             { value: "titulos", slug: "tela.cobranca_titulos", label: `Títulos${totalTitulosAbertos > 0 ? ` · ${totalTitulosAbertos}` : ""}` },
             // aba Adiantamento s/ NF removida em 01/09/2026 — alarme coberto pelo motor de auditoria (pedido-sem-recebivel, pre-nf-sem-lastro, plano-cobranca-fora-do-liquido)
             { value: "banco", slug: "tela.cobranca_remessa", label: "Banco" },
-            { value: "orfaos", slug: "tela.fin_orfaos_entrada", label: `Órfãos${orfaosQ.isSuccess ? ` · ${orfaosQ.data.length}` : ""}` },
+            { value: "orfaos", slug: "tela.fin_orfaos_entrada", label: `Órfãos${orfaosQ.isSuccess && vendasSafrapayQ.isSuccess ? ` · ${orfaosQ.data.length + vendasSafrapayQ.data.length}` : ""}` },
           ].map((tab) => (
             <AbaPermitida key={tab.value} slug={tab.slug}>
               <TabsTrigger value={tab.value} className={tabTriggerCls}>

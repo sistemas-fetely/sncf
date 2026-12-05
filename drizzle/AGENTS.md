@@ -1,0 +1,1 @@
+- Safrapay sale ownership is resolved only by `fn_safrapay_venda_vinculo` (NSU forms first, then the persisted 1:1 value+time link in `safrapay_venda_vinculo`, written by triggers, never overwriting NSU); VD drawer and Órfãos share `fn_safrapay_venda_compativel`, so the suggestion rule lives once in the database.

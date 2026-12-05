@@ -103108,6 +103108,186 @@ export type Database = {
         }
         Relationships: []
       }
+      safrapay_venda_saida: {
+        Row: {
+          classe: string
+          criado_em: string
+          criado_por: string | null
+          motivo: string
+          nsu: string
+        }
+        ComputedFields: never
+        Insert: {
+          classe: string
+          criado_em?: string
+          criado_por?: string | null
+          motivo: string
+          nsu: string
+        }
+        Update: {
+          classe?: string
+          criado_em?: string
+          criado_por?: string | null
+          motivo?: string
+          nsu?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "safrapay_venda_saida_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "safrapay_venda"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_saida_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_auditoria_cartao_sem_pedido"
+            referencedColumns: ["id_externo"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_saida_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_auditoria_cartao_sem_pedido"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_saida_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_cartao_taxa_reconciliacao"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_saida_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_cartao_venda_familia"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_saida_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_fila_safrapay_decidir"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_saida_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_safrapay_venda_fila"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_saida_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_safrapay_venda_pedido_sugestao"
+            referencedColumns: ["nsu"]
+          },
+        ]
+      }
+      safrapay_venda_vinculo: {
+        Row: {
+          diferenca_segundos: number | null
+          gravado_em: string
+          gravado_por: string
+          link_id: string
+          nsu: string
+          origem: string
+          pedido_id: string | null
+          titulo_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          diferenca_segundos?: number | null
+          gravado_em?: string
+          gravado_por?: string
+          link_id: string
+          nsu: string
+          origem: string
+          pedido_id?: string | null
+          titulo_id?: string | null
+        }
+        Update: {
+          diferenca_segundos?: number | null
+          gravado_em?: string
+          gravado_por?: string
+          link_id?: string
+          nsu?: string
+          origem?: string
+          pedido_id?: string | null
+          titulo_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "safrapay_venda_vinculo_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "pagamento_link"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_vinculo_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "safrapay_venda"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_vinculo_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_auditoria_cartao_sem_pedido"
+            referencedColumns: ["id_externo"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_vinculo_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_auditoria_cartao_sem_pedido"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_vinculo_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_cartao_taxa_reconciliacao"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_vinculo_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_cartao_venda_familia"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_vinculo_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_fila_safrapay_decidir"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_vinculo_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_safrapay_venda_fila"
+            referencedColumns: ["nsu"]
+          },
+          {
+            foreignKeyName: "safrapay_venda_vinculo_nsu_fkey"
+            columns: ["nsu"]
+            isOneToOne: true
+            referencedRelation: "vw_safrapay_venda_pedido_sugestao"
+            referencedColumns: ["nsu"]
+          },
+        ]
+      }
       saldo_diario_conta: {
         Row: {
           conta_bancaria_id: string
@@ -216661,13 +216841,130 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      fn_safrapay_link_vendas_candidatas: {
+        Args: { p_link_id: string }
+        Returns: {
+          nsu: string
+        }[]
+      }
       fn_safrapay_nsu_dono: {
         Args: { p_nsu: string; p_pedido_id: string }
         Returns: string
       }
+      fn_safrapay_nsu_norm: { Args: { p: string }; Returns: string }
+      fn_safrapay_venda_atribuir: {
+        Args: { p_nsu: string; p_pedido_id?: string; p_titulo_id?: string }
+        Returns: Json
+      }
+      fn_safrapay_venda_buscar_destino: {
+        Args: { p_termo: string }
+        Returns: {
+          cliente: string
+          documento: string
+          estagio: string
+          pedido_id: string
+          rotulo: string
+          tipo: string
+          titulo_id: string
+          valor: number
+        }[]
+      }
+      fn_safrapay_venda_candidatos: {
+        Args: { p_nsu: string }
+        Returns: {
+          cliente: string
+          pedido_id: string
+          rotulo: string
+          tipo: string
+          titulo_id: string
+          valor: number
+        }[]
+      }
+      fn_safrapay_venda_casar_valor_horario: {
+        Args: { p_nsu: string }
+        Returns: boolean
+      }
+      fn_safrapay_venda_compativel: {
+        Args: {
+          p_data_venda: string
+          p_ref: string
+          p_valor_alvo: number
+          p_valor_venda: number
+        }
+        Returns: boolean
+      }
+      fn_safrapay_venda_links_candidatos: {
+        Args: { p_nsu: string }
+        Returns: {
+          diferenca_segundos: number
+          link_id: string
+          pago_em: string
+          pedido_id: string
+          titulo_id: string
+          valor: number
+        }[]
+      }
       fn_safrapay_venda_momento: {
         Args: { p_data: string; p_hora: string }
         Returns: string
+      }
+      fn_safrapay_venda_nao_recebivel: {
+        Args: { p_classe: string; p_motivo: string; p_nsu: string }
+        Returns: Json
+      }
+      fn_safrapay_venda_nao_recebivel_desfazer: {
+        Args: { p_nsu: string }
+        Returns: Json
+      }
+      fn_safrapay_venda_vinculo: {
+        Args: { p_nsu: string }
+        Returns: {
+          origem: string
+          pedido_id: string
+          tipo: string
+          titulo_id: string
+        }[]
+      }
+      fn_safrapay_venda_vinculo_nsu: {
+        Args: { p_nsu: string }
+        Returns: {
+          origem: string
+          pedido_id: string
+          tipo: string
+          titulo_id: string
+        }[]
+      }
+      fn_safrapay_vendas_orfas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          autorizacao: string
+          candidatos: Json
+          data_hora: string
+          data_venda: string
+          dias_em_aberto: number
+          links_ambiguos: Json
+          modalidade: string
+          n_candidatos: number
+          nsu: string
+          parcelas: number
+          produto: string
+          terminal: string
+          valor_bruto: number
+          valor_liquido: number
+        }[]
+      }
+      fn_safrapay_vendas_saidas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          classe: string
+          classe_nome: string
+          data_venda: string
+          modalidade: string
+          motivo: string
+          nsu: string
+          resolvido_em: string
+          valor_bruto: number
+        }[]
       }
       fn_saldo_diario_registrar: {
         Args: {

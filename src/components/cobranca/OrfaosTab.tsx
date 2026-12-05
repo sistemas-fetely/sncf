@@ -276,6 +276,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useClassesSaidaOrfao, useMarcarNaoRecebivel, useOrfaosResolvidos, useDesfazerNaoRecebivel, usePreviaPadraoOrfao, type OrfaoResolvido } from "@/hooks/financeiro/useConciliacaoOrfaos";
+import VendasSafrapayOrfas from "@/components/cobranca/VendasSafrapayOrfas";
+import { useVendasSafrapayOrfas } from "@/hooks/financeiro/useVendasSafrapayOrfas";
 import { filtrarOrfaos, motivoOrfaoValido, normalizarPadraoOrfao, padraoOrfaoValido, sugerirPadraoOrfao } from "@/lib/financeiro/orfaos";
 
 function ErroLeitura({ error }: { error: unknown }) {
@@ -377,6 +379,7 @@ function Resolvidos() {
 
 export default function OrfaosTab() {
   const query = useConciliacaoOrfaos();
+  const vendasSp = useVendasSafrapayOrfas();
   const [nav, setNav] = useEstadoTela({ busca: "", conta: "todas" }, { prefixo: "orfaos", replaceKeys: ["busca"] });
   const [emAtribuicao, setEmAtribuicao] = useState<OrfaoEntrada | null>(null);
   const [emRetirada, setEmRetirada] = useState<OrfaoEntrada | null>(null);
@@ -393,6 +396,7 @@ export default function OrfaosTab() {
       </div>
       {!linhas.length ? <div className="py-12 text-center text-sm text-muted-foreground">Nenhum crédito sem dono. Tudo identificado.</div> : <><BlocoOrfaos titulo="Prontos para aceitar" linhas={prontas} sugestao atribuir={setEmAtribuicao} retirar={setEmRetirada} /><BlocoOrfaos titulo="Para identificar" linhas={identificar} sugestao={false} atribuir={setEmAtribuicao} retirar={setEmRetirada} />{!filtradas.length && <p className="py-6 text-center text-sm text-muted-foreground">Nenhum crédito com estes filtros.</p>}</>}
     </>}
+    {vendasSp.isLoading ? <Skeleton className="h-24" /> : vendasSp.isError ? <ErroLeitura error={vendasSp.error} /> : <VendasSafrapayOrfas linhas={vendasSp.data ?? []} />}
     <Resolvidos />
     {emAtribuicao && <DialogAtribuir key={emAtribuicao.movimentacao_id} orfao={emAtribuicao} aberto onFechar={() => setEmAtribuicao(null)} />}
     {emRetirada && <DialogNaoRecebivel key={emRetirada.movimentacao_id} orfao={emRetirada} onFechar={() => setEmRetirada(null)} />}

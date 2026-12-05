@@ -31,3 +31,9 @@ it("sugestão remove datas, números e CPF/CNPJ sem alterar as palavras", () => 
     .toBe("RESGATE COMPROMISSADA");
   expect(sugerirPadraoOrfao(null)).toBe("");
 });
+it("venda Safrapay só fica pronta com exatamente um candidato", async () => {
+  const { separarVendasSafrapay } = await import("./orfaos");
+  const r = separarVendasSafrapay([{ n_candidatos: 0 }, { n_candidatos: 1 }, { n_candidatos: 2 }]);
+  expect(r.prontas).toEqual([{ n_candidatos: 1 }]);
+  expect(r.identificar).toEqual([{ n_candidatos: 0 }, { n_candidatos: 2 }]);
+});

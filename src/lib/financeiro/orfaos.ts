@@ -30,3 +30,7 @@ export function filtrarOrfaos(linhas: OrfaoEntrada[], busca: string, conta: stri
         .some(v => v.includes(termo.replace(/^r\$\s*/, "")));
   });
 }
+/** Venda Safrapay só fica "pronta" com um único candidato exato; o resto vai para identificar. */
+export function separarVendasSafrapay<T extends { n_candidatos: number }>(linhas: T[]) {
+  return { prontas: linhas.filter(l => l.n_candidatos === 1), identificar: linhas.filter(l => l.n_candidatos !== 1) };
+}

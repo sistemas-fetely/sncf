@@ -374,8 +374,8 @@
 
 ## ORFAOS-VENDA-SAFRAPAY — 05/12/2026
 - [x] Auditar todas as formas de vínculo e medir órfãos em 45 dias e no histórico antes de liberar a fila: 67/45 dias, 40 vinculadas e 27 sem NSU; histórico 145, 117 vinculadas e 28 sem NSU. As 27 PIX sem NSU casam em valor e horário com links já pagos.
-- [ ] Bloqueado: o relatório `safrapay_link_pagamento` parou em 03/09/2026; os links PIX novos guardam `transactionId` UUID e a venda diária só tem NSU numérico. Falta uma fonte que una NSU numérico ↔ charge/link/transactionId antes de criar a fila.
-- [ ] Depois do desbloqueio: resolução e sugestão únicas, vendas D+1 em Órfãos, portas de confirmação, saída "Não é recebível", contadores, testes e typecheck; repasses intactos e sem publicar.
+- [x] Vínculo por valor + horário (±R$0,01, ±10 min, 1 para 1) gravado em `safrapay_venda_vinculo` por trigger e backfill: as 27 PIX fecharam (maior distância 6min07s, VD-0206).
+- [x] Fila "Vendas de cartão/PIX Safrapay sem pedido" em Órfãos (D+1), sugestão, Atribuir, Não é recebível, contador da aba; resta 1 órfã (06/10, NSU 17774276797, R$ 1.793,39). Sem card no Dash.
 
 ## CATALOGO-BOTOES-SIMPLES — 05/12/2026
 - [x] Só no cabeçalho da Atualização do dia: retirar Gerar planilha v2, Ler de novo comparando e Cópia da planilha.
