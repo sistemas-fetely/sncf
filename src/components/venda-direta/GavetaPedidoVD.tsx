@@ -20,6 +20,8 @@ import { BotaoCorrigirEnderecoEntrega } from "./CorrigirEnderecoEntregaDialog";
 import { podeExibirCorrecaoEndereco } from "./enderecoEntregaVD";
 import { EscolherCdVD } from "./EscolherCdVD";
 import { usePermissoesTela } from "@/hooks/usePermissoesTela";
+import { BlocosObservacaoVD } from "./ObservacoesPedidoVD";
+import { ExpectativaClienteVD } from "./ExpectativaClienteVD";
 
 export interface LinhaGaveta {
   id: string;
@@ -44,6 +46,8 @@ export interface LinhaGaveta {
   fila_status?: string | null;
   cancelado_em?: string | null;
   instrucao_expedicao?: string | null;
+  observacao_pedido?: string | null;
+  data_expectativa_cliente?: string | null;
 }
 
 interface Item { id: string; sku: string; descricao: string | null; quantidade: number; valor_unitario: number | null; subtotal: number | null }
@@ -196,7 +200,10 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
         </SheetHeader>
         {l && (
           <div className="flex-1 space-y-5 overflow-y-auto p-4">
+            <ExpectativaClienteVD key={`exp-${l.id}`} pedidoId={l.id} data={l.data_expectativa_cliente} estagio={l.estagio}
+              cancelado={!!l.cancelado_em} podeEditar={podeEditar} />
             {classificacao && <LinhaDoTempo c={classificacao} />}
+            <BlocosObservacaoVD instrucao={l.instrucao_expedicao} observacao={l.observacao_pedido} />
             <EscolherCdVD key={l.id} pedido={l} etapa={classificacao?.etapa ?? null} podeEditar={podeEditar}
               itens={itensQ.data ?? []} itensProntos={itensQ.isSuccess} />
             <Secao titulo="Itens">

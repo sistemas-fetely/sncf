@@ -1,1 +1,2 @@
 - balcao_cancelar: fn_balcao_vd_cancelar, then best-effort safrapay-link-sync for the order; sync failure → aviso_link, never undoes the cancel (cron is the safety net).
+- data_expectativa_cliente (YYYY-MM-DD, optional) on balcao_criar/balcao_editar is parsed by expectativa.ts; absent on edit keeps the date, null/"" clears; past date on creation is refused by the database.

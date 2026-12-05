@@ -83706,6 +83706,7 @@ export type Database = {
           cubagem_expedicao: number | null
           cubagem_total: number | null
           data_entrega_prevista: string | null
+          data_expectativa_cliente: string | null
           data_pedido: string
           desconto_campanha_declarado_por: string | null
           desconto_campanha_em: string | null
@@ -83838,6 +83839,7 @@ export type Database = {
           cubagem_expedicao?: number | null
           cubagem_total?: number | null
           data_entrega_prevista?: string | null
+          data_expectativa_cliente?: string | null
           data_pedido: string
           desconto_campanha_declarado_por?: string | null
           desconto_campanha_em?: string | null
@@ -83969,6 +83971,7 @@ export type Database = {
           cubagem_expedicao?: number | null
           cubagem_total?: number | null
           data_entrega_prevista?: string | null
+          data_expectativa_cliente?: string | null
           data_pedido?: string
           desconto_campanha_declarado_por?: string | null
           desconto_campanha_em?: string | null
@@ -208170,6 +208173,7 @@ export type Database = {
           cliente_telefone: string | null
           codigo_rastreio: string | null
           credito_aplicado: number | null
+          data_expectativa_cliente: string | null
           embalado: boolean | null
           endereco_entrega: Json | null
           entrou_na_fase_em: string | null
@@ -211829,6 +211833,7 @@ export type Database = {
         Args: {
           p_bonificacao?: Json
           p_cliente: Json
+          p_data_expectativa_cliente?: string
           p_entrega: Json
           p_haver_id?: string
           p_itens: Json
@@ -212895,6 +212900,7 @@ export type Database = {
         Args: {
           p_bonificacao?: Json
           p_cliente: Json
+          p_data_expectativa_cliente?: string
           p_entrega: Json
           p_fop_profile_id: string
           p_itens: Json
@@ -212907,6 +212913,8 @@ export type Database = {
       }
       fn_balcao_vd_editar: {
         Args: {
+          p_alterar_expectativa?: boolean
+          p_data_expectativa_cliente?: string
           p_entrega: Json
           p_fop_profile_id: string
           p_itens: Json
@@ -216935,6 +216943,16 @@ export type Database = {
           nome: string
         }[]
       }
+      fn_vd_aplicar_expectativa_cliente: {
+        Args: {
+          p_criacao: boolean
+          p_data: string
+          p_operador: string
+          p_origem: string
+          p_pedido_id: string
+        }
+        Returns: Json
+      }
       fn_vd_calcular: {
         Args: { p_cliente: Json; p_entrega: Json; p_itens: Json }
         Returns: Json
@@ -216970,6 +216988,10 @@ export type Database = {
       fn_vd_credito_aplicado: { Args: { p_pedido_id: string }; Returns: number }
       fn_vd_declarar_pagamento_balcao: {
         Args: { p_nsu?: string; p_pedido_id: string }
+        Returns: Json
+      }
+      fn_vd_definir_expectativa_cliente: {
+        Args: { p_data: string; p_pedido_id: string }
         Returns: Json
       }
       fn_vd_desfazer_escolha_cd: {
@@ -219229,6 +219251,8 @@ export type Database = {
       }
       vd_editar_pedido: {
         Args: {
+          p_alterar_expectativa?: boolean
+          p_data_expectativa_cliente?: string
           p_entrega: Json
           p_itens: Json
           p_meio?: string

@@ -1366,6 +1366,13 @@
       "when": 1796456823309,
       "tag": "0194_instrucao_expedicao_vd_corrige_observacao",
       "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1796475093930,
+      "tag": "0195_vd_obs_e_expectativa",
+      "breakpoints": true
     }
   ]
 }

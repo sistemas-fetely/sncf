@@ -14,7 +14,8 @@ import { podeUsarCreditoVD } from "@/components/venda-direta/creditoVD";
 import { usePermissaoAcao } from "@/hooks/usePermissaoAcao";
 import { TrocarCdVDDialog } from "@/components/venda-direta/TrocarCdVDDialog";
 import { EscolhaCdLinhaVD } from "@/components/venda-direta/EscolhaCdLinhaVD";
-import { SeloInstrucaoExpedicaoVD } from "@/components/venda-direta/InstrucaoExpedicaoVD";
+import { IconeObservacaoVD } from "@/components/venda-direta/ObservacoesPedidoVD";
+import { LinhaExpectativaVD } from "@/components/venda-direta/ExpectativaClienteVD";
 import { controlesCdLinhaVD } from "@/components/venda-direta/escolherCdVD";
 import { podeTrocarCdVD } from "@/components/venda-direta/trocarCdVD";
 import { RemontarPagamentoDialog } from "@/components/venda-direta/RemontarPagamento";
@@ -101,6 +102,8 @@ interface Linha extends LinhaVD, ClassificacaoVD {
   pagamento_desatualizado: boolean | null;
   faltando_site_sp: { sku: string; quantidade: number; saldo_site_sp: number }[] | null;
   instrucao_expedicao: string | null;
+  observacao_pedido: string | null;
+  data_expectativa_cliente: string | null;
 }
 
 
@@ -419,7 +422,7 @@ export default function VendaDiretaGestao() {
                     <TableCell data-coluna="Pedido" className="font-medium">
                       <div className="flex flex-wrap items-center gap-1">
                         <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setGavetaId(l.id)}>{l.id_externo}</Button>
-                        <SeloInstrucaoExpedicaoVD instrucao={l.instrucao_expedicao} />
+                        <IconeObservacaoVD instrucao={l.instrucao_expedicao} observacao={l.observacao_pedido} />
                         {l.fila_erro && <Tooltip><TooltipTrigger asChild><AlertTriangle className="h-4 w-4 text-destructive" aria-label="Erro na fila" /></TooltipTrigger><TooltipContent className="max-w-sm whitespace-pre-wrap">{l.fila_erro}</TooltipContent></Tooltip>}
                       </div>
                     </TableCell>
@@ -430,7 +433,7 @@ export default function VendaDiretaGestao() {
                         {!l.marcos?.bling_numero && !l.marcos?.nf_numero && <span className="text-muted-foreground">—</span>}
                       </div>
                     </TableCell>
-                    <TableCell data-coluna="Data / Idade">{fmtDataHora(l.recebido_em)}<div className="text-xs text-muted-foreground">na fase há {tempoDesde(l.entrou_na_fase_em)}</div></TableCell>
+                    <TableCell data-coluna="Data / Idade">{fmtDataHora(l.recebido_em)}<div className="text-xs text-muted-foreground">na fase há {tempoDesde(l.entrou_na_fase_em)}</div><LinhaExpectativaVD data={l.data_expectativa_cliente} estagio={l.estagio} /></TableCell>
                     <TableCell data-coluna="Cliente">
                       {l.cliente_id ? <Tooltip><TooltipTrigger asChild><Button variant="link" className="h-auto max-w-full whitespace-normal p-0 text-left text-xs" onClick={() => {
                         if (l.cliente_id) setClienteSheet({ parceiroId: l.cliente_id, pedidoId: l.id, filaId: l.fila_erro ? l.fila_id ?? undefined : undefined, filaErro: l.fila_erro });

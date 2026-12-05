@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { lerDataExpectativa } from "./expectativa.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -240,6 +241,8 @@ Deno.serve(async (req) => {
       if (body.tipo === "balcao_criar") {
         const inv = exigeUuid(body.fop_profile_id, "fop_profile_id");
         if (inv) return inv;
+        const expC = lerDataExpectativa(body);
+        if (!expC.ok) return jsonResponse(400, { ok: false, error: expC.erro });
         const { data, error } = await supabase.rpc("fn_balcao_vd_criar", {
           p_fop_profile_id: body.fop_profile_id,
           p_vendedor_nome: body.vendedor_nome,
@@ -250,6 +253,7 @@ Deno.serve(async (req) => {
           p_pagamento: body.pagamento,
           p_observacao: body.observacao ?? null,
           p_bonificacao: body.bonificacao ?? null,
+          p_data_expectativa_cliente: expC.valor,
         });
         if (error) return erroRpc(error);
         const res: any = data ?? {};
@@ -385,10 +389,14 @@ Deno.serve(async (req) => {
       if (body.tipo === "balcao_editar") {
         const inv = exigeUuid(body.fop_profile_id, "fop_profile_id") ?? exigeUuid(body.pedido_id, "pedido_id");
         if (inv) return inv;
+        const expE = lerDataExpectativa(body);
+        if (!expE.ok) return jsonResponse(400, { ok: false, error: expE.erro });
         const { data, error } = await supabase.rpc("fn_balcao_vd_editar", {
           p_fop_profile_id: body.fop_profile_id, p_pedido_id: body.pedido_id,
           p_itens: body.itens, p_entrega: body.entrega, p_observacao: body.observacao ?? null,
           p_motivo: body.motivo ?? "", p_meio: body.meio ?? null,
+          // Ausente = mantém a data atual; null/"" = remove.
+          p_data_expectativa_cliente: expE.valor, p_alterar_expectativa: expE.informado,
         });
         if (error) return erroRpc(error);
         const res: any = data ?? {};

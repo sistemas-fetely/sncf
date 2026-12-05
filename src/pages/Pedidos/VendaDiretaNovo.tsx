@@ -6,6 +6,7 @@ import { useSaldoSiteSp } from "@/components/venda-direta/useEstoqueSiteSp";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CreditCard, Gift, Paperclip, Smartphone, Loader2, Minus, PackageSearch, Plus, Printer, QrCode, Search, ShoppingBag, Trash2, UserPlus, X, Zap } from "lucide-react";
+import { expectativaInvalidaNaCriacao, hojeSaoPaulo } from "@/lib/pedidos/expectativaCliente";
 import { definirInstrucaoExpedicao, instrucaoMudou, observacaoComInstrucaoExpedicao } from "@/lib/pedidos/instrucaoExpedicao";
 import { invalidarPedido } from "@/lib/pedidos/invalidarPedido";
 import { toast } from "sonner";
@@ -107,7 +108,7 @@ interface PedidoEdicao {
   linha: LinhaVD & { pagamento_confirmado_em: string | null };
   estagio: string; cancelado_em: string | null; reembolsoAtivo: boolean;
   cliente: ClienteBusca | null; itens: Item[]; modo: ModalVd; endereco: Endereco; beneficio: BeneficioEstado; observacao: string;
-  instrucaoExpedicao: string; transportadoraId: string | null;
+  instrucaoExpedicao: string; transportadoraId: string | null; expectativaCliente: string;
 }
 
 
@@ -192,6 +193,7 @@ export default function VendaDiretaNovo() {
   const coberturaCd = useCoberturaPorCd(itensCobertura, "VD", { debounceMs: 300, enabled: !edicao });
   const [observacao, setObservacao] = useState("");
   const [instrucaoExpedicao, setInstrucaoExpedicao] = useState("");
+  const [expectativaCliente, setExpectativaCliente] = useState("");
   // Preserve a successfully created order if the separate instruction RPC fails.
   const criadoAguardandoInstrucao = useRef<Resultado | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
@@ -203,7 +205,7 @@ export default function VendaDiretaNovo() {
     queryFn: async (): Promise<PedidoEdicao> => {
       const { data: p, error } = await (supabase as any)
         .from("pedidos")
-        .select("id, id_externo, estagio, cancelado_em, parceiro_id, forma_solicitada, valor_liquido, endereco_entrega, observacao_pedido, itens_json, instrucao_expedicao, transportadora_id")
+        .select("id, id_externo, estagio, cancelado_em, parceiro_id, forma_solicitada, valor_liquido, endereco_entrega, observacao_pedido, itens_json, instrucao_expedicao, data_expectativa_cliente, transportadora_id")
         .eq("id", editId).maybeSingle();
       if (error) throw error;
       if (!p) throw new Error("Pedido não encontrado.");
@@ -269,6 +271,7 @@ export default function VendaDiretaNovo() {
         beneficio,
         observacao: observacaoSemBeneficio(p.observacao_pedido),
         instrucaoExpedicao: p.instrucao_expedicao ?? "",
+        expectativaCliente: p.data_expectativa_cliente ?? "",
         transportadoraId: p.transportadora_id ?? null,
       };
     },
@@ -283,6 +286,7 @@ export default function VendaDiretaNovo() {
     setCliente(d.cliente); setItens(d.itens); setModo(d.modo); setTransportadoraId(d.transportadoraId); setEndereco(d.endereco);
     setEnderecoEditado(true); setBeneficio(d.beneficio); setObservacao(d.observacao);
     setInstrucaoExpedicao(d.instrucaoExpedicao);
+    setExpectativaCliente(d.expectativaCliente);
   }, [edQ.data]);
   const bloqueioEdicao: string | null = !edQ.data ? null
     : edQ.data.cancelado_em ? "Pedido cancelado — não pode ser editado."
@@ -566,6 +570,7 @@ export default function VendaDiretaNovo() {
       if (edicao) {
         const { data, error } = await (supabase as any).rpc("vd_editar_pedido", {
           p_pedido_id: editId, p_itens, p_entrega, p_observacao: observacaoComInstrucaoExpedicao(observacao, instrucaoExpedicao), p_motivo: motivo.trim(), p_meio: pagamento,
+          p_data_expectativa_cliente: expectativaCliente || null, p_alterar_expectativa: (edQ.data?.expectativaCliente ?? "") !== expectativaCliente,
         });
         if (error) throw error;
         if (!data) throw new Error("A edição do pedido não devolveu resultado.");
@@ -578,6 +583,7 @@ export default function VendaDiretaNovo() {
         }
         return data as Resultado;
       }
+      if (expectativaInvalidaNaCriacao(expectativaCliente)) throw new Error("A data em que o cliente espera receber não pode ser no passado.");
       const { data, error } = await (supabase as any).rpc("criar_pedido_venda_direta", {
         p_cliente,
         p_itens,
@@ -585,6 +591,7 @@ export default function VendaDiretaNovo() {
         p_pagamento: pagamento,
         p_observacao: observacaoComInstrucaoExpedicao(observacao, instrucaoExpedicao),
         p_vendedor_id: vendedorId,
+        ...(expectativaCliente ? { p_data_expectativa_cliente: expectativaCliente } : {}),
         ...(bonif ? { p_bonificacao: { autorizado_por: bonifAutorizado.trim(), motivo: bonifMotivo, observacao: bonifObs.trim() || null } } : {}),
         ...(haverAtivo && !bonif ? { p_usar_haver: true } : {}),
       });
@@ -1120,6 +1127,14 @@ export default function VendaDiretaNovo() {
         <CardContent className="space-y-2">
           <Textarea aria-label="Instrução para expedição" value={instrucaoExpedicao} onChange={(e) => setInstrucaoExpedicao(e.target.value)} disabled={criar.isPending} placeholder="Ex.: enviar apenas a peça, embalar para presente… Aparece em destaque para a Mesa SP" />
           <p className="text-sm text-muted-foreground">Use só para o que a expedição precisa fazer. Observação comum não aparece na expedição.</p>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle className="text-base">Cliente espera receber em</CardTitle></CardHeader>
+        <CardContent className="space-y-2">
+          <Input type="date" aria-label="Cliente espera receber em" className="max-w-[12rem]" value={expectativaCliente}
+            min={edicao ? undefined : hojeSaoPaulo()} onChange={(e) => setExpectativaCliente(e.target.value)} disabled={criar.isPending} />
+          <p className="text-sm text-muted-foreground">Opcional. É só a expectativa informada pelo cliente — não muda o prazo calculado do pedido.</p>
         </CardContent>
       </Card>
       <Card>
