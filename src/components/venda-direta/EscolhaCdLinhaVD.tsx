@@ -12,7 +12,6 @@ import { CartoesTransportadora, useCotacaoTransportadora } from "./CotacaoTransp
 import { argsEscolhaCdVD, podeConfirmarCdVD } from "./escolherCdVD";
 import { chaveOpcaoVD } from "./correiosScVD";
 import { invalidarVendaDireta, QK_VD_GAVETA } from "./queryKeys";
-import { FaixaInstrucaoExpedicaoVD } from "./InstrucaoExpedicaoVD";
 import type { LinhaGaveta } from "./GavetaPedidoVD";
 
 interface SaldoCD { itens: number; sem_saldo: number; skus: string[] }
@@ -78,7 +77,6 @@ export function EscolhaCdLinhaVD({ pedido, podeEditar }: { pedido: LinhaGaveta; 
   const habilitadoSC = !!sugestao.data && podeConfirmarCdVD("XPM-SC", transportadora, podeEditar, cotacaoOk) && !confirmar.isPending;
 
   return <div className="mt-2 space-y-1.5" onClick={(e) => e.stopPropagation()}>
-    <FaixaInstrucaoExpedicaoVD instrucao={pedido.instrucao_expedicao} className="mb-2 max-h-32 gap-1.5 overflow-y-auto p-2 [&_h3]:text-xs [&_p]:text-sm [&>svg]:h-5 [&>svg]:w-5" />
     {sugestao.isLoading ? <p className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Carregando CDs…</p>
       : sugestao.isError ? <p className="text-xs text-destructive">{rawMessage(sugestao.error)}</p>
       : !sugestao.data ? <p className="text-xs text-muted-foreground">Sugestão de CD indisponível para este pedido.</p>
