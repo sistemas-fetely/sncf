@@ -5,6 +5,7 @@
 //
 // Fluxo por pedido:
 //   1. GET /logisticas/etiquetas?formato=PDF&idsVendas[]={bling_pedido_id}
+//      ou GET /nfe/{id} + /logisticas/objetos/{id} para NF substituta autorizada
 //   2. 404 / lista vazia -> pula (pedido sem etiqueta na integracao Correios do Bling)
 //   3. Baixa o PDF (URL assinada, sem auth) e extrai o texto
 //   4. Regex SRO: [A-Z]{2}\d{9}BR -> chama fn_registrar_rastreio_pedido (valida + upsert)
@@ -20,6 +21,13 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { extractText } from "npm:unpdf@1";
 import { ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
+import {
+  caminhoEtiquetaVenda,
+  codigoHistorico,
+  devolucaoSubstitutaElegivel,
+  lerRastreiosNf,
+  type FonteEtiqueta,
+} from "./etiqueta.ts";
 
 const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
 const ESPERA_ENTRE_CHAMADAS_MS = 450;
@@ -35,9 +43,15 @@ const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 type Resultado = {
   pedido_id: string;
   bling_pedido_id: string | null;
-  resultado: "registrado" | "sem_etiqueta" | "sem_codigo" | "erro";
+  bling_nf_id?: string | null;
+  resultado: "registrado" | "sem_etiqueta" | "sem_codigo" | "historico_ignorado" | "erro";
   codigo: string | null;
   detalhe: string | null;
+};
+
+type NfSubstituta = {
+  blingId: string;
+  autorizadaEm: string | null;
 };
 
 /** Extrai o codigo SRO do texto da etiqueta. Ignora espacos/quebras que o
@@ -110,6 +124,13 @@ Deno.serve(async (req) => {
     const limite = Number.isFinite(body?.limite) && body.limite > 0
       ? Math.min(Number(body.limite), 100)
       : LIMITE_PADRAO;
+    const pedidoIdFiltro = body?.pedido_id == null ? null : String(body.pedido_id).trim();
+    if (pedidoIdFiltro && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pedidoIdFiltro)) {
+      return new Response(JSON.stringify({ erro: "pedido_id deve ser um UUID válido" }), {
+        status: 400,
+        headers: jsonHeaders,
+      });
+    }
 
     // 1. Transportadora "Correios" em parceiros_comerciais
     const { data: correios, error: errCorr } = await supabase
@@ -202,8 +223,79 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 2c. NF substituta de reenvio/refaturamento: criada direto pelo SNCF, sem
+    // pedido de venda novo no Bling. Ela é fonte própria e SUBSTITUI o pedido de
+    // venda antigo na busca, mesmo sem fila B2C ou pedido_remessa.
+    let consultaDevolucoes = supabase
+      .from("devolucao")
+      .select("pedido_id, nf_substituta_id, finalidade, desfecho, reenvio_em, criado_em")
+      .not("nf_substituta_id", "is", null)
+      .neq("status", "cancelada");
+    if (pedidoIdFiltro) consultaDevolucoes = consultaDevolucoes.eq("pedido_id", pedidoIdFiltro);
+    const { data: devolucoes, error: errDevolucoes } = await consultaDevolucoes;
+    if (errDevolucoes) throw new Error(`erro ao buscar NFs substitutas: ${errDevolucoes.message}`);
+
+    // deno-lint-ignore no-explicit-any -- consulta sem tipos gerados nas edges
+    const devolucoesElegiveis = (devolucoes ?? []).filter((d: any) =>
+      d.pedido_id && d.nf_substituta_id && devolucaoSubstitutaElegivel(d)
+    );
+    const nfIds = [...new Set(devolucoesElegiveis.map((d: { nf_substituta_id: string }) => d.nf_substituta_id))];
+    const nfSubstitutaPorPedido = new Map<string, NfSubstituta>();
+    if (nfIds.length > 0) {
+      const { data: nfs, error: errNfs } = await supabase
+        .from("nfs_emitidas")
+        .select("id, pedido_venda_id, bling_id, autorizada_em")
+        .in("id", nfIds)
+        .eq("situacao", "autorizada")
+        .is("anulada_por_devolucao_em", null)
+        .is("substituida_por_nf_id", null)
+        .not("bling_id", "is", null);
+      if (errNfs) throw new Error(`erro ao conferir NFs substitutas: ${errNfs.message}`);
+      // deno-lint-ignore no-explicit-any
+      const nfPorId = new Map<string, any>((nfs ?? []).map((n: any) => [String(n.id), n]));
+
+      const idsPedidos = [...new Set(devolucoesElegiveis.map((d: { pedido_id: string }) => d.pedido_id))];
+      const { data: pedidosSubstituta, error: errPedidosSubstituta } = await supabase
+        .from("pedidos")
+        .select("id")
+        .eq("canal", "B2C")
+        .in("estagio", ["em_separacao", "faturado", "em_transporte"])
+        .in("id", idsPedidos);
+      if (errPedidosSubstituta) throw new Error(`erro ao conferir pedidos com NF substituta: ${errPedidosSubstituta.message}`);
+      const pedidosElegiveis = new Set((pedidosSubstituta ?? []).map((p: { id: string }) => p.id));
+
+      devolucoesElegiveis.sort((a: { reenvio_em: string | null; criado_em: string | null }, b: { reenvio_em: string | null; criado_em: string | null }) =>
+        Date.parse(b.reenvio_em ?? b.criado_em ?? "") - Date.parse(a.reenvio_em ?? a.criado_em ?? "")
+      );
+      // deno-lint-ignore no-explicit-any
+      for (const d of devolucoesElegiveis as any[]) {
+        const nf = nfPorId.get(String(d.nf_substituta_id));
+        if (!nf || nf.pedido_venda_id !== d.pedido_id || !pedidosElegiveis.has(d.pedido_id)) continue;
+        if (!nfSubstitutaPorPedido.has(d.pedido_id)) {
+          nfSubstitutaPorPedido.set(d.pedido_id, {
+            blingId: String(nf.bling_id),
+            autorizadaEm: nf.autorizada_em ? String(nf.autorizada_em) : null,
+          });
+        }
+      }
+    }
+
+    // Agrupa pedidos de venda por pedido. NF substituta tem prioridade exclusiva:
+    // o id da venda original nunca é consultado para esse pedido.
+    const porPedido = new Map<string, string[]>();
+    for (const f of fontes) {
+      if (pedidoIdFiltro && f.pedido_id !== pedidoIdFiltro) continue;
+      if (nfSubstitutaPorPedido.has(f.pedido_id)) continue;
+      const lista = porPedido.get(f.pedido_id) ?? [];
+      if (!lista.includes(f.bling_pedido_id)) lista.push(f.bling_pedido_id);
+      porPedido.set(f.pedido_id, lista);
+    }
+    for (const pedidoId of nfSubstitutaPorPedido.keys()) {
+      if (!porPedido.has(pedidoId)) porPedido.set(pedidoId, []);
+    }
+
     // 3. Só rastreio vigente resolve o pedido; o histórico não impede buscar o reenvio.
-    const pedidoIds = [...new Set(fontes.map((f) => f.pedido_id))];
+    const pedidoIds = [...porPedido.keys()];
     let jaResolvidos = new Set<string>();
     if (pedidoIds.length > 0) {
       const { data: rastreios, error: errRas } = await supabase
@@ -212,16 +304,7 @@ Deno.serve(async (req) => {
         .in("pedido_id", pedidoIds);
       if (errRas) throw new Error(`erro ao buscar rastreios existentes: ${errRas.message}`);
       jaResolvidos = new Set((rastreios ?? []).map((r: { pedido_id: string }) => r.pedido_id));
-    }
-
-    // Agrupa bling_pedido_id por pedido, dedup por pedido_id (B2B pode ter mais
-    // de uma remessa; B2C entra uma vez) — nenhum pedido consultado duas vezes.
-    const porPedido = new Map<string, string[]>();
-    for (const f of fontes) {
-      if (jaResolvidos.has(f.pedido_id)) continue;
-      const lista = porPedido.get(f.pedido_id) ?? [];
-      if (!lista.includes(f.bling_pedido_id)) lista.push(f.bling_pedido_id);
-      porPedido.set(f.pedido_id, lista);
+      for (const pedidoId of jaResolvidos) porPedido.delete(pedidoId);
     }
 
     // 3a'. CD SP (29/10/2026 ETIQUETA-CORREIOS-SNCF): pedido cujo CD de expedição pertence ao
@@ -249,7 +332,11 @@ Deno.serve(async (req) => {
           .in("id", ids.slice(i, i + 200));
         if (errP) throw new Error(`erro ao checar CD dos pedidos: ${errP.message}`);
         for (const p of ps ?? []) {
-          if (p.origem_centro_id && cdsSp.has(String(p.origem_centro_id)) && porPedido.delete(String(p.id))) pulado_mesa_sp++;
+          // A etiqueta da NF substituta pertence à própria NF; a exceção da Mesa
+          // SP vale somente para a busca antiga pelo pedido de venda.
+          if (!nfSubstitutaPorPedido.has(String(p.id)) && p.origem_centro_id && cdsSp.has(String(p.origem_centro_id)) && porPedido.delete(String(p.id))) {
+            pulado_mesa_sp++;
+          }
         }
       }
     }
@@ -269,6 +356,13 @@ Deno.serve(async (req) => {
         const ref = (p.faturado_em ?? p.estagio_atualizado_em ?? null) as string | null;
         const t = ref ? Date.parse(String(ref)) : NaN;
         dataRef.set(p.id as string, Number.isFinite(t) ? t : null);
+      }
+      // A referência da substituta é a autorização da NF nova, não o faturamento
+      // antigo — assim a janela de 15 dias não elimina um reenvio elegível.
+      for (const [pedidoId, nf] of nfSubstitutaPorPedido) {
+        if (!porPedido.has(pedidoId)) continue;
+        const t = nf.autorizadaEm ? Date.parse(nf.autorizadaEm) : NaN;
+        if (Number.isFinite(t)) dataRef.set(pedidoId, t);
       }
     }
 
@@ -301,6 +395,44 @@ Deno.serve(async (req) => {
     const pendentes = ordenados
       .slice(0, limite)
       .map((id) => [id, porPedido.get(id) ?? []] as [string, string[]]);
+
+    // Corte histórico por pedido: qualquer código criado até o último reenvio_em
+    // (ou sem data, que não pode ser provado novo) jamais volta pela sincronização.
+    const historicosPorPedido = new Map<string, Set<string>>();
+    const idsPendentes = pendentes.map(([pedidoId]) => pedidoId);
+    if (idsPendentes.length > 0) {
+      const { data: reenvios, error: errReenvios } = await supabase
+        .from("devolucao")
+        .select("pedido_id, reenvio_em")
+        .in("pedido_id", idsPendentes)
+        .not("reenvio_em", "is", null);
+      if (errReenvios) throw new Error(`erro ao buscar cortes de reenvio: ${errReenvios.message}`);
+      const corteReenvio = new Map<string, number>();
+      // deno-lint-ignore no-explicit-any
+      for (const d of reenvios ?? []) {
+        const t = Date.parse(String((d as any).reenvio_em));
+        const pedidoId = String((d as any).pedido_id);
+        if (Number.isFinite(t) && t > (corteReenvio.get(pedidoId) ?? -Infinity)) corteReenvio.set(pedidoId, t);
+      }
+      if (corteReenvio.size > 0) {
+        const { data: rastreiosExistentes, error: errExistentes } = await supabase
+          .from("pedido_rastreamento")
+          .select("pedido_id, codigo_rastreio, criado_em")
+          .in("pedido_id", [...corteReenvio.keys()]);
+        if (errExistentes) throw new Error(`erro ao conferir rastreios históricos: ${errExistentes.message}`);
+        // deno-lint-ignore no-explicit-any
+        for (const r of rastreiosExistentes ?? []) {
+          const pedidoId = String((r as any).pedido_id);
+          const criadoEm = (r as any).criado_em ? Date.parse(String((r as any).criado_em)) : NaN;
+          if (!Number.isFinite(criadoEm) || criadoEm <= (corteReenvio.get(pedidoId) ?? -Infinity)) {
+            const lista = historicosPorPedido.get(pedidoId) ?? new Set<string>();
+            lista.add(String((r as any).codigo_rastreio).trim().toUpperCase());
+            historicosPorPedido.set(pedidoId, lista);
+          }
+        }
+      }
+    }
+
     if (pendentes.length === 0) {
       return new Response(
         JSON.stringify({
@@ -333,32 +465,81 @@ Deno.serve(async (req) => {
     // 5. Processa pedido a pedido, respeitando rate limit
     const resultados: Resultado[] = [];
     let primeiraChamada = true;
+    const getBling = async (caminho: string) => {
+      if (!primeiraChamada) await dormir(ESPERA_ENTRE_CHAMADAS_MS);
+      primeiraChamada = false;
+      return await bling.get(caminho);
+    };
 
     for (const [pedidoId, blingIds] of pendentes) {
-      let resolvido = false;
+      const nfSubstituta = nfSubstitutaPorPedido.get(pedidoId);
+      const fontesEtiqueta: FonteEtiqueta[] = nfSubstituta
+        ? [{ tipo: "nf_substituta", id: nfSubstituta.blingId }]
+        : blingIds.map((id) => ({ tipo: "venda", id }));
 
-      for (const blingId of blingIds) {
-        if (!primeiraChamada) await dormir(ESPERA_ENTRE_CHAMADAS_MS);
-        primeiraChamada = false;
+      for (const fonte of fontesEtiqueta) {
+        const blingId = fonte.id;
+        const base = {
+          pedido_id: pedidoId,
+          bling_pedido_id: fonte.tipo === "venda" ? blingId : null,
+          bling_nf_id: fonte.tipo === "nf_substituta" ? blingId : null,
+        };
+        const registrarResultado = (resultado: Resultado["resultado"], codigo: string | null, detalhe: string | null) => {
+          resultados.push({ ...base, resultado, codigo, detalhe });
+        };
+
+        if (fonte.tipo === "nf_substituta") {
+          try {
+            const rastreiosNf = await lerRastreiosNf(blingId, getBling);
+            if (rastreiosNf.length === 0) {
+              registrarResultado("sem_etiqueta", null, "NF sem volume logístico com código de rastreio");
+              continue;
+            }
+            for (const rastreio of rastreiosNf) {
+              const codigo = acharCodigoSro(rastreio.codigo);
+              if (!codigo) {
+                registrarResultado("sem_codigo", null, "objeto logístico sem código SRO");
+                continue;
+              }
+              if (codigoHistorico(codigo, historicosPorPedido.get(pedidoId))) {
+                registrarResultado("historico_ignorado", codigo, "código do envio anterior; registro e anotação não repetidos");
+                continue;
+              }
+              const { error: errRpc } = await supabase.rpc("fn_registrar_rastreio_pedido", {
+                p_pedido_id: pedidoId,
+                p_codigo_rastreio: codigo,
+                p_servico: rastreio.servico,
+                p_origem: "bling_etiqueta",
+              });
+              if (errRpc) throw new Error(`fn_registrar_rastreio_pedido: ${errRpc.message}`);
+              registrarResultado("registrado", codigo, rastreio.servico);
+              break;
+            }
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : String(e);
+            console.error(`[bling-rastreio-sync] erro NF pedido ${pedidoId} (NF ${blingId}): ${msg}`);
+            registrarResultado("erro", null, msg.slice(0, 300));
+          }
+          continue;
+        }
 
         let pdfUrl: string | null = null;
         try {
-          const resp = await bling.get(`/logisticas/etiquetas?formato=PDF&idsVendas[]=${blingId}`);
+          const resp = await getBling(caminhoEtiquetaVenda(blingId));
           pdfUrl = urlPdfDaEtiqueta(resp);
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
           if (msg.includes("Bling 404")) {
-            // pedido sem etiqueta na integracao — normal, pula
-            resultados.push({ pedido_id: pedidoId, bling_pedido_id: blingId, resultado: "sem_etiqueta", codigo: null, detalhe: null });
+            registrarResultado("sem_etiqueta", null, null);
             continue;
           }
-          console.error(`[bling-rastreio-sync] erro Bling pedido ${pedidoId} (bling ${blingId}): ${msg}`);
-          resultados.push({ pedido_id: pedidoId, bling_pedido_id: blingId, resultado: "erro", codigo: null, detalhe: msg.slice(0, 300) });
+          console.error(`[bling-rastreio-sync] erro Bling pedido ${pedidoId} (${fonte.tipo} ${blingId}): ${msg}`);
+          registrarResultado("erro", null, msg.slice(0, 300));
           continue;
         }
 
         if (!pdfUrl) {
-          resultados.push({ pedido_id: pedidoId, bling_pedido_id: blingId, resultado: "sem_etiqueta", codigo: null, detalhe: "resposta sem link de PDF" });
+          registrarResultado("sem_etiqueta", null, "resposta sem link de PDF");
           continue;
         }
 
@@ -373,8 +554,12 @@ Deno.serve(async (req) => {
 
           const codigo = acharCodigoSro(texto);
           if (!codigo) {
-            console.warn(`[bling-rastreio-sync] etiqueta sem codigo SRO: pedido ${pedidoId} (bling ${blingId})`);
-            resultados.push({ pedido_id: pedidoId, bling_pedido_id: blingId, resultado: "sem_codigo", codigo: null, detalhe: null });
+            console.warn(`[bling-rastreio-sync] etiqueta sem codigo SRO: pedido ${pedidoId} (${fonte.tipo} ${blingId})`);
+            registrarResultado("sem_codigo", null, null);
+            continue;
+          }
+          if (codigoHistorico(codigo, historicosPorPedido.get(pedidoId))) {
+            registrarResultado("historico_ignorado", codigo, "código do envio anterior; registro e anotação não repetidos");
             continue;
           }
 
@@ -387,18 +572,13 @@ Deno.serve(async (req) => {
           });
           if (errRpc) throw new Error(`fn_registrar_rastreio_pedido: ${errRpc.message}`);
 
-          resultados.push({ pedido_id: pedidoId, bling_pedido_id: blingId, resultado: "registrado", codigo, detalhe: servico });
-          resolvido = true;
+          registrarResultado("registrado", codigo, servico);
           break; // achou — nao precisa tentar as outras remessas do pedido
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
-          console.error(`[bling-rastreio-sync] erro PDF/RPC pedido ${pedidoId} (bling ${blingId}): ${msg}`);
-          resultados.push({ pedido_id: pedidoId, bling_pedido_id: blingId, resultado: "erro", codigo: null, detalhe: msg.slice(0, 300) });
+          console.error(`[bling-rastreio-sync] erro PDF/RPC pedido ${pedidoId} (${fonte.tipo} ${blingId}): ${msg}`);
+          registrarResultado("erro", null, msg.slice(0, 300));
         }
-      }
-
-      if (!resolvido && blingIds.length === 0) {
-        resultados.push({ pedido_id: pedidoId, bling_pedido_id: null, resultado: "sem_etiqueta", codigo: null, detalhe: "remessa sem bling_pedido_id" });
       }
     }
 
@@ -412,6 +592,7 @@ Deno.serve(async (req) => {
       registrados: resultados.filter((r) => r.resultado === "registrado").length,
       sem_etiqueta: resultados.filter((r) => r.resultado === "sem_etiqueta").length,
       sem_codigo: resultados.filter((r) => r.resultado === "sem_codigo").length,
+      historicos_ignorados: resultados.filter((r) => r.resultado === "historico_ignorado").length,
       erros: resultados.filter((r) => r.resultado === "erro").length,
       resultados,
     };

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] REENVIO-B2C rastreio pela NF substituta: edge busca NF autorizada → volumes → objetos logísticos (a API pública rejeitou idsNotasFiscais), sem consultar a venda antiga; elegibilidade independente de fila/remessa e códigos até reenvio_em bloqueados. Cinco testes e Deno check OK; edge implantada. Execução real restrita ao SHP-1423 registrou AE241430314BR (SEDEX CONTRATO AG), vigente no banco, com AP595844710BR somente histórico e nenhum outro pedido processado.
 - [x] EDICAO-LOJA-NAO-SE-PERDE: SQL final aplicado em 0188 (0187 intermediária), sete travas confirmadas e SHP-1744 com alerta/tabela/bloqueio no navegador; 268 testes e build OK, sem publicação.
 - [x] Mesa SP etiqueta marketplace: Prévia/PDF sem impressão automática e checkbox manual, ZPL atual e bloqueios preservados; 9 testes direcionados e build OK, sem publicação.
 - [x] VD-DEVOLUCAO-PARCIAL-E-DESFECHO: migrações 0185/0186 aplicadas; sete definições vivas comparadas ao SQL aprovado, colunas/gatilho/matriz confirmados. Desfecho Site SP e liberação administrativa de crédito na gaveta; 197 testes e tipos OK. Sem operações reais nem publicação.
