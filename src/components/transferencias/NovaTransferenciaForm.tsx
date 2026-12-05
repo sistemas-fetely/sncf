@@ -13,6 +13,7 @@ import { useEstadoTela } from "@/lib/navegacao";
 import { TransferenciaInternaPainel } from "@/components/estoque/TransferenciaInternaPainel";
 import { CriarRetornoEvento } from "./CriarRetornoEvento";
 import { BaixaUsoForm } from "@/components/transferencias/BaixaUsoForm";
+import { ImportarPlanilhaItens } from "@/components/transferencias/ImportarPlanilhaItens";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -101,13 +102,6 @@ interface ProdutoCatalogo {
   ean?: string | null;
   nome_completo: string | null;
   preco_custo: number | null;
-}
-
-interface LinhaColada {
-  sku: string;
-  quantidade: number;
-  qtdValida: boolean;
-  produto: ProdutoCatalogo | null;
 }
 
 /** Combobox de SKU: só aceita SKU vindo de uma seleção real do catálogo. */
@@ -274,21 +268,6 @@ export function SkuCombobox({
   );
 }
 
-/** Quebra o texto colado do Excel: TAB; senão vírgula/;; senão múltiplos espaços. */
-export function parsearColagem(texto: string): { sku: string; qtdTexto: string }[] {
-  return texto
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0)
-    .map((l) => {
-      let partes = l.split("\t");
-      if (partes.length < 2) partes = l.split(/[,;]/);
-      if (partes.length < 2) partes = l.split(/\s{2,}|\s+/);
-      return { sku: (partes[0] ?? "").trim(), qtdTexto: (partes.length > 1 ? (partes[1] ?? "") : "").trim() };
-    })
-    .filter((p) => p.sku.length > 0);
-}
-
 /** Destinos válidos para transferência interna: armazéns e showrooms ativos. */
 function useCentrosDestino() {
   return useQuery({
@@ -371,12 +350,8 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
   }, [skuUrl, replace]);
 
   const [modo, setModo] = useState<"item" | "colar" | "sugestao">("item");
-  const [textoColado, setTextoColado] = useState("");
-  const [textoProcessado, setTextoProcessado] = useState<string | null>(null);
-  const [previa, setPrevia] = useState<LinhaColada[] | null>(null);
-  const [processando, setProcessando] = useState(false);
-  const [erroPrevia, setErroPrevia] = useState<string | null>(null);
-  const [ignoradas, setIgnoradas] = useState(0);
+  const [colagem, setColagem] = useState<{ itens: { sku: string; nome: string; quantidade: number }[]; total: number } | null>(null);
+  const [colagemChave, setColagemChave] = useState(0);
   // Regularização: mercadoria já está fisicamente no destino — pedido nasce em
   // Pré-faturamento (natureza transferencia_regularizacao), sem passar pelo XPM.
   const [regularizacao, setRegularizacao] = useState(false);
@@ -407,11 +382,8 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
   const [sugNav, setSugNav] = useEstadoTela({ reposicao: "urgente" });
 
   const limparColagem = () => {
-    setTextoColado("");
-    setTextoProcessado(null);
-    setPrevia(null);
-    setErroPrevia(null);
-    setIgnoradas(0);
+    setColagem(null);
+    setColagemChave((k) => k + 1);
   };
 
   const limparSugestao = () => {
@@ -460,81 +432,20 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
     usarSugestao(cargaNav);
   }, [location.key, remessa, replace]);
 
-  const processarColagem = async () => {
-    setErroPrevia(null);
-    setIgnoradas(0);
-    const linhas = parsearColagem(textoColado);
-    if (linhas.length === 0) {
-      setPrevia(null);
-      setTextoProcessado(textoColado);
-      replace([]);
-      setErroPrevia("Nada para processar: cole ao menos uma linha com SKU e quantidade.");
-      return;
-    }
-    setProcessando(true);
-    try {
-      // Quantidade vazia ou 0 → linha ignorada (não é erro). Negativa ou não inteira segue erro.
-      const comQtd = linhas.map((l) => ({
-        ...l,
-        q: l.qtdTexto === "" ? null : Number(l.qtdTexto.replace(/\./g, "").replace(",", ".")),
-      }));
-      const ignoradasLista = comQtd.filter((l) => l.q === null || l.q === 0);
-      const consideradas = comQtd.filter((l) => l.q !== null && l.q !== 0);
-      setIgnoradas(ignoradasLista.length);
-      if (consideradas.length === 0) {
-        setPrevia(null);
-        setTextoProcessado(textoColado);
-        replace([]);
-        setErroPrevia("Nada para processar: cole ao menos uma linha com SKU e quantidade.");
-        return;
-      }
-      const skus = Array.from(new Set(consideradas.map((l) => l.sku)));
-      const { data, error } = await supabase
-        .from("sncf_produtos")
-        .select("sku, nome_completo, preco_custo")
-        .in("sku", skus);
-      if (error) throw error;
-      const mapa = new Map((data ?? []).map((p) => [p.sku as string, p as ProdutoCatalogo]));
-      const resultado: LinhaColada[] = consideradas.map((l) => {
-        const q = l.q as number;
-        return {
-          sku: l.sku,
-          quantidade: q,
-          qtdValida: Number.isInteger(q) && q > 0,
-          produto: mapa.get(l.sku) ?? null,
-        };
-      });
-      setPrevia(resultado);
-      setTextoProcessado(textoColado);
-      const tudoOk = resultado.every((r) => r.produto && r.qtdValida);
-      replace(
-        tudoOk
-          ? resultado.map((r) => ({ sku: r.sku, nome: r.produto?.nome_completo ?? "", quantidade: r.quantidade }))
-          : []
-      );
-      form.clearErrors("itens");
-    } catch (e) {
-      setPrevia(null);
-      replace([]);
-      setErroPrevia((e as Error).message);
-      toast.error((e as Error).message);
-    } finally {
-      setProcessando(false);
-    }
+  const aoMudarColagem = (r: { itens: { sku: string; nome: string; quantidade: number }[]; total: number } | null) => {
+    setColagem(r);
+    replace(r ? r.itens : []);
+    form.clearErrors("itens");
   };
 
-  const previaComErro = !!previa?.some((r) => !r.produto || !r.qtdValida);
-  const colagemPendente = modo === "colar" && (!previa || textoProcessado !== textoColado || previaComErro);
-  const totalPrevia = (previa ?? []).reduce(
-    (acc, r) => acc + (r.produto && r.qtdValida ? (r.produto.preco_custo ?? 0) * r.quantidade : 0),
-    0
-  );
+  const colagemPendente = modo === "colar" && !colagem;
+  const totalPrevia = colagem?.total ?? 0;
 
   // Resumo da barra fixa: calculado dos itens atuais do formulário (só os com SKU).
   const itensAtuais = form.watch("itens") ?? [];
   const itensComSku = itensAtuais.filter((i) => i.sku?.trim());
   const totalPecasForm = itensComSku.reduce((acc, i) => acc + (Number(i.quantidade) || 0), 0);
-  const previaValida = modo === "colar" && !!previa && !previaComErro && textoProcessado === textoColado;
+  const previaValida = modo === "colar" && !!colagem;
 
   const centrosQ = useCentrosDestino();
   useEffect(() => {
@@ -882,86 +793,12 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
                   </Button>
                 </>
               ) : (
-                <div className="space-y-3">
-                  <Textarea
-                    rows={8}
-                    value={textoColado}
-                    onChange={(e) => setTextoColado(e.target.value)}
-                    placeholder="Cole aqui 2 colunas do Excel: SKU e Quantidade, uma linha por item"
-                    className="font-mono text-xs"
-                    aria-label="Itens colados da planilha"
-                  />
-                  <div className="flex items-center gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={processarColagem}
-                      disabled={processando || !textoColado.trim()}
-                    >
-                      {processando && <Loader2 className="h-4 w-4 animate-spin" />}
-                      Processar
-                    </Button>
-                    {ignoradas > 0 && previa && (
-                      <p className="text-xs text-muted-foreground">
-                        {ignoradas} {ignoradas === 1 ? "linha ignorada" : "linhas ignoradas"} (quantidade 0 ou vazia)
-                      </p>
-                    )}
-                    {previa && textoProcessado !== textoColado && (
-                      <p className="text-xs text-warning">Texto alterado — clique em Processar de novo.</p>
-                    )}
-                    {previaComErro && textoProcessado === textoColado && (
-                      <p className="text-xs text-destructive">
-                        Corrija as linhas em vermelho e processe de novo.
-                      </p>
-                    )}
-                  </div>
-                  {erroPrevia && <p className="text-xs text-destructive">{erroPrevia}</p>}
-                  {previa && previa.length > 0 && (
-                    <div className="max-h-[420px] overflow-y-auto rounded-md border">
-                      <Table>
-                        <TableHeader className="sticky top-0 z-10 bg-background">
-                          <TableRow>
-                            <TableHead>Código</TableHead>
-                            <TableHead>Nome</TableHead>
-                            <TableHead className="text-right">Quantidade</TableHead>
-                            <TableHead className="text-right">Custo unitário</TableHead>
-                            <TableHead className="text-right">Subtotal</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {previa.map((r, i) => (
-                            <TableRow key={`${r.sku}-${i}`} className={!r.produto || !r.qtdValida ? "bg-destructive/5" : ""}>
-                              <TableCell><CodProduto chave={r.sku} variant="compacto" /></TableCell>
-                              <TableCell className="text-sm">
-                                {r.produto ? (
-                                  r.produto.nome_completo ?? "—"
-                                ) : (
-                                  <Badge variant="destructive">SKU não encontrado</Badge>
-                                )}
-                              </TableCell>
-                              <TableCell className="text-right tabular-nums text-sm">
-                                {r.qtdValida ? (
-                                  r.quantidade
-                                ) : (
-                                  <span className="text-destructive">Quantidade inválida</span>
-                                )}
-                              </TableCell>
-                              <TableCell className="text-right tabular-nums text-sm">
-                                {r.produto ? formatBRL(r.produto.preco_custo) : "—"}
-                              </TableCell>
-                              <TableCell className="text-right tabular-nums text-sm">
-                                {r.produto && r.qtdValida
-                                  ? formatBRL((r.produto.preco_custo ?? 0) * r.quantidade)
-                                  : "—"}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  )}
-                </div>
+                <ImportarPlanilhaItens
+                  key={colagemChave}
+                  centro="XPM-SC"
+                  rotuloCentro="XPM SC"
+                  onChange={aoMudarColagem}
+                />
               )}
             </div>
 

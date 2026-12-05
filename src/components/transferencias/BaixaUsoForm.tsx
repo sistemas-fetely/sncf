@@ -14,7 +14,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { SkuCombobox, parsearColagem } from "@/components/transferencias/NovaTransferenciaForm";
+import { SkuCombobox } from "@/components/transferencias/NovaTransferenciaForm";
+import { ImportarPlanilhaItens, type ItemImportado } from "@/components/transferencias/ImportarPlanilhaItens";
 
 const ORIGENS = [
   { codigo: "SITE-SP", rotulo: "Site SP" },
@@ -32,9 +33,6 @@ export function BaixaUsoForm({ onCriado }: { onCriado: () => void }) {
   const [descricao, setDescricao] = useState("");
   const [modo, setModo] = useState<"item" | "colar">("item");
   const [linhas, setLinhas] = useState<Linha[]>([{ sku: "", nome: "", quantidade: 1 }]);
-  const [texto, setTexto] = useState("");
-  const [erros, setErros] = useState<string[]>([]);
-  const [processando, setProcessando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
 
   const finalidadesQ = useQuery({
@@ -91,46 +89,10 @@ export function BaixaUsoForm({ onCriado }: { onCriado: () => void }) {
     : linhas.some((l) => l.sku && !(l.quantidade > 0)) ? "Quantidade inválida em algum item."
     : null;
 
-  async function processarColagem() {
-    setProcessando(true);
-    setErros([]);
-    try {
-      const partes = parsearColagem(texto);
-      const ids = Array.from(new Set(partes.map((p) => p.sku)));
-      if (!ids.length) { setErros(["Nada para processar."]); return; }
-      const [a, b] = await Promise.all([
-        supabase.from("sncf_produtos").select("sku, cod_cadastro, nome_completo").in("sku", ids),
-        supabase.from("sncf_produtos").select("sku, cod_cadastro, nome_completo").in("cod_cadastro", ids),
-      ]);
-      if (a.error) throw a.error;
-      if (b.error) throw b.error;
-      const mapa = new Map<string, { sku: string; nome: string }>();
-      for (const p of [...(a.data ?? []), ...(b.data ?? [])]) {
-        const v = { sku: p.sku as string, nome: (p.nome_completo as string) ?? "" };
-        mapa.set(String(p.sku).toLowerCase(), v);
-        if (p.cod_cadastro) mapa.set(String(p.cod_cadastro).toLowerCase(), v);
-      }
-      const novos: Linha[] = [];
-      const errs: string[] = [];
-      for (const p of partes) {
-        const prod = mapa.get(p.sku.toLowerCase());
-        const q = Number(p.qtdTexto.replace(",", "."));
-        if (!prod) errs.push(`Código não encontrado: ${p.sku}`);
-        else if (!Number.isInteger(q) || q <= 0) errs.push(`Quantidade inválida: ${p.sku} (${p.qtdTexto || "vazia"})`);
-        else novos.push({ sku: prod.sku, nome: prod.nome, quantidade: q });
-      }
-      setErros(errs);
-      if (errs.length === 0) {
-        setLinhas((ls) => [...ls.filter((l) => l.sku), ...novos]);
-        setTexto("");
-        setModo("item");
-        toast.success(`${novos.length} linhas adicionadas.`);
-      }
-    } catch (e) {
-      toast.error(rawMessage(e));
-    } finally {
-      setProcessando(false);
-    }
+  function adicionarImportados(novos: ItemImportado[]) {
+    setLinhas((ls) => [...ls.filter((l) => l.sku), ...novos]);
+    setModo("item");
+    toast.success(`${novos.length} linhas adicionadas.`);
   }
 
   const criar = useMutation({
@@ -211,13 +173,12 @@ export function BaixaUsoForm({ onCriado }: { onCriado: () => void }) {
           </TabsList>
         </Tabs>
         {modo === "colar" ? (
-          <div className="space-y-2">
-            <Textarea className="min-h-40 font-mono text-xs" placeholder={"SKU ou código\tquantidade"} value={texto} onChange={(e) => setTexto(e.target.value)} />
-            {erros.length > 0 && <div className="text-xs text-destructive">{erros.map((e) => <div key={e}>{e}</div>)}</div>}
-            <Button type="button" variant="outline" onClick={() => void processarColagem()} disabled={processando || !texto.trim()}>
-              {processando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Adicionar itens
-            </Button>
-          </div>
+          <ImportarPlanilhaItens
+            centro={origem || null}
+            rotuloCentro={origemRotulo || "na origem"}
+            rotuloConfirmar="Adicionar itens"
+            onConfirmar={adicionarImportados}
+          />
         ) : (
           <Table>
             <TableHeader>
