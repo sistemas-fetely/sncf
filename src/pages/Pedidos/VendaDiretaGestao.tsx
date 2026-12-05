@@ -116,7 +116,7 @@ interface Linha extends LinhaVD, ClassificacaoVD {
 
 
 const MODAL_LABEL: Record<string, string> = {
-  retirada: "Retirada", frete_fetely: "Frete Fetely",
+  retirada: "Retirada", frete_fetely: "Frete Fetely", balcao: "Cliente leva agora",
 };
 const pagamentoLabel = (p: Linha["pagamento"]) => p === "pix" ? "PIX QR (antigo)" : p === "pix_safra" ? "Link PIX Safra" : p === "cartao" ? "Cartão" : p === "cartao_maquininha" ? "Maquininha" : p === "bonificacao" ? "Bonificação" : "—";
 const FONTE_LABEL: Record<string, string> = { api: "cotação Correios", plano_b: "tabela (plano B)", tabela: "tabela Fetely" };

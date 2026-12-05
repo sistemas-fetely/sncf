@@ -122206,6 +122206,39 @@ export type Database = {
         }
         Relationships: []
       }
+      vd_modo_centro_tipo: {
+        Row: {
+          atualizado_em: string
+          centro_tipo: string
+          modo: string
+          natureza_codigo: string
+          observacao: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          centro_tipo: string
+          modo: string
+          natureza_codigo: string
+          observacao?: string | null
+        }
+        Update: {
+          atualizado_em?: string
+          centro_tipo?: string
+          modo?: string
+          natureza_codigo?: string
+          observacao?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vd_modo_centro_tipo_modo_fkey"
+            columns: ["modo"]
+            isOneToOne: false
+            referencedRelation: "vd_modo_modal"
+            referencedColumns: ["modo"]
+          },
+        ]
+      }
       vd_modo_modal: {
         Row: {
           atualizado_em: string

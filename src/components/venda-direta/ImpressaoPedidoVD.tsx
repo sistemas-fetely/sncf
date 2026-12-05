@@ -14,7 +14,7 @@ export function abrirImpressaoVD(pedidoId: string) {
   window.open(`/pedidos/venda-direta/${pedidoId}/imprimir`, "_blank", "noopener");
 }
 
-const MODAL: Record<string, string> = { frete_fetely: "Frete Fetély", retirada: "Retirada no Site SP" };
+const MODAL: Record<string, string> = { frete_fetely: "Frete Fetély", retirada: "Retirada no Site SP", balcao: "Cliente leva agora" };
 const cpfMascarado = (cpf: string | null | undefined) => {
   const d = (cpf ?? "").replace(/\D/g, "");
   return d.length === 11 ? `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**` : "—";

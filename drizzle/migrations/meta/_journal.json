@@ -1394,6 +1394,13 @@
       "when": 1796502924313,
       "tag": "0198_vd_maquininha_concilia_safrapay",
       "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1796504324930,
+      "tag": "0199_vd_showroom_balcao",
+      "breakpoints": true
     }
   ]
 }
