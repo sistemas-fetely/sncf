@@ -1387,6 +1387,13 @@
       "when": 1796501048668,
       "tag": "0197_vd_despachar_ate",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1796502924313,
+      "tag": "0198_vd_maquininha_concilia_safrapay",
+      "breakpoints": true
     }
   ]
 }

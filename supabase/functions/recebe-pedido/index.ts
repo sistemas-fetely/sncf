@@ -238,6 +238,19 @@ Deno.serve(async (req) => {
         return jsonResponse(200, { ok: true, cotacao_id, valida_ate, correios_erro, opcoes });
       }
 
+      // VD-MAQUININHA-CONCILIA-SAFRAPAY (05/12/2026): o balcão manda `entrega.nsu` na maquininha.
+      // Grava em pedidos.nsu_maquininha (o banco confirma se casar com a venda Safrapay).
+      // Ausente = nada muda; falha vira aviso, nunca desfaz o pedido.
+      const gravarNsuMaquininha = async (pedidoId: string | undefined, meio: unknown) => {
+        const bruto = body.entrega?.nsu;
+        const nsu = typeof bruto === "number" ? String(bruto) : typeof bruto === "string" ? bruto.trim() : "";
+        if (!pedidoId || !nsu || (meio !== undefined && meio !== null && meio !== "cartao_maquininha")) return {};
+        const { data, error } = await supabase.rpc("fn_vd_gravar_nsu_maquininha", { p_pedido_id: pedidoId, p_nsu: nsu, p_origem: "fop" });
+        if (error) return { nsu_aviso: error.message };
+        const r: any = data ?? {};
+        return { nsu_maquininha: r.nsu ?? nsu, pagamento_safrapay: { situacao: r.situacao ?? null, confirmado: r.confirmado === true, motivo: r.motivo ?? null } };
+      };
+
       if (body.tipo === "balcao_criar") {
         const inv = exigeUuid(body.fop_profile_id, "fop_profile_id");
         if (inv) return inv;
@@ -280,8 +293,9 @@ Deno.serve(async (req) => {
             console.error("[recebe-pedido] balcao_criar: link falhou", res.pedido_id, link_erro);
           }
         }
+        const nsuInfo = await gravarNsuMaquininha(res.pedido_id, regra);
         return jsonResponse(200, {
-          ok: true, ...res, link_pagamento, link_erro,
+          ok: true, ...res, ...nsuInfo, link_pagamento, link_erro,
           ...(linkSafra ? {
             link_expira_em, max_parcelas, url: link_pagamento, expira_em: link_expira_em,
             meio: regra === "pix_safra" ? "pix" : "cartao", pagamento_link_id,
@@ -400,7 +414,8 @@ Deno.serve(async (req) => {
         });
         if (error) return erroRpc(error);
         const res: any = data ?? {};
-        return jsonResponse(200, { ok: true, ...res, ...(await linkSafraSePreciso(res, body.pedido_id)) });
+        const nsuInfo = await gravarNsuMaquininha(body.pedido_id, res.pagamento ?? res.meio ?? body.meio ?? null);
+        return jsonResponse(200, { ok: true, ...res, ...nsuInfo, ...(await linkSafraSePreciso(res, body.pedido_id)) });
       }
 
       if (body.tipo === "balcao_trocar_meio") {

@@ -5,6 +5,8 @@ import { EstoqueSiteSpTab } from "@/components/venda-direta/EstoqueSiteSpTab";
 import { ConteudoAba } from "@/components/AbaGate";
 import { useAbaUrl } from "@/hooks/useAbaUrl";
 import { ConfirmarPagamentoDialog } from "@/components/pedidos/dialogs/ConfirmarPagamentoDialog";
+import { useSafrapayMaquininhaVD } from "@/components/venda-direta/SafrapayMaquininhaVD";
+import { seloSafrapayVD } from "@/lib/pedidos/safrapayMaquininhaVD";
 import { CodProduto } from "@/components/produto/CodProduto";
 import { LinkCartaoDialog } from "@/components/venda-direta/LinkCartao";
 import { TrocarMeioPagamentoDialog } from "@/components/venda-direta/TrocarMeioPagamento";
@@ -158,6 +160,7 @@ export default function VendaDiretaGestao() {
   const modalLabel = (m: string | null) => m ? MODAL_LABEL[m] ?? rotuloServico(servicosQ.data ?? [], m === "entrega" ? "pac" : m) : "—";
   const [aba] = useAbaUrl("gestao");
   const qc = useQueryClient();
+  const safrapayQ = useSafrapayMaquininhaVD(null);
   const { podeEditar } = usePermissoesTela("tela.venda_direta_gestao");
   const creditoPermissao = usePermissaoAcao("acao.pedido_dinheiro");
   const devolucoesQ = useDevolucoesVD();
@@ -511,6 +514,12 @@ export default function VendaDiretaGestao() {
                             <div>
                               <div className="text-muted-foreground">Aguardando</div>
                               <div className="text-xs text-muted-foreground">{pagamentoLabel(l.pagamento)} · há {tempoDesde(l.recebido_em)}</div>
+                              {l.pagamento === "cartao_maquininha" && (() => {
+                                const selo = seloSafrapayVD(safrapayQ.data?.get(l.id));
+                                return selo ? (
+                                  <Badge variant="outline" className={selo.tom === "atencao" ? "mt-1 max-w-full whitespace-normal border-warning/50 bg-warning/10 text-warning-strong" : "mt-1 max-w-full whitespace-normal border-info/50 bg-info/10 text-foreground"}>{selo.texto}</Badge>
+                                ) : null;
+                              })()}
                             </div>
                           )}
                         </TableCell>

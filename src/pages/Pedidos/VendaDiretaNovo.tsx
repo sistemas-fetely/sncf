@@ -1,3 +1,4 @@
+import { soDigitosNsu } from "@/lib/pedidos/safrapayMaquininhaVD";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { precoItemSocio } from "@/lib/pedidos/contaCorrenteSocio";
 import { CodProduto } from "@/components/produto/CodProduto";
@@ -109,7 +110,7 @@ interface PedidoEdicao {
   linha: LinhaVD & { pagamento_confirmado_em: string | null };
   estagio: string; cancelado_em: string | null; reembolsoAtivo: boolean;
   cliente: ClienteBusca | null; itens: Item[]; modo: ModalVd; endereco: Endereco; beneficio: BeneficioEstado; observacao: string;
-  instrucaoExpedicao: string; transportadoraId: string | null; expectativaCliente: string;
+  instrucaoExpedicao: string; transportadoraId: string | null; expectativaCliente: string; nsuMaquininha: string;
 }
 
 
@@ -163,6 +164,17 @@ export default function VendaDiretaNovo() {
   const [beneficio, setBeneficio] = useState<BeneficioEstado>(BENEFICIO_VAZIO);
   const [anexarComprovante, setAnexarComprovante] = useState(false);
   const [pagamento, setPagamento] = useState<PagamentoVD>("pix_safra");
+  const [nsuMaquininha, setNsuMaquininha] = useState("");
+  const gravarNsu = async (pedidoId: string, nsu: string, prefixo: string) => {
+    const { data, error } = await supabase.rpc("fn_vd_definir_nsu_maquininha", { p_pedido_id: pedidoId, p_nsu: soDigitosNsu(nsu) || null });
+    if (error) {
+      await Promise.all([invalidarVendaDireta(queryClient), invalidarPedido(queryClient, pedidoId)]);
+      throw new Error(`${prefixo}: ${rawMessage(error)}`);
+    }
+    const r = (data ?? {}) as { confirmado?: boolean; motivo?: string | null };
+    if (r.confirmado) toast.success("Pagamento confirmado pela venda Safrapay.");
+    else if (r.motivo) toast.message(`NSU salvo: ${r.motivo}`);
+  };
   // Bonificação: quem autorizou, motivo (motivos_concessao) e observação.
   const [bonifAutorizado, setBonifAutorizado] = useState("");
   const [bonifMotivo, setBonifMotivo] = useState("brinde");
@@ -206,7 +218,7 @@ export default function VendaDiretaNovo() {
     queryFn: async (): Promise<PedidoEdicao> => {
       const { data: p, error } = await (supabase as any)
         .from("pedidos")
-        .select("id, id_externo, estagio, cancelado_em, parceiro_id, forma_solicitada, valor_liquido, endereco_entrega, observacao_pedido, itens_json, instrucao_expedicao, data_expectativa_cliente, transportadora_id")
+        .select("id, id_externo, estagio, cancelado_em, parceiro_id, forma_solicitada, valor_liquido, endereco_entrega, observacao_pedido, itens_json, instrucao_expedicao, data_expectativa_cliente, transportadora_id, nsu_maquininha")
         .eq("id", editId).maybeSingle();
       if (error) throw error;
       if (!p) throw new Error("Pedido não encontrado.");
@@ -273,6 +285,7 @@ export default function VendaDiretaNovo() {
         observacao: observacaoSemBeneficio(p.observacao_pedido),
         instrucaoExpedicao: p.instrucao_expedicao ?? "",
         expectativaCliente: p.data_expectativa_cliente ?? "",
+        nsuMaquininha: p.nsu_maquininha ?? "",
         transportadoraId: p.transportadora_id ?? null,
       };
     },
@@ -288,6 +301,7 @@ export default function VendaDiretaNovo() {
     setEnderecoEditado(true); setBeneficio(d.beneficio); setObservacao(d.observacao);
     setInstrucaoExpedicao(d.instrucaoExpedicao);
     setExpectativaCliente(d.expectativaCliente);
+    setNsuMaquininha(d.nsuMaquininha ?? "");
   }, [edQ.data]);
   const bloqueioEdicao: string | null = !edQ.data ? null
     : edQ.data.cancelado_em ? "Pedido cancelado — não pode ser editado."
@@ -594,6 +608,9 @@ export default function VendaDiretaNovo() {
             throw new Error(`Pedido editado, mas a instrução não foi salva: ${rawMessage(e)}`);
           }
         }
+        if (editId && pagamento === "cartao_maquininha" && soDigitosNsu(nsuMaquininha) !== (edQ.data?.nsuMaquininha ?? "")) {
+          await gravarNsu(editId, nsuMaquininha, `Pedido editado, mas o NSU não foi salvo`);
+        }
         return data as Resultado;
       }
       if (expectativaInvalidaNaCriacao(expectativaCliente)) throw new Error("A data em que o cliente espera receber não pode ser no passado.");
@@ -628,6 +645,10 @@ export default function VendaDiretaNovo() {
           throw new Error(`${r.id_externo} criado, mas a instrução não foi salva. Tente salvar novamente para salvar apenas a instrução: ${rawMessage(e)}`);
         }
         criadoAguardandoInstrucao.current = null;
+      }
+      if (pagamento === "cartao_maquininha" && soDigitosNsu(nsuMaquininha)) {
+        const r = data as Resultado;
+        await gravarNsu(r.pedido_id, nsuMaquininha, `${r.id_externo} criado, mas o NSU não foi salvo`);
       }
       return data as Resultado;
     },
@@ -1087,6 +1108,14 @@ export default function VendaDiretaNovo() {
                 <span className="block text-xs text-muted-foreground">Passa na loja · sem link · anexar o comprovante</span>
               </span>
             </label>
+            {pagamento === "cartao_maquininha" && (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="nsu-maquininha">NSU da maquininha</Label>
+                <Input id="nsu-maquininha" inputMode="numeric" placeholder="Ex.: 17863329806" value={nsuMaquininha}
+                  onChange={(e) => setNsuMaquininha(soDigitosNsu(e.target.value))} />
+                <span className="block text-xs text-muted-foreground">Opcional. Com o NSU, o pagamento confirma sozinho quando a venda aparecer na Safrapay.</span>
+              </div>
+            )}
             {!edicao && (
               <label className="flex items-start gap-2 text-sm">
                 <RadioGroupItem value="bonificacao" className="mt-0.5" />

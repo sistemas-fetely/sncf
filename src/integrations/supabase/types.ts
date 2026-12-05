@@ -83752,6 +83752,7 @@ export type Database = {
           nf_data: string | null
           nf_email_enviado_em: string | null
           nf_numero: string | null
+          nsu_maquininha: string | null
           observacao: string | null
           observacao_cliente: string | null
           observacao_pedido: string | null
@@ -83885,6 +83886,7 @@ export type Database = {
           nf_data?: string | null
           nf_email_enviado_em?: string | null
           nf_numero?: string | null
+          nsu_maquininha?: string | null
           observacao?: string | null
           observacao_cliente?: string | null
           observacao_pedido?: string | null
@@ -84017,6 +84019,7 @@ export type Database = {
           nf_data?: string | null
           nf_email_enviado_em?: string | null
           nf_numero?: string | null
+          nsu_maquininha?: string | null
           observacao?: string | null
           observacao_cliente?: string | null
           observacao_pedido?: string | null
@@ -216587,6 +216590,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      fn_safrapay_nsu_dono: {
+        Args: { p_nsu: string; p_pedido_id: string }
+        Returns: string
+      }
+      fn_safrapay_venda_momento: {
+        Args: { p_data: string; p_hora: string }
+        Returns: string
+      }
       fn_saldo_diario_registrar: {
         Args: {
           p_conta: string
@@ -217017,6 +217028,10 @@ export type Database = {
           uf: string
         }[]
       }
+      fn_vd_confirmar_com_safrapay: {
+        Args: { p_nsu: string; p_pedido_id: string }
+        Returns: Json
+      }
       fn_vd_cotar_transportadora: {
         Args: { p_cep: string; p_itens: Json; p_valor?: number }
         Returns: Json
@@ -217028,6 +217043,10 @@ export type Database = {
       }
       fn_vd_definir_expectativa_cliente: {
         Args: { p_data: string; p_pedido_id: string }
+        Returns: Json
+      }
+      fn_vd_definir_nsu_maquininha: {
+        Args: { p_nsu: string; p_pedido_id: string }
         Returns: Json
       }
       fn_vd_desfazer_escolha_cd: {
@@ -217071,8 +217090,36 @@ export type Database = {
         }
         Returns: Json
       }
+      fn_vd_gravar_nsu_maquininha: {
+        Args: { p_nsu: string; p_origem: string; p_pedido_id: string }
+        Returns: Json
+      }
+      fn_vd_maquininha_avaliar: { Args: { p_pedido_id: string }; Returns: Json }
+      fn_vd_maquininha_safrapay_lista: {
+        Args: { p_pedido_id?: string }
+        Returns: {
+          autorizacao: string
+          data_hora: string
+          id_externo: string
+          motivo: string
+          nsu: string
+          parcelas: number
+          pedido_id: string
+          produto: string
+          situacao: string
+          terminal: string
+          valor_a_pagar: number
+          valor_bruto: number
+          valor_liquido: number
+        }[]
+      }
+      fn_vd_maquininha_tentar_confirmar: {
+        Args: { p_pedido_id: string }
+        Returns: Json
+      }
       fn_vd_meio_atual: { Args: { p_pedido_id: string }; Returns: string }
       fn_vd_modal_efetivo: { Args: { p_pedido_id: string }; Returns: string }
+      fn_vd_nsu_normalizar: { Args: { p_nsu: string }; Returns: string }
       fn_vd_separar_instrucao: {
         Args: { p_obs: string }
         Returns: {

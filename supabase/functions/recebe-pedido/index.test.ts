@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { lerDataExpectativa } from "./expectativa.ts";
 
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { code?: string; message: string } | null };
@@ -70,7 +71,7 @@ export async function handlerFor(options: {
   let handler: (req: Request) => Promise<Response> = async () => new Response(null, { status: 503 });
   const source = await Bun.file(new URL("./index.ts", import.meta.url)).text();
   const js = new Bun.Transpiler({ loader: "ts" }).transformSync(source.replace(/^import .*;\r?\n/gm, ""));
-  new Function("createClient", "Deno", "fetch", js)(
+  new Function("createClient", "Deno", "fetch", "lerDataExpectativa", js)(
     () => sb,
     { env: { get: () => "test-only" }, serve: (fn: typeof handler) => { handler = fn; } },
     async (_url: string, init: RequestInit) => {
@@ -78,6 +79,7 @@ export async function handlerFor(options: {
       if (options.internal) return options.internal(_url, init);
       return Response.json({ ok: false, erro: "Cotação simulada: nenhuma gravação" });
     },
+    lerDataExpectativa,
   );
   const invoke = (body: Row) => handler(new Request("http://localhost/recebe-pedido", {
     method: "POST", headers: { Authorization: "Bearer test-only", "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -365,4 +367,24 @@ test("balcao_cancelar com sync lançando erro de rede ainda devolve ok", async (
   });
   const data = await (await invoke({ tipo: "balcao_cancelar", ...idsCancelar, motivo: "x" })).json();
   expect(data).toMatchObject({ ok: true, aviso_link: "conexão recusada" });
+});
+
+test("FOP manda nsu na maquininha e grava no pedido (criação e edição); sem nsu não chama", async () => {
+  const rpc = async (name: string) => name === "fn_vd_gravar_nsu_maquininha"
+    ? { data: { ok: true, nsu: "17863329806", situacao: "confirmavel", confirmado: true }, error: null }
+    : { data: { pedido_id: ids.pedido_id, pagamento: "cartao_maquininha" }, error: null };
+  const c = await handlerFor({ rpc });
+  const data = await (await c.invoke({ tipo: "balcao_criar", ...ids, pagamento: "cartao_maquininha", entrega: { modo: "balcao", nsu: " 17863329806 " } })).json();
+  const g = c.calls.find(x => x.name === "fn_vd_gravar_nsu_maquininha");
+  expect(g?.args).toEqual({ p_pedido_id: ids.pedido_id, p_nsu: "17863329806", p_origem: "fop" });
+  expect(data).toMatchObject({ nsu_maquininha: "17863329806", pagamento_safrapay: { confirmado: true } });
+  const e = await handlerFor({ rpc });
+  await e.invoke({ tipo: "balcao_editar", ...ids, entrega: { modo: "balcao", nsu: "17863329806" } });
+  expect(e.calls.some(x => x.name === "fn_vd_gravar_nsu_maquininha" && x.args.p_pedido_id === ids.pedido_id)).toBe(true);
+  const s = await handlerFor({ rpc });
+  await s.invoke({ tipo: "balcao_criar", ...ids, pagamento: "cartao_maquininha", entrega: { modo: "balcao" } });
+  expect(s.calls.some(x => x.name === "fn_vd_gravar_nsu_maquininha")).toBe(false);
+  const p = await handlerFor({ rpc: async (name: string) => name === "fn_vd_gravar_nsu_maquininha" ? { data: null, error: null } : { data: { pedido_id: ids.pedido_id, pagamento: "pix" }, error: null } });
+  await p.invoke({ tipo: "balcao_criar", ...ids, pagamento: "pix", entrega: { nsu: "123" } });
+  expect(p.calls.some(x => x.name === "fn_vd_gravar_nsu_maquininha")).toBe(false);
 });
