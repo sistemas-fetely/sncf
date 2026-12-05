@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { servicosDaVenda } from "./selecao.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { carregarFeriados, dataPostagem, dataApi, erroHoraLimite, eventoRecusado, lerDataMaxima, somarDiasUteis, type ClienteFeriados, type ServicoCorreios } from "../_shared/correios-entrega.ts";
 
@@ -166,14 +167,12 @@ Deno.serve(async (req) => {
     } catch (e) { return fail((e as Error).message, 400); }
 
     const { data: dimensao, error: dimErr } = await sb.from("correios_servico_codigo")
-      .select("servico,codigo_servico,rotulo,modo,expresso,hora_limite,ordem").eq("ativo", true).order("ordem");
+      .select("servico,codigo_servico,rotulo,modo,expresso,hora_limite,ordem,oferece_venda").eq("ativo", true).order("ordem");
     if (dimErr) return fail(dimErr.message, 500);
     if (!dimensao?.length) return fail("Nenhum serviço Correios ativo cadastrado", 422);
-    const servicos = body.servicos === undefined ? dimensao.map((s) => s.codigo_servico) : body.servicos;
-    if (!Array.isArray(servicos) || servicos.length === 0 || servicos.some((s: unknown) => typeof s !== "string" || !/^\d{5}$/.test(s))) {
-      return fail("servicos deve ser lista de códigos com 5 dígitos", 400);
-    }
-
+    const escolha = servicosDaVenda(dimensao, body.servicos);
+    if (!escolha.ok) return fail(escolha.erro, 400);
+    const servicos = escolha.codigos;
     const selecionados = (dimensao as ServicoCorreios[]).filter((s) => servicos.includes(s.codigo_servico));
     if (selecionados.length !== new Set(servicos).size) return fail("Serviço solicitado não cadastrado ou inativo", 400);
     const { data: centros, error: cdErr } = await sb.from("centro_distribuicao").select("codigo,cep,hora_corte_postagem").not("cep", "is", null);

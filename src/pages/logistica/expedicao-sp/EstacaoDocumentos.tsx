@@ -223,6 +223,8 @@ export function EstacaoDocumentos({ pedido, embalagem, bloqueado = false }: Prop
               ); })}
             </div>
             {servicosQ.error && <span role="alert" className="text-sm text-destructive">{formatError(servicosQ.error)}</span>}
+            {(() => { const aviso = servicosQ.data?.find((s) => s.servico === servicoEscolhido)?.aviso_operacao?.trim();
+              return aviso ? <p role="note" className="w-full rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">{aviso}</p> : null; })()}
             {!pp && (
               <span className="text-sm font-medium">
                 {pedido.frete_gratis ? "frete grátis" : `cliente pagou ${formatBRL(pedido.frete_cliente_valor ?? 0)}`}

@@ -35888,10 +35888,12 @@ export type Database = {
       correios_servico_codigo: {
         Row: {
           ativo: boolean
+          aviso_operacao: string | null
           codigo_servico: string
           expresso: boolean
           hora_limite: string | null
           modo: string | null
+          oferece_venda: boolean
           ordem: number | null
           rotulo: string | null
           servico: string
@@ -35899,20 +35901,24 @@ export type Database = {
         ComputedFields: never
         Insert: {
           ativo?: boolean
+          aviso_operacao?: string | null
           codigo_servico: string
           expresso?: boolean
           hora_limite?: string | null
           modo?: string | null
+          oferece_venda?: boolean
           ordem?: number | null
           rotulo?: string | null
           servico: string
         }
         Update: {
           ativo?: boolean
+          aviso_operacao?: string | null
           codigo_servico?: string
           expresso?: boolean
           hora_limite?: string | null
           modo?: string | null
+          oferece_venda?: boolean
           ordem?: number | null
           rotulo?: string | null
           servico?: string

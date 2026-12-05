@@ -50,7 +50,7 @@ export function useCotacaoTransportadora(cep: string, itens: { sku: string; quan
       if (!plano) throw new Error("Plano de volumes indisponível.");
       if (!podeCotarCorreiosSC(plano)) return { opcoes: [], erro: plano.motivo ?? plano.erro ?? "Pedido inelegível." };
       // Preserva SC/XPM: o novo default da edge não amplia os serviços desta chamada.
-      const servicos = (await lerServicosCorreios()).filter((s) => !s.expresso).map((s) => s.codigo_servico);
+      const servicos = (await lerServicosCorreios({ soVenda: true })).filter((s) => !s.expresso).map((s) => s.codigo_servico);
       const resposta = await supabase.functions.invoke("correios-cotar", { body: { ...bodyCorreiosSC(plano), servicos } });
       if (resposta.error) {
         const contexto = resposta.error.context;

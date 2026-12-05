@@ -18,7 +18,7 @@ const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
 const digitos = (valor: string) => valor.replace(/\D/g, "");
 
 export function CotacaoApiCorreios() {
-  const servicosQ = useServicosCorreios();
+  const servicosQ = useServicosCorreios({ soVenda: true });
   const [origem, setOrigem] = useState("");
   const [destino, setDestino] = useState("");
   const [peso, setPeso] = useState("");

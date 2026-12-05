@@ -155,7 +155,7 @@ Deno.serve(async (req) => {
           supabase.from("vd_modo_modal").select("modo, modal_codigo, centro_tipo_exigido"),
           supabase.from("b2c_modal_entrega").select("codigo, sem_despacho, ativo").eq("ativo", true),
           supabase.from("centro_distribuicao").select("cep, tipo, poder_de_terceiro").eq("codigo", centroOrigem).maybeSingle(),
-          supabase.from("correios_servico_codigo").select("servico,codigo_servico,rotulo,modo,expresso,ordem").eq("ativo", true).order("ordem"),
+          supabase.from("correios_servico_codigo").select("servico,codigo_servico,rotulo,modo,expresso,ordem").eq("ativo", true).eq("oferece_venda", true).order("ordem"),
           supabase.from("centro_distribuicao").select("cep").eq("codigo", "SITE-SP").maybeSingle(),
         ]);
         if (resModos.error) return erroRpc(resModos.error);

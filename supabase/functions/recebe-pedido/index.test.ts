@@ -13,11 +13,11 @@ const mappings = [
   { modo: "transportadora", modal_codigo: "TRANSPORTADORA", centro_tipo_exigido: null },
 ];
 const services = [
-  { servico: "SEDEX HOJE", rotulo: "SEDEX Hoje", modo: "sedex_hoje", codigo_servico: "03204", expresso: true, ativo: true, ordem: 1 },
-  { servico: "SEDEX 10", rotulo: "SEDEX 10", modo: "sedex10", codigo_servico: "03158", expresso: true, ativo: true, ordem: 2 },
-  { servico: "SEDEX 12", rotulo: "SEDEX 12", modo: "sedex12", codigo_servico: "03140", expresso: true, ativo: true, ordem: 3 },
-  { servico: "SEDEX", rotulo: "SEDEX", modo: "sedex", codigo_servico: "03220", expresso: false, ativo: true, ordem: 10 },
-  { servico: "PAC", rotulo: "PAC", modo: "pac", codigo_servico: "03298", expresso: false, ativo: true, ordem: 20 },
+  { servico: "SEDEX HOJE", rotulo: "SEDEX Hoje", modo: "sedex_hoje", codigo_servico: "03204", expresso: true, ativo: true, oferece_venda: true, ordem: 1 },
+  { servico: "SEDEX 10", rotulo: "SEDEX 10", modo: "sedex10", codigo_servico: "03158", expresso: true, ativo: true, oferece_venda: true, ordem: 2 },
+  { servico: "SEDEX 12", rotulo: "SEDEX 12", modo: "sedex12", codigo_servico: "03140", expresso: true, ativo: true, oferece_venda: true, ordem: 3 },
+  { servico: "SEDEX", rotulo: "SEDEX", modo: "sedex", codigo_servico: "03220", expresso: false, ativo: true, oferece_venda: true, ordem: 10 },
+  { servico: "PAC", rotulo: "PAC", modo: "pac", codigo_servico: "03298", expresso: false, ativo: true, oferece_venda: true, ordem: 20 },
 ];
 const modals = [
   { codigo: "CORREIOS", sem_despacho: false, ativo: true },
@@ -285,6 +285,19 @@ test("Balcão SP oferece expressos cotados na ordem da dimensão e devolve data 
   expect(data.opcoes.filter((o: Row) => ["sedex_hoje", "sedex10", "sedex12"].includes(String(o.modo))).map((o: Row) => [o.frete_cobrado, o.gratis])).toEqual([[38, false], [38, false], [38, false]]);
   expect(quotes[0].servicos).toEqual(["03204", "03158", "03140", "03220", "03298"]);
   expect(calls).toHaveLength(7);
+});
+
+test("balcao_calcular não devolve sedex_hoje quando oferece_venda=false nem pede sua cotação", async () => {
+  const cotacoes = services.map(s => ({ codigo: s.codigo_servico, preco: 30, data_prevista: "2026-12-02", erro: null }));
+  const semHoje = services.map(s => s.modo === "sedex_hoje" ? { ...s, oferece_venda: false } : s);
+  const { invoke, quotes } = await handlerFor({
+    tables: { correios_servico_codigo: semHoje, vd_modo_modal: mappings, b2c_modal_entrega: modals, centro_distribuicao: [{ codigo: "SITE-SP", tipo: "armazem", cep: "01139000" }] },
+    internal: async () => Response.json({ ok: true, cotacao_id: "cotacao", cotacoes }),
+    rpc: async () => ({ data: { frete_cobrado: 38, valor_total: 53, endereco_entrega: { frete: { gratis: false } } }, error: null }),
+  });
+  const data = await (await invoke({ tipo: "balcao_calcular", centro_codigo: "SITE-SP", endereco: { cep: "01310100" } })).json();
+  expect(data.opcoes.map((o: Row) => o.modo)).toEqual(["retirada", "sedex10", "sedex12", "sedex", "pac", "frete_fetely"]);
+  expect(quotes[0].servicos).toEqual(["03158", "03140", "03220", "03298"]);
 });
 
 for (const modo of ["sedex_hoje", "sedex10", "sedex12"]) {

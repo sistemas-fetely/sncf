@@ -157,7 +157,7 @@ export function useCotacaoCorreios(pedidoId: string | undefined, valorReferencia
       }
 
       const [servicos, site] = await Promise.all([
-        lerServicosCorreios(),
+        lerServicosCorreios({ soVenda: true }),
         (supabase as any).from("centro_distribuicao").select("cep").eq("codigo", "SITE-SP").single(),
       ]);
       if (site.error) throw site.error;

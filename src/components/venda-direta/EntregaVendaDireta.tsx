@@ -52,7 +52,7 @@ interface CotacaoTabela {
  * O servidor recalcula o frete no criar_pedido_venda_direta — aqui é só a leitura para a tela.
  */
 export function useFreteVendaDireta(cep: string, itens: ItemCot[]) {
-  const servicosQ = useServicosCorreios();
+  const servicosQ = useServicosCorreios({ soVenda: true });
   const cepOk = cep.length === 8;
   const itensKey = itens.map((i) => `${i.sku}:${i.quantidade}`).sort().join("|");
   const [chave, setChave] = useState<string | null>(null);
