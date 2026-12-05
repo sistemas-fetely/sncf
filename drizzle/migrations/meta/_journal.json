@@ -1373,6 +1373,13 @@
       "when": 1796475093930,
       "tag": "0195_vd_obs_e_expectativa",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1796499368063,
+      "tag": "0196_fn_produto_formato_validar_patch_lote",
+      "breakpoints": true
     }
   ]
 }

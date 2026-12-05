@@ -216172,6 +216172,16 @@ export type Database = {
           valor: string
         }[]
       }
+      fn_produto_formato_validar_patch_lote: {
+        Args: { p_itens: Json }
+        Returns: {
+          campo: string
+          cod_cadastro: string
+          motivo: string
+          regra: string
+          valor: string
+        }[]
+      }
       fn_produto_formato_violacoes: {
         Args: {
           p: Omit<
@@ -216891,6 +216901,10 @@ export type Database = {
       }
       fn_troca_papel: {
         Args: { expr: string; sensivel: boolean }
+        Returns: string
+      }
+      fn_trs_previsao_entrega: {
+        Args: { p_pedido_id: string }
         Returns: string
       }
       fn_trs_receber_destino: {

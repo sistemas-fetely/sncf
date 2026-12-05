@@ -28,7 +28,7 @@ export async function pegarTrava(rpc: Rpc, dono: "leitura" | "aplicacao", ator: 
   const intervalo = Math.min(60_000, prazo * 1000 / 3);
   const timer = setInterval(() => { void renovar().catch(() => {}); }, intervalo);
   return {
-    verificar: async () => { if (falha) throw falha; if (solta) throw new Error('A trava do catálogo foi liberada.'); if (prazo === PRAZO_TRAVA || Date.now() - renovadaEm >= intervalo) await renovar(); },
+    verificar: async () => { if (falha) throw falha; if (solta) throw new Error('Operação interrompida antes de concluir (limite do servidor). Rode de novo.'); if (prazo === PRAZO_TRAVA || Date.now() - renovadaEm >= intervalo) await renovar(); },
     soltar: async () => {
       if (solta) return;
       clearInterval(timer);

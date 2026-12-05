@@ -1,3 +1,4 @@
+import { validarFiscaisEmLote, type MudancaFiscal } from "../_shared/catalogo-planilha/validacao-lote.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
@@ -194,6 +195,7 @@ Deno.serve(async req => {
     const mudancas: Record<string, unknown>[] = [], baseInicial: Record<string, unknown>[] = [];
     const vistos = new Set<string>();
     const catalogoSemCadastro: LinhaCatalogoNova[] = [];
+    const fiscaisPendentes = new Map<string, MudancaFiscal[]>();
     for (const linha of linhas) {
       if (vistos.has(linha.cod)) { mudancas.push({ cod_cadastro: linha.cod, campo: `_linha_${linha.linha}`, dono: "operacoes", tipo: "erro", erro: `Código repetido na linha ${linha.linha}` }); continue; }
       vistos.add(linha.cod);
@@ -236,18 +238,10 @@ Deno.serve(async req => {
         if (celula.tipo !== "erro" && !bases.has(key) && celula.valor_sistema != null) baseInicial.push({ cod_cadastro: linha.cod, campo: coluna, valor: celula.valor_sistema });
         if (celula.tipo) mudancas.push({ cod_cadastro: linha.cod, campo: coluna, dono: "produto", ...celula });
       }
-      // One format check per product with all its fiscal fields (was one RPC per cell).
-      if (fiscais.length) {
-        const validar = await sb.rpc("fn_produto_formato_validar_patch", { p_cod_cadastro: linha.cod, p_campos: Object.fromEntries(fiscais.map(m => [m.campo, m._planilha])) });
-        if (validar.error) throw validar.error;
-        const motivos = new Map<string, string[]>();
-        for (const v of (validar.data ?? []) as { campo: string; motivo: string }[]) motivos.set(v.campo, [...(motivos.get(v.campo) ?? []), v.motivo]);
-        for (const { _planilha: _, ...m } of fiscais) {
-          const erroCelula = motivos.get(String(m.campo))?.join("; ") || null;
-          mudancas.push({ ...m, tipo: erroCelula ? "erro" : m.tipo, erro: erroCelula });
-        }
-      }
+      // Fiscal cells keep their position; validated in batch after the loop (was one RPC per product).
+      if (fiscais.length) { mudancas.push(...fiscais); fiscaisPendentes.set(linha.cod, fiscais as MudancaFiscal[]); }
     }
+    await validarFiscaisEmLote(fiscaisPendentes, async itens => await sb.rpc("fn_produto_formato_validar_patch_lote", { p_itens: itens }), async () => { await trava?.verificar(); });
     medir('comparacao_validacao');
     let propostas = null;
     if (linhasCodigos) {
