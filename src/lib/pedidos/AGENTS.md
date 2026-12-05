@@ -1,0 +1,1 @@
+- VD `despachar_ate`/`despacho_situacao` come only from `fn_vd_despacho_alvo` (pure rule `fn_vd_despacho_calc`, business days via `fn_dia_util_sub`, prazo from `endereco_entrega.frete.prazo_dias`), exposed by the VD/Mesa views and FOP bridge, never stored; the front only formats via `src/lib/pedidos/despachoAlvo.ts`, so changing freight or date recalculates everywhere.
