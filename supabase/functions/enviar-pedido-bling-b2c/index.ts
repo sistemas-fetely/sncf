@@ -358,6 +358,16 @@ Deno.serve(async (req) => {
     // Clientes externos so depois de saber que ha trabalho (evita OAuth a toa).
     const freshToken = await ensureFreshToken(supabase, cfg);
     const bling = makeBlingClient(supabase, cfg, freshToken);
+    // Anti-duplicata: venda já criada no Bling para este numeroLoja (POST sem resposta).
+    async function buscarVendaExistente(numeroLoja: string): Promise<{ id: number; numero: string | null } | null> {
+      await dormir(ESPERA_ENTRE_CHAMADAS_MS);
+      const resp = await bling.get(`/pedidos/vendas?numerosLojas[]=${encodeURIComponent(numeroLoja)}`);
+      const lista = (resp?.data ?? []) as Array<{ id?: number; numero?: number | string; numeroLoja?: string }>;
+      const v = lista.find((x) => String(x?.numeroLoja ?? "") === numeroLoja);
+      if (!v?.id) return null;
+      return { id: Number(v.id), numero: v.numero != null && String(v.numero).trim() !== "" ? String(v.numero).trim() : null };
+    }
+
     // Cliente Shopify so quando ha item de origem Shopify no lote: linha de Venda
     // Direta (origem SNCF) nao toca Shopify em nada.
     const shopify = itensFila.some((i) => i.shopify_pedido_id)
@@ -1548,7 +1558,7 @@ Deno.serve(async (req) => {
               bairro: bairroEndereco || "Não informado",
               cep: soDigitos(ender?.zip ?? pedido.shipping_zip),
               municipio: municipioEndereco,
-              uf: (ender?.provinceCode ?? pedido.shipping_province ?? "").toString().slice(0, 2),
+              uf: ufFinal,
             },
           },
         };
@@ -1613,7 +1623,7 @@ Deno.serve(async (req) => {
                     bairro: bairroEndereco || "Não informado",
                     cep: soDigitos(ender?.zip ?? pedido.shipping_zip),
                     municipio: municipioEndereco,
-                    uf: (ender?.provinceCode ?? pedido.shipping_province ?? "").toString().slice(0, 2),
+                    uf: ufFinal,
                   },
                 },
               });
@@ -1760,7 +1770,7 @@ Deno.serve(async (req) => {
               bairro: bairroEndereco || "Não informado",
               cep: soDigitos(ender?.zip ?? pedido.shipping_zip),
               municipio: municipioEndereco,
-              uf: (ender?.provinceCode ?? pedido.shipping_province ?? "").toString().slice(0, 2),
+              uf: ufFinal,
               nomePais: "",
             },
           },
@@ -1782,6 +1792,52 @@ Deno.serve(async (req) => {
             payload,
           });
           continue;
+        }
+
+        // Sucesso (POST novo ou venda já existente vinculada): fila `enviado` + log + detalhes.
+        const marcarEnviado = async (idEnv: number, numEnv: string | null, aviso: string | null) => {
+          const { error: eOk } = await supabase
+            .from("bling_pedido_fila_b2c")
+            .update({
+              status: "enviado",
+              bling_pedido_id: idEnv,
+              // Número curto do Bling (pode vir null se a busca silenciosa falhou —
+              // a descida não depende dele).
+              bling_pedido_numero: numEnv,
+              processado_em: new Date().toISOString(),
+              // aviso de endereco (se houve) sobrevive ao sucesso — nao some no null.
+              ultimo_erro: ([avisoEndereco, avisoTel, aviso].filter(Boolean).join(" · ") || null),
+            })
+            .eq("id", item.id);
+          if (eOk) {
+            // O pedido JA existe no Bling. Nao ha o que desfazer: grita alto com o id
+            // para conserto manual — a UNIQUE de `shopify_pedido_id` impede duplicar.
+            console.error("[b2c-descida] pedido criado no Bling mas fila não atualizou", {
+              fila_id: item.id,
+              bling_pedido_id: idEnv,
+              bling_pedido_numero: numEnv,
+              erro: eOk.message,
+            });
+          }
+
+          resultado.enviados++;
+          resultado.detalhes.push({
+            fila_id: item.id,
+            shopify_pedido_id: item.shopify_pedido_id,
+            order_name: item.order_name,
+            resultado: "enviado",
+            bling_pedido_id: idEnv,
+            bling_pedido_numero: numEnv,
+          });
+        };
+
+        // Retentativa: a venda pode ter sido criada num POST cuja resposta não chegou.
+        if (tentativasAtuais > 0) {
+          const existente = await buscarVendaExistente(String(item.shopify_pedido_id));
+          if (existente) {
+            await marcarEnviado(existente.id, existente.numero, "venda já existia no Bling — vinculada sem novo POST");
+            continue;
+          }
         }
 
         // 7. POST no Bling
@@ -1851,43 +1907,19 @@ Deno.serve(async (req) => {
 
           });
         } catch (e) {
-          await falhar(`POST /pedidos/vendas: ${(e as Error).message}`);
+          const msgPost = (e as Error).message ?? String(e);
+          if (/idênticas/i.test(msgPost)) {
+            const existente = await buscarVendaExistente(String(item.shopify_pedido_id));
+            if (existente) {
+              await marcarEnviado(existente.id, existente.numero, "anti-duplicata do Bling — venda existente vinculada");
+              continue;
+            }
+          }
+          await falhar(`POST /pedidos/vendas: ${msgPost}`);
           continue;
         }
 
-        const { error: eOk } = await supabase
-          .from("bling_pedido_fila_b2c")
-          .update({
-            status: "enviado",
-            bling_pedido_id: blingPedidoId,
-            // Número curto do Bling (pode vir null se a busca silenciosa falhou —
-            // a descida não depende dele).
-            bling_pedido_numero: blingPedidoNumero,
-            processado_em: new Date().toISOString(),
-            // aviso de endereco (se houve) sobrevive ao sucesso — nao some no null.
-            ultimo_erro: ([avisoEndereco, avisoTel].filter(Boolean).join(" · ") || null),
-          })
-          .eq("id", item.id);
-        if (eOk) {
-          // O pedido JA existe no Bling. Nao ha o que desfazer: grita alto com o id
-          // para conserto manual — a UNIQUE de `shopify_pedido_id` impede duplicar.
-          console.error("[b2c-descida] pedido criado no Bling mas fila não atualizou", {
-            fila_id: item.id,
-            bling_pedido_id: blingPedidoId,
-            bling_pedido_numero: blingPedidoNumero,
-            erro: eOk.message,
-          });
-        }
-
-        resultado.enviados++;
-        resultado.detalhes.push({
-          fila_id: item.id,
-          shopify_pedido_id: item.shopify_pedido_id,
-          order_name: item.order_name,
-          resultado: "enviado",
-          bling_pedido_id: blingPedidoId,
-          bling_pedido_numero: blingPedidoNumero,
-        });
+        await marcarEnviado(blingPedidoId, blingPedidoNumero, null);
       } catch (e) {
         await falhar((e as Error).message ?? String(e));
       }
