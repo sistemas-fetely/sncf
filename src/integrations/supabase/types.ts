@@ -208190,6 +208190,7 @@ export type Database = {
           horas_sem_pagamento: number | null
           id: string | null
           id_externo: string | null
+          instrucao_expedicao: string | null
           link_pagamento: string | null
           marcos: Json | null
           modal: string | null
@@ -216988,6 +216989,13 @@ export type Database = {
       }
       fn_vd_meio_atual: { Args: { p_pedido_id: string }; Returns: string }
       fn_vd_modal_efetivo: { Args: { p_pedido_id: string }; Returns: string }
+      fn_vd_separar_instrucao: {
+        Args: { p_obs: string }
+        Returns: {
+          instrucao: string
+          observacao: string
+        }[]
+      }
       fn_vd_vendedores_opcoes: {
         Args: Record<PropertyKey, never>
         Returns: {

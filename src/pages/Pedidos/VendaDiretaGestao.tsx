@@ -14,6 +14,7 @@ import { podeUsarCreditoVD } from "@/components/venda-direta/creditoVD";
 import { usePermissaoAcao } from "@/hooks/usePermissaoAcao";
 import { TrocarCdVDDialog } from "@/components/venda-direta/TrocarCdVDDialog";
 import { EscolhaCdLinhaVD } from "@/components/venda-direta/EscolhaCdLinhaVD";
+import { SeloInstrucaoExpedicaoVD } from "@/components/venda-direta/InstrucaoExpedicaoVD";
 import { controlesCdLinhaVD } from "@/components/venda-direta/escolherCdVD";
 import { podeTrocarCdVD } from "@/components/venda-direta/trocarCdVD";
 import { RemontarPagamentoDialog } from "@/components/venda-direta/RemontarPagamento";
@@ -99,6 +100,7 @@ interface Linha extends LinhaVD, ClassificacaoVD {
   alerta_sem_pagamento: boolean | null;
   pagamento_desatualizado: boolean | null;
   faltando_site_sp: { sku: string; quantidade: number; saldo_site_sp: number }[] | null;
+  instrucao_expedicao: string | null;
 }
 
 
@@ -417,6 +419,7 @@ export default function VendaDiretaGestao() {
                     <TableCell data-coluna="Pedido" className="font-medium">
                       <div className="flex flex-wrap items-center gap-1">
                         <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setGavetaId(l.id)}>{l.id_externo}</Button>
+                        <SeloInstrucaoExpedicaoVD instrucao={l.instrucao_expedicao} />
                         {l.fila_erro && <Tooltip><TooltipTrigger asChild><AlertTriangle className="h-4 w-4 text-destructive" aria-label="Erro na fila" /></TooltipTrigger><TooltipContent className="max-w-sm whitespace-pre-wrap">{l.fila_erro}</TooltipContent></Tooltip>}
                       </div>
                     </TableCell>

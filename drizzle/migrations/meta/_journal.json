@@ -1352,6 +1352,20 @@
       "when": 1796413696959,
       "tag": "0192_bi_venda_periodo",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1796456795188,
+      "tag": "0193_instrucao_expedicao_vd",
+      "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1796456823309,
+      "tag": "0194_instrucao_expedicao_vd_corrige_observacao",
+      "breakpoints": true
     }
   ]
 }

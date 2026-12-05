@@ -12,6 +12,14 @@ export function instrucaoMudou(atual: string | null | undefined, novo: string): 
   return (atual ?? "").trim() !== novo.trim();
 }
 
+/** Mantém o contrato combinado usado pela ponte do FOP sem misturar os campos no banco. */
+export function observacaoComInstrucaoExpedicao(observacao: string | null | undefined, instrucao: string | null | undefined): string | null {
+  const instrucaoLimpa = instrucao?.trim() || null;
+  const observacaoLimpa = observacao?.trim() || null;
+  if (!instrucaoLimpa) return observacaoLimpa;
+  return `EXPEDIÇÃO: ${instrucaoLimpa}${observacaoLimpa ? `\n\n${observacaoLimpa}` : ""}`;
+}
+
 /** The database owns acknowledgement/reset rules; the UI consumes its pending flag. */
 export function bloqueiaAvancoInstrucao(pedido: Pick<InstrucaoExpedicao, "instrucao_pendente"> | null): boolean {
   return pedido?.instrucao_pendente === true;

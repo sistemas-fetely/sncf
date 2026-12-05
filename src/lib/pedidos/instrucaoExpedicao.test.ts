@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
-import { bloqueiaAvancoInstrucao, definirInstrucaoExpedicao, executarInstrucaoRpc, instrucaoMudou } from "./instrucaoExpedicao";
+import { bloqueiaAvancoInstrucao, definirInstrucaoExpedicao, executarInstrucaoRpc, instrucaoMudou, observacaoComInstrucaoExpedicao } from "./instrucaoExpedicao";
 
 describe("instrução para expedição", () => {
   beforeEach(() => rpc.mockReset());
@@ -22,6 +22,11 @@ describe("instrução para expedição", () => {
   it("não grava instrução inalterada nem ausência de texto", () => {
     expect(instrucaoMudou("Enviar apenas a peça", " Enviar apenas a peça ")).toBe(false);
     expect(instrucaoMudou(null, "")).toBe(false);
+  });
+  it("recompõe o campo do FOP sem perder a instrução nem a observação", () => {
+    expect(observacaoComInstrucaoExpedicao("  Separar à tarde  ", "  Cliente retira hoje  ")).toBe("EXPEDIÇÃO: Cliente retira hoje\n\nSeparar à tarde");
+    expect(observacaoComInstrucaoExpedicao(null, "Cliente retira hoje")).toBe("EXPEDIÇÃO: Cliente retira hoje");
+    expect(observacaoComInstrucaoExpedicao("Separar à tarde", " ")).toBe("Separar à tarde");
   });
   it("remove instrução enviando texto vazio à RPC própria", async () => {
     rpc.mockResolvedValue({ data: { ok: true, mudou: true }, error: null });

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { CartoesTransportadora, useCotacaoTransportadora } from "./CotacaoTransportadoraVD";
 import { argsEscolhaCdVD, podeConfirmarCdVD, podeDesfazerCdVD } from "./escolherCdVD";
 import { invalidarVendaDireta, QK_VD_GAVETA } from "./queryKeys";
+import { FaixaInstrucaoExpedicaoVD } from "./InstrucaoExpedicaoVD";
 import type { LinhaGaveta } from "./GavetaPedidoVD";
 
 interface SaldoCD { itens: number; sem_saldo: number; skus: string[] }
@@ -65,6 +66,7 @@ export function EscolherCdVD({ pedido, etapa, podeEditar, itens, itensProntos }:
   const habilitado = !!sugestao.data && itensProntos && podeConfirmarCdVD(cd, transportadora, podeEditar, cotacaoOk) && !confirmar.isPending;
   return <section className="space-y-3" aria-label="De onde sai?">
     <h3 className="text-sm font-medium">De onde sai?</h3>
+    <FaixaInstrucaoExpedicaoVD instrucao={pedido.instrucao_expedicao} />
     {sugestao.isLoading ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Carregando saldo dos CDs…</p>
       : sugestao.isError ? <div className="space-y-2"><p className="text-sm text-destructive">{rawMessage(sugestao.error)}</p><Button variant="outline" size="sm" onClick={() => void sugestao.refetch()}>Tentar novamente</Button></div>
       : !sugestao.data ? <p className="text-sm text-muted-foreground">Sugestão de CD indisponível para este pedido.</p>

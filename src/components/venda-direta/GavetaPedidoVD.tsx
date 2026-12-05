@@ -43,6 +43,7 @@ export interface LinhaGaveta {
   estagio?: string | null;
   fila_status?: string | null;
   cancelado_em?: string | null;
+  instrucao_expedicao?: string | null;
 }
 
 interface Item { id: string; sku: string; descricao: string | null; quantidade: number; valor_unitario: number | null; subtotal: number | null }

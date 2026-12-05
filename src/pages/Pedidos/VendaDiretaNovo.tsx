@@ -6,7 +6,7 @@ import { useSaldoSiteSp } from "@/components/venda-direta/useEstoqueSiteSp";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CreditCard, Gift, Paperclip, Smartphone, Loader2, Minus, PackageSearch, Plus, Printer, QrCode, Search, ShoppingBag, Trash2, UserPlus, X, Zap } from "lucide-react";
-import { definirInstrucaoExpedicao, instrucaoMudou } from "@/lib/pedidos/instrucaoExpedicao";
+import { definirInstrucaoExpedicao, instrucaoMudou, observacaoComInstrucaoExpedicao } from "@/lib/pedidos/instrucaoExpedicao";
 import { invalidarPedido } from "@/lib/pedidos/invalidarPedido";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -565,7 +565,7 @@ export default function VendaDiretaNovo() {
       const p_itens = itens.map((i) => ({ sku: i.sku, quantidade: i.quantidade, ...(socio && i.preco_promocional !== undefined ? { preco_promocional: i.preco_promocional } : {}) }));
       if (edicao) {
         const { data, error } = await (supabase as any).rpc("vd_editar_pedido", {
-          p_pedido_id: editId, p_itens, p_entrega, p_observacao: observacao.trim() || null, p_motivo: motivo.trim(), p_meio: pagamento,
+          p_pedido_id: editId, p_itens, p_entrega, p_observacao: observacaoComInstrucaoExpedicao(observacao, instrucaoExpedicao), p_motivo: motivo.trim(), p_meio: pagamento,
         });
         if (error) throw error;
         if (!data) throw new Error("A edição do pedido não devolveu resultado.");
@@ -583,7 +583,7 @@ export default function VendaDiretaNovo() {
         p_itens,
         p_entrega,
         p_pagamento: pagamento,
-        p_observacao: observacao.trim() || null,
+        p_observacao: observacaoComInstrucaoExpedicao(observacao, instrucaoExpedicao),
         p_vendedor_id: vendedorId,
         ...(bonif ? { p_bonificacao: { autorizado_por: bonifAutorizado.trim(), motivo: bonifMotivo, observacao: bonifObs.trim() || null } } : {}),
         ...(haverAtivo && !bonif ? { p_usar_haver: true } : {}),
