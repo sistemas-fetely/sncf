@@ -1,0 +1,1 @@
+- Nova transferência: every item mode (item a item, colar, sugestão, catálogo, ?sku=, Central state) adds through the tested `mesclarItens` in src/lib/transferencias/catalogoLote.ts (repeated SKU replaces qty), so switching tabs never wipes the single item list.

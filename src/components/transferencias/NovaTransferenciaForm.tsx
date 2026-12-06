@@ -63,6 +63,9 @@ import { PainelReposicaoSp } from "@/components/estoque/central/PainelReposicaoS
 import { lerCargaReposicao, type AbaReposicao, type CargaReposicao, type FreteReposicao } from "@/lib/estoque/reposicaoSp";
 import { invalidarEstoque } from "@/hooks/estoque/useCentralEstoque";
 import { ComoVaiReposicao } from "@/components/transferencias/ComoVaiReposicao";
+import { CatalogoTransferencia } from "@/components/transferencias/CatalogoTransferencia";
+import { ItensTransferenciaLista } from "@/components/transferencias/ItensTransferenciaLista";
+import { mesclarItens, textoMescla, type ItemTransferencia } from "@/lib/transferencias/catalogoLote";
 
 
 interface CentroDestino {
@@ -88,7 +91,7 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-const VAZIO: FormValues = { destino: "", finalidade: "", observacao: "", itens: [{ sku: "", nome: "", quantidade: 1 }] };
+const VAZIO: FormValues = { destino: "", finalidade: "", observacao: "", itens: [] };
 
 interface FinalidadeTransferencia {
   codigo: string;
@@ -327,7 +330,17 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
     },
     defaultValues: { ...VAZIO },
   });
-  const { fields, append, remove, replace } = useFieldArray({ control: form.control, name: "itens" });
+  const { fields, remove, replace } = useFieldArray({ control: form.control, name: "itens" });
+
+  // Lista única: todos os modos somam por aqui (SKU repetido troca a quantidade).
+  const adicionarItens = (novos: ItemTransferencia[], avisar = true) => {
+    const r = mesclarItens(form.getValues("itens") as ItemTransferencia[], novos);
+    replace(r.itens.map((i) => ({ sku: i.sku, nome: i.nome ?? "", quantidade: Number(i.quantidade) })));
+    form.clearErrors("itens");
+    if (avisar) toast.success(textoMescla(r));
+    return r;
+  };
+  const [itemNovo, setItemNovo] = useState<{ sku: string; nome: string; quantidade: number }>({ sku: "", nome: "", quantidade: 1 });
 
   // ?sku= vindo da Central de Estoque: pré-inclui o item com a qtd sugerida (ou 1).
   const [searchParams] = useSearchParams();
@@ -345,11 +358,11 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
       if (sug.error) { toast.error(formatError(sug.error)); return; }
       if (!prod.data) { toast.error(`Produto ${skuUrl} não encontrado no catálogo.`); return; }
       const qtd = Math.max(0, ...(sug.data ?? []).map((r) => Number(r.qtd_sugerida ?? 0)));
-      replace([{ sku: prod.data.sku, nome: prod.data.nome_completo ?? "", quantidade: qtd > 0 ? qtd : 1 }]);
+      adicionarItens([{ sku: prod.data.sku, nome: prod.data.nome_completo ?? "", quantidade: qtd > 0 ? qtd : 1 }], false);
     })();
   }, [skuUrl, replace]);
 
-  const [modo, setModo] = useState<"item" | "colar" | "sugestao">("item");
+  const [modo, setModo] = useState<"item" | "colar" | "sugestao" | "catalogo">("item");
   const [colagem, setColagem] = useState<{ itens: { sku: string; nome: string; quantidade: number }[]; total: number } | null>(null);
   const [colagemChave, setColagemChave] = useState(0);
   // Regularização: mercadoria já está fisicamente no destino — pedido nasce em
@@ -391,13 +404,10 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
   };
 
   const trocarModo = (novo: string) => {
-    const m = novo as "item" | "colar" | "sugestao";
+    const m = novo as typeof modo;
     if (m === modo) return;
     setModo(m);
     limparColagem();
-    limparSugestao();
-    replace(m === "item" ? [{ sku: "", nome: "", quantidade: 1 }] : []);
-    form.clearErrors("itens");
   };
 
   // Tipo "Entre CDs de SP (sem NF)" vive na URL (?tipo=entre_cds) — a rota antiga redireciona para cá.
@@ -421,7 +431,7 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
   const usarSugestao = (carga: CargaReposicao) => {
     form.setValue("destino", "SITE-SP", { shouldValidate: true });
     form.setValue("finalidade", "reposicao_site_sp", { shouldValidate: true });
-    replace(carga.itens);
+    adicionarItens(carga.itens);
     setPreferenciaFrete(carga.aba);
     setModo("item");
     form.clearErrors("itens");
@@ -434,18 +444,14 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
 
   const aoMudarColagem = (r: { itens: { sku: string; nome: string; quantidade: number }[]; total: number } | null) => {
     setColagem(r);
-    replace(r ? r.itens : []);
-    form.clearErrors("itens");
   };
 
-  const colagemPendente = modo === "colar" && !colagem;
-  const totalPrevia = colagem?.total ?? 0;
+  const colagemPendente = false;
 
   // Resumo da barra fixa: calculado dos itens atuais do formulário (só os com SKU).
   const itensAtuais = form.watch("itens") ?? [];
   const itensComSku = itensAtuais.filter((i) => i.sku?.trim());
   const totalPecasForm = itensComSku.reduce((acc, i) => acc + (Number(i.quantidade) || 0), 0);
-  const previaValida = modo === "colar" && !!colagem;
 
   const centrosQ = useCentrosDestino();
   useEffect(() => {
@@ -704,6 +710,7 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
                   <TabsList>
                     <TabsTrigger value="item">Item a item</TabsTrigger>
                     <TabsTrigger value="colar">Colar da planilha</TabsTrigger>
+                    <TabsTrigger value="catalogo">Catálogo</TabsTrigger>
                     {!regularizacao && !remessa && <TabsTrigger value="sugestao">Sugestão do motor</TabsTrigger>}
                   </TabsList>
                 </Tabs>
@@ -712,96 +719,45 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
               {modo === "sugestao" ? (
                 <PainelReposicaoSp aba={sugNav.reposicao === "carga" ? "carga" : "urgente"} onAba={v => setSugNav({ reposicao: v })} onUsar={usarSugestao} rotulo="Usar na transferência" />
               ) : modo === "item" ? (
-                <>
-                  <div className="space-y-2">
-                    {fields.map((field, index) => {
-                      const sku = form.watch(`itens.${index}.sku`);
-                      const nome = form.watch(`itens.${index}.nome`);
-                      const erroSku = form.formState.errors.itens?.[index]?.sku;
-                      return (
-                        <div key={field.id} className="flex items-start gap-2">
-                          <div className="w-full max-w-xs">
-                            <SkuCombobox
-                              value={sku}
-                              nome={nome}
-                              invalido={!!erroSku}
-                              ariaLabel={`SKU do item ${index + 1}`}
-                              buscaEan={!remessa}
-                              onSelect={(p) => {
-                                form.setValue(`itens.${index}.sku`, p.sku, { shouldValidate: true });
-                                form.setValue(`itens.${index}.nome`, p.nome_completo ?? "");
-                              }}
-                              onEanExato={(p, unidades) => {
-                                const atuais = form.getValues("itens");
-                                const ja = atuais.findIndex((i) => i.sku?.trim() === p.sku);
-                                if (ja >= 0) {
-                                  form.setValue(`itens.${ja}.quantidade`, (Number(atuais[ja].quantidade) || 0) + unidades, { shouldValidate: true });
-                                } else if (!atuais[index]?.sku?.trim()) {
-                                  form.setValue(`itens.${index}.sku`, p.sku, { shouldValidate: true });
-                                  form.setValue(`itens.${index}.nome`, p.nome_completo ?? "");
-                                  form.setValue(`itens.${index}.quantidade`, unidades, { shouldValidate: true });
-                                } else {
-                                  append({ sku: p.sku, nome: p.nome_completo ?? "", quantidade: unidades });
-                                }
-                                form.clearErrors("itens");
-                              }}
-                            />
-                            {erroSku && <p className="mt-1 text-xs text-destructive">{erroSku.message}</p>}
-                          </div>
-                          <div className="w-28">
-                            <Input
-                              type="number"
-                              min={1}
-                              placeholder="Qtd."
-                              aria-label={`Quantidade do item ${index + 1}`}
-                              {...form.register(`itens.${index}.quantidade`)}
-                            />
-                            {form.formState.errors.itens?.[index]?.quantidade && (
-                              <p className="mt-1 text-xs text-destructive">
-                                {form.formState.errors.itens[index]?.quantidade?.message}
-                              </p>
-                            )}
-                          </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Remover item ${index + 1}`}
-                            onClick={() => remove(index)}
-                            disabled={fields.length === 1}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                          {nome && (
-                            <p className="self-center truncate text-xs text-muted-foreground">{nome}</p>
-                          )}
-                        </div>
-                      );
-                    })}
+                <div className="flex items-start gap-2">
+                  <div className="w-full max-w-xs">
+                    <SkuCombobox
+                      value={itemNovo.sku}
+                      nome={itemNovo.nome}
+                      ariaLabel="SKU do item"
+                      buscaEan={!remessa}
+                      onSelect={(p) => setItemNovo((i) => ({ ...i, sku: p.sku, nome: p.nome_completo ?? "" }))}
+                      onEanExato={(p, unidades) => {
+                        const atual = form.getValues("itens").find((i) => i.sku?.trim() === p.sku);
+                        adicionarItens([{ sku: p.sku, nome: p.nome_completo ?? "", quantidade: (Number(atual?.quantidade) || 0) + unidades }], false);
+                      }}
+                    />
                   </div>
-                  {form.formState.errors.itens?.message && (
-                    <p className="text-xs text-destructive">{form.formState.errors.itens.message}</p>
-                  )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => append({ sku: "", nome: "", quantidade: 1 })}
-                  >
+                  <Input type="number" min={1} className="w-28" placeholder="Qtd." aria-label="Quantidade do item" value={itemNovo.quantidade || ""}
+                    onChange={(e) => setItemNovo((i) => ({ ...i, quantidade: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} />
+                  <Button type="button" variant="outline" disabled={!itemNovo.sku || !(itemNovo.quantidade > 0)}
+                    onClick={() => { adicionarItens([itemNovo]); setItemNovo({ sku: "", nome: "", quantidade: 1 }); }}>
                     <Plus className="h-4 w-4" />
                     Adicionar item
                   </Button>
-                </>
+                </div>
+              ) : modo === "catalogo" ? (
+                <CatalogoTransferencia destino={remessa ? "" : destinoAtual} fisica={!remessa && !regularizacao}
+                  itensAtuais={itensComSku.map((i) => ({ sku: i.sku, nome: i.nome, quantidade: Number(i.quantidade) || 0 }))}
+                  onAdicionar={(novos) => { adicionarItens(novos); limparSugestao(); }} />
               ) : (
                 <ImportarPlanilhaItens
                   key={colagemChave}
                   centro="XPM-SC"
                   rotuloCentro="XPM SC"
                   onChange={aoMudarColagem}
+                  rotuloConfirmar="Adicionar à transferência"
+                  onConfirmar={(novos) => { adicionarItens(novos); limparColagem(); }}
                 />
               )}
             </div>
 
+            <ItensTransferenciaLista form={form} fields={fields} remove={remove} onLimpar={() => { replace([]); limparSugestao(); }} />
             {!remessa && !regularizacao && itensComSku.length > 0 && destinoAtual && <ComoVaiReposicao itens={itensComSku.map(i => ({ sku: i.sku, nome: i.nome ?? "", quantidade: Number(i.quantidade) || 0 }))} destino={destinoAtual} aba={preferenciaFrete} onEscolher={setFreteEscolhido} />}
             <div className="sticky bottom-0 z-20 -mx-6 flex items-center justify-between gap-4 border-t bg-background/95 px-6 py-3 backdrop-blur">
               <div className="text-sm text-muted-foreground">
@@ -815,7 +771,6 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
                   {itensComSku.length} {itensComSku.length === 1 ? "SKU" : "SKUs"} · {totalPecasForm}{" "}
                   {totalPecasForm === 1 ? "kit" : "kits"}
                 </span>
-                {previaValida && <span> · Total a custo {formatBRL(totalPrevia)}</span>}
               </div>
               <div className="flex items-center gap-2">
                 <Button type="button" variant="outline" onClick={onCancelar}>
