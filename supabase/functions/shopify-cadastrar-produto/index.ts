@@ -37,7 +37,7 @@ function montarInput(l: Linha, colecaoIds: string[], locais: string[]) {
   const variante: Record<string, unknown> = {
     optionValues: [{ optionName: "Title", name: "Default Title" }],
     sku: exigirCodigoExterno(String(l.sku), (l as any).codigo_externo),
-    price: Number(l.preco_varejo).toFixed(2),
+    price: Number(l.preco_site).toFixed(2),
     inventoryPolicy: "DENY",
     // Nasce estocado em TODOS os locais amarrados a um centro (XPM e SP), com 0.
     // O push de estoque (15 min) leva a quantidade real.
@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
     // Fonte do payload = vw_shopify_cadastro_fila (mesma regra da tela) + descricao_produto do cadastro.
     const { data: fila, error: fErr } = await supabase
       .from("vw_shopify_cadastro_fila")
-      .select("sku, cod_cadastro, fase, nome_comercial, marca, grupo, preco_varejo, ean, peso_g, avisos, pode_enviar, codigo_shopify, colecoes_shopify")
+      .select("sku, cod_cadastro, fase, nome_comercial, marca, grupo, preco_site, ean, peso_g, avisos, pode_enviar, codigo_shopify, colecoes_shopify")
       .in("sku", skus);
     if (fErr) throw new Error(`leitura da fila falhou: ${fErr.message}`);
     const { data: cad, error: dErr } = await supabase

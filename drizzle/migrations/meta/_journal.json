@@ -1457,6 +1457,13 @@
       "when": 1796591131759,
       "tag": "0207_shopee_anuncio_novo",
       "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1796592050056,
+      "tag": "0208_shopify_cadastro_preco_site",
+      "breakpoints": true
     }
   ]
 }

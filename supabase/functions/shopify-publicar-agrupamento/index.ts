@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
 
     // ---- cadastro SNCF ----
     const { data: cad, error: cErr } = await supabase.from("sncf_produtos")
-      .select("sku, nome_comercial, descricao_produto, marca, grupo, linha, colecao, material, preco_varejo, ean, peso_g, altura_cm, largura_cm, profundidade_cm")
+      .select("sku, nome_comercial, descricao_produto, marca, grupo, linha, colecao, material, preco_site, ean, peso_g, altura_cm, largura_cm, profundidade_cm")
       .in("sku", skus);
     if (cErr) throw new Error(`leitura do cadastro falhou: ${cErr.message}`);
     const cadPorSku = new Map((cad ?? []).map((c: Linha) => [String(c.sku), c]));
@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
       const c = cadPorSku.get(String(m.sku));
       if (!c) { bloqueios.push({ sku: m.sku, erro: "SKU não está no cadastro do SNCF." }); continue; }
       if (!codigos.get(String(m.sku))) bloqueios.push({ sku: m.sku, erro: "sem codigo_externo" });
-      if (!(Number(c.preco_varejo) > 0)) bloqueios.push({ sku: m.sku, erro: "sem preço de varejo" });
+      if (!(Number(c.preco_site) > 0)) bloqueios.push({ sku: m.sku, erro: "sem preço do site" });
       for (const e of eixos as Linha[]) if (!String(m.valores?.[e.campo] ?? "").trim()) bloqueios.push({ sku: m.sku, erro: `sem valor para ${e.nome_opcao}` });
       const falta = camposMed.filter((f) => vazio((medPorSku.get(String(m.sku)) ?? {})[f.campo]));
       if (falta.length) bloqueios.push({ sku: m.sku, erro: `aguardando medição: ${falta.map((f) => (f.rotulo || f.campo).toLowerCase()).join(", ")}` });
@@ -210,7 +210,7 @@ Deno.serve(async (req) => {
       const v: Record<string, unknown> = {
         optionValues: (eixos as Linha[]).map((e) => ({ optionName: e.nome_opcao, name: String(m.valores[e.campo]).trim() })),
         sku: codigos.get(String(m.sku)) ?? "",
-        price: Number(c.preco_varejo ?? 0).toFixed(2),
+        price: Number(c.preco_site ?? 0).toFixed(2),
         inventoryPolicy: "DENY",
         inventoryQuantities: locais.map((loc) => ({ locationId: `gid://shopify/Location/${loc}`, name: "available", quantity: 0 })),
         inventoryItem: { tracked: true, ...(Number(c.peso_g) > 0 ? { measurement: { weight: { unit: "GRAMS", value: Number(c.peso_g) } } } : {}) },

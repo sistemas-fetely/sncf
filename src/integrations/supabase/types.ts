@@ -203714,6 +203714,7 @@ export type Database = {
           peso_g: number | null
           pode_adicionar_variante: boolean | null
           pode_enviar: boolean | null
+          preco_site: number | null
           preco_varejo: number | null
           produto_agrupado: string | null
           produto_agrupado_id: string | null

@@ -52,7 +52,7 @@ interface LinhaFila {
   nome_comercial: string | null;
   marca: string | null;
   grupo: string | null;
-  preco_varejo: number | null;
+  preco_site: number | null;
   ean: string | null;
   peso_g: number | null;
   tem_descricao: boolean | null;
@@ -88,7 +88,7 @@ const ROTULO_AVISO: Record<string, string> = {
   sem_foto: "Falta foto",
   sem_descricao: "Falta descrição",
   sem_peso: "Falta peso",
-  sem_preco_varejo: "Falta preço",
+  sem_preco_site: "Falta preço",
   sem_ean: "Falta EAN",
   sem_card_bling: "Sem card no Bling",
   sem_xpm: "Fora do WMS",
@@ -174,7 +174,7 @@ export function ShopifyCadastroPainel() {
     queryFn: async (): Promise<LinhaFila[]> => {
       const { data, error } = await (supabase as any)
         .from("vw_shopify_cadastro_fila")
-        .select("cod_cadastro, sku, fase, canal_venda, nome_comercial, marca, grupo, preco_varejo, ean, peso_g, tem_descricao, tem_foto, codigo_shopify, colecoes_shopify, avisos, pode_enviar, produto_agrupado, produto_agrupado_id, pode_adicionar_variante, modo, chegada_prevista, colecao")
+        .select("cod_cadastro, sku, fase, canal_venda, nome_comercial, marca, grupo, preco_site, ean, peso_g, tem_descricao, tem_foto, codigo_shopify, colecoes_shopify, avisos, pode_enviar, produto_agrupado, produto_agrupado_id, pode_adicionar_variante, modo, chegada_prevista, colecao")
         .order("chegada_prevista", { ascending: true, nullsFirst: false })
         .order("cod_cadastro", { ascending: true });
       if (error) throw error;
@@ -552,7 +552,7 @@ export function ShopifyCadastroPainel() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-xs">{ddmm(linha.chegada_prevista)}</TableCell>
-                        <TableCell className="text-right text-xs tabular-nums">{formatBRL(linha.preco_varejo)}</TableCell>
+                        <TableCell className="text-right text-xs tabular-nums">{formatBRL(linha.preco_site)}</TableCell>
                         <TableCell className="font-mono text-xs">{linha.ean ?? "—"}</TableCell>
                         <TableCell className="text-right text-xs tabular-nums">
                           {linha.peso_g ? `${Number(linha.peso_g).toLocaleString("pt-BR")} g` : <span className="text-warning">—</span>}

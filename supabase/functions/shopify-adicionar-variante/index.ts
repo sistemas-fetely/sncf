@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
     // ---- fila: todos elegíveis e para o MESMO produto-alvo ----
     const { data: fila, error: fErr } = await supabase
       .from("vw_shopify_cadastro_fila")
-      .select("sku, cod_cadastro, nome_comercial, preco_varejo, ean, peso_g, avisos, pode_adicionar_variante, produto_agrupado, produto_agrupado_id")
+      .select("sku, cod_cadastro, nome_comercial, preco_site, ean, peso_g, avisos, pode_adicionar_variante, produto_agrupado, produto_agrupado_id")
       .in("sku", skus);
     if (fErr) throw new Error(`leitura da fila falhou: ${fErr.message}`);
     const porSku = new Map((fila ?? []).map((l: Linha) => [l.sku, l]));
@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
       vistosLote.add(chave);
       const input: Linha = {
         optionValues: opcoes.map((o) => ({ optionName: o.name, name: mapa.get(o.name) })),
-        price: Number(l.preco_varejo).toFixed(2),
+        price: Number(l.preco_site).toFixed(2),
         inventoryPolicy: "DENY",
         inventoryItem: {
           sku: codigo_externo, tracked: true,
