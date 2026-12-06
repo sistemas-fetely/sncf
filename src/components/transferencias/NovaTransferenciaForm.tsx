@@ -730,13 +730,14 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
                       onEanExato={(p, unidades) => {
                         const atual = form.getValues("itens").find((i) => i.sku?.trim() === p.sku);
                         adicionarItens([{ sku: p.sku, nome: p.nome_completo ?? "", quantidade: (Number(atual?.quantidade) || 0) + unidades }], false);
+                        limparSugestao();
                       }}
                     />
                   </div>
                   <Input type="number" min={1} className="w-28" placeholder="Qtd." aria-label="Quantidade do item" value={itemNovo.quantidade || ""}
                     onChange={(e) => setItemNovo((i) => ({ ...i, quantidade: Math.max(0, Math.floor(Number(e.target.value) || 0)) }))} />
                   <Button type="button" variant="outline" disabled={!itemNovo.sku || !(itemNovo.quantidade > 0)}
-                    onClick={() => { adicionarItens([itemNovo]); setItemNovo({ sku: "", nome: "", quantidade: 1 }); }}>
+                    onClick={() => { adicionarItens([itemNovo]); limparSugestao(); setItemNovo({ sku: "", nome: "", quantidade: 1 }); }}>
                     <Plus className="h-4 w-4" />
                     Adicionar item
                   </Button>
@@ -752,7 +753,7 @@ export function NovaTransferenciaForm({ onCriado, onCancelar, remessa, onBaixaCr
                   rotuloCentro="XPM SC"
                   onChange={aoMudarColagem}
                   rotuloConfirmar="Adicionar à transferência"
-                  onConfirmar={(novos) => { adicionarItens(novos); limparColagem(); }}
+                  onConfirmar={(novos) => { adicionarItens(novos); limparColagem(); limparSugestao(); }}
                 />
               )}
             </div>
