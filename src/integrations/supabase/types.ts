@@ -16321,6 +16321,20 @@ export type Database = {
             foreignKeyName: "bling_produto_sync_fila_sku_fkey"
             columns: ["sku"]
             isOneToOne: true
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "bling_produto_sync_fila_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: true
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "bling_produto_sync_fila_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: true
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -47974,6 +47988,20 @@ export type Database = {
             foreignKeyName: "fornecedor_produto_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "fornecedor_produto_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "fornecedor_produto_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -53724,6 +53752,20 @@ export type Database = {
             foreignKeyName: "importacao_invoice_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_invoice_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_invoice_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -54277,6 +54319,20 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_resultado_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
             referencedColumns: ["sku"]
           },
           {
@@ -55528,6 +55584,20 @@ export type Database = {
             foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -56464,6 +56534,20 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_resultado_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_romaneio_stage_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_romaneio_stage_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
             referencedColumns: ["sku"]
           },
           {
@@ -91510,6 +91594,20 @@ export type Database = {
             foreignKeyName: "produto_agrupamento_sku_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_agrupamento_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_agrupamento_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -92009,6 +92107,20 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_resultado_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_codigo_sistema_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_codigo_sistema_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
             referencedColumns: ["sku"]
           },
           {
@@ -93089,6 +93201,20 @@ export type Database = {
             foreignKeyName: "produto_kit_componente_componente_sku_fkey"
             columns: ["componente_sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
+            columns: ["componente_sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
+            columns: ["componente_sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -93572,6 +93698,20 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_resultado_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_loja_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_loja_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
             referencedColumns: ["sku"]
           },
           {
@@ -97978,6 +98118,20 @@ export type Database = {
             foreignKeyName: "regularizacao_item_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "regularizacao_item_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "regularizacao_item_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -99290,6 +99444,20 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_resultado_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "regularizacao_retorno_item_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "regularizacao_retorno_item_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
             referencedColumns: ["sku"]
           },
           {
@@ -105132,6 +105300,20 @@ export type Database = {
             columns: ["sku_canonico"]
             isOneToOne: false
             referencedRelation: "vw_resultado_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "sku_depara_sku_canonico_fkey"
+            columns: ["sku_canonico"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "sku_depara_sku_canonico_fkey"
+            columns: ["sku_canonico"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
             referencedColumns: ["sku"]
           },
           {
@@ -134013,6 +134195,20 @@ export type Database = {
             foreignKeyName: "xpm_termo_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "xpm_termo_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "xpm_termo_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -147041,6 +147237,20 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_resultado_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
             referencedColumns: ["sku"]
           },
           {
@@ -167560,6 +167770,20 @@ export type Database = {
             foreignKeyName: "fornecedor_produto_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "fornecedor_produto_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "fornecedor_produto_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -171096,6 +171320,20 @@ export type Database = {
             foreignKeyName: "importacao_invoice_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_invoice_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_invoice_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -171566,6 +171804,20 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -171910,6 +172162,20 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_resultado_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_nf_linha_sku_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
             referencedColumns: ["sku"]
           },
           {
@@ -193063,6 +193329,20 @@ export type Database = {
             foreignKeyName: "produto_kit_componente_componente_sku_fkey"
             columns: ["componente_sku"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
+            columns: ["componente_sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_componente_sku_fkey"
+            columns: ["componente_sku"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -203684,6 +203964,62 @@ export type Database = {
           },
         ]
       }
+      vw_shopee_anuncio_espelho: {
+        Row: {
+          anuncio_loja_id: string | null
+          cod_cadastro: string | null
+          id: number | null
+          no_ar: boolean | null
+          preco: number | null
+          preco_diferente: boolean | null
+          preco_esperado: number | null
+          preco_origem: string | null
+          produto_bling_id: number | null
+          sem_vinculo: boolean | null
+          situacao: number | null
+          sku: string | null
+          titulo: string | null
+          visto_em: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      vw_shopee_elegivel_sem_anuncio: {
+        Row: {
+          cod_cadastro: string | null
+          colecao: string | null
+          grupo: string | null
+          nome_comercial: string | null
+          sku: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "fk_produto_colecao"
+            columns: ["colecao"]
+            isOneToOne: false
+            referencedRelation: "produto_colecao_cad_dim"
+            referencedColumns: ["rotulo"]
+          },
+          {
+            foreignKeyName: "fk_produto_grupo"
+            columns: ["grupo"]
+            isOneToOne: false
+            referencedRelation: "produto_grupo_dim"
+            referencedColumns: ["rotulo"]
+          },
+        ]
+      }
+      vw_shopee_preco_esperado: {
+        Row: {
+          cod_cadastro: string | null
+          preco_esperado: number | null
+          preco_origem: string | null
+          sku: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       vw_shopify_atributos_produto: {
         Row: {
           codigo_shopify: string | null
@@ -212855,6 +213191,20 @@ export type Database = {
             foreignKeyName: "importacao_linha_sku_fkey"
             columns: ["codigo_material"]
             isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["codigo_material"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["codigo_material"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_atributos_produto"
             referencedColumns: ["sku"]
           },
@@ -213959,6 +214309,20 @@ export type Database = {
             columns: ["sku"]
             isOneToOne: false
             referencedRelation: "vw_resultado_produto"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_elegivel_sem_anuncio"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "importacao_linha_sku_fkey"
+            columns: ["sku"]
+            isOneToOne: false
+            referencedRelation: "vw_shopee_preco_esperado"
             referencedColumns: ["sku"]
           },
           {
@@ -220022,6 +220386,10 @@ export type Database = {
         Returns: string
       }
       fn_sem_acento: { Args: { p_txt: string }; Returns: string }
+      fn_shopee_anuncio_novo_conferir: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fn_shopify_endereco_parse: { Args: { p_addr: Json }; Returns: Json }
       fn_shopify_estoque_liberar: {
         Args: { p_skus: string[] }

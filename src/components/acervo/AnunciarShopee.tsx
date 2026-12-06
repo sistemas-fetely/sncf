@@ -20,6 +20,7 @@ import { formatError } from '@/lib/format-error';
 import { fmtDataHora } from '@/lib/data';
 import { bateBusca } from '@/lib/marketplace/anunciosMl';
 import { correspondeCartaoShopee, itensGeracaoShopee, selecionaveisShopee, type CartaoShopee } from '@/lib/acervo/destinosShopee';
+import { EspelhoAnunciosShopee } from './EspelhoAnunciosShopee';
 import { FiltroColecao, lerColecoesUrl, gravarColecoesUrl } from './BlingCardPainel';
 
 interface Linha { sku: string; cod_cadastro: string; nome_comercial: string | null; colecao: string | null; grupo: string | null; categoria_path: string | null; titulo: string; familia: string | null; opcao: string | null; preco: number | null; preco_origem: 'shopee' | 'ml_classico' | null; estoque: number; foto_url: string | null; fotos: number; bloqueios: string[]; avisos: string[]; ja_gerado_em: string | null }
@@ -90,6 +91,7 @@ export function AnunciarShopee() {
   const ocupado = ler.isPending || gerar.isPending;
 
   return <div className="space-y-3">
+    <EspelhoAnunciosShopee />
     <p className="text-sm text-muted-foreground">Baixe o modelo de criação em massa na Shopee, suba aqui, marque os produtos e gere a planilha preenchida. Categoria pelo grupo, preço do ML Clássico (ou o preço da loja Shopee), estoque do Site SP e Correios ativado; campos fiscais ficam vazios.</p>
     <div className="flex flex-wrap items-center gap-2">
       <Button asChild variant="outline" disabled={!pode || ocupado}>

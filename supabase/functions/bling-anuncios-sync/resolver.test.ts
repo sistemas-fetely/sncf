@@ -16,3 +16,16 @@ Deno.test("detalhe: novo, completo e mudança", () => {
   assertEquals(precisaDetalhe({}, undefined, false), true);
 });
 Deno.test("float do Bling não conta como mudança", () => assertEquals(precisaDetalhe({ preco: { valor: 24.9 }, situacao: 1, titulo: "A" }, { preco: 24.899999618530273, situacao: 1, titulo: "A" }, false), false));
+import { MARKETPLACES, marketplaceDoCorpo } from "./resolver.ts";
+Deno.test("marketplace: default ML inalterado", () => {
+  assertEquals(marketplaceDoCorpo({}), "ML");
+  assertEquals(marketplaceDoCorpo(null), "ML");
+  assertEquals(MARKETPLACES.ML, { tipoIntegracao: "MercadoLivre", conferir: "fn_ml_anuncio_novo_conferir", rotulo: "Mercado Livre" });
+});
+Deno.test("marketplace: SPE usa Shopee e conferência própria", () => {
+  assertEquals(marketplaceDoCorpo({ marketplace: "SPE" }), "SPE");
+  assertEquals(MARKETPLACES.SPE.tipoIntegracao, "Shopee");
+  assertEquals(MARKETPLACES.SPE.conferir, "fn_shopee_anuncio_novo_conferir");
+  assertEquals(marketplaceDoCorpo({ marketplace: "TIK" }), null);
+});
+Deno.test("resolver vale igual para anúncio Shopee", () => assertEquals(resolverProduto(111, m()), p));

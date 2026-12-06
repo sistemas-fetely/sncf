@@ -25,3 +25,14 @@ export function precisaDetalhe(item: any, espelho: { preco: number | null; situa
   const preco = item?.preco?.valor ?? item?.preco ?? null;
   return centavos(preco) !== centavos(espelho.preco) || (item?.situacao ?? null) !== espelho.situacao || (item?.titulo ?? item?.nome ?? null) !== espelho.titulo;
 }
+/** Marketplace do espelho (SHOPEE-ESPELHO 06/12/2026): ausente/vazio = ML, comportamento original. */
+export type Marketplace = "ML" | "SPE";
+export const MARKETPLACES: Record<Marketplace, { tipoIntegracao: string; conferir: string; rotulo: string }> = {
+  ML: { tipoIntegracao: "MercadoLivre", conferir: "fn_ml_anuncio_novo_conferir", rotulo: "Mercado Livre" },
+  SPE: { tipoIntegracao: "Shopee", conferir: "fn_shopee_anuncio_novo_conferir", rotulo: "Shopee" },
+};
+export function marketplaceDoCorpo(corpo: any): Marketplace | null {
+  const v = corpo?.marketplace;
+  if (v == null || v === "") return "ML";
+  return v === "ML" || v === "SPE" ? v : null;
+}

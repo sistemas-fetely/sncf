@@ -1464,6 +1464,13 @@
       "when": 1796592050056,
       "tag": "0208_shopify_cadastro_preco_site",
       "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1796597861774,
+      "tag": "0209_shopee_espelho_anuncios",
+      "breakpoints": true
     }
   ]
 }
