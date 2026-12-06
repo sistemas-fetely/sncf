@@ -111,7 +111,7 @@ async function carregar(sb: Sb, abas: AbaModelo[], reset: boolean) {
     return espelho.filter(a => anuncioCasaProduto(a.sku, p)).map(a => ({ sku: f.sku, aba: aba.nome, categoria_path: f.categoria_path,
       titulo: identidadeFamilia(p as Produto), titulo_anuncio: a.titulo, cor_variacao: corVariacao(f, mapa), precos: {} }));
   });
-  return { mapa, tipos, produtos, anunciadas, normalTotal: elegibilidade.normalTotal, coresMl: new Map(coresMl.map(c => [c.cor_sncf, c.cor_ml])),
+  return { mapa, tipos, produtos, anunciadas, normalTotal: elegibilidade.normalTotal, semAba: elegibilidade.semAba, coresMl: new Map(coresMl.map(c => [c.cor_sncf, c.cor_ml])),
     // Fase SNCF decide via produto_fase_sncf_dim.ml_anuncio; a planilha de criação não tem status, então 'pausado' vira aviso.
     pausar: new Set(produtos.filter(p => fases.find(f => f.slug === p.fase_sncf)?.ml_anuncio === 'pausado').map(p => p.sku)) };
 }
@@ -136,7 +136,7 @@ Deno.serve(async (req) => {
     const { data: usado, error: eu } = await sb.from("ml_anuncio_novo_geracao").select("id,gerado_em").eq("modelo_hash", hash).maybeSingle();
     if (eu) throw new Error(`ml_anuncio_novo_geracao: ${eu.message}`);
     const reset = parsed.data.ignorar_anuncios_existentes;
-    const { mapa, tipos: todosTipos, produtos, anunciadas, normalTotal, coresMl, pausar } = await carregar(sb, abas, reset);
+    const { mapa, tipos: todosTipos, produtos, anunciadas, normalTotal, semAba, coresMl, pausar } = await carregar(sb, abas, reset);
     const escolhidos = parsed.data.tipos;
     const tipos = escolhidos ? todosTipos.filter((t) => escolhidos.includes(t.slug)) : todosTipos;
     if (!tipos.length) return json({ ok: false, erro: "Nenhum tipo de anúncio válido escolhido." }, 400);
@@ -177,7 +177,7 @@ Deno.serve(async (req) => {
           descricao: descricaoMl(p).texto, descricao_origem: descricaoMl(p).origem, fotos: fotos.urls.length, pausar_apos_importar: pausar.has(p.sku),
           precos: Object.fromEntries(ls.map((l) => [l.tipo.slug, l.preco])), bloqueios: [...new Set(ls.flatMap((l) => l.bloqueios))] };
       }).sort((a, b) => a.cod_cadastro.localeCompare(b.cod_cadastro));
-      return json({ ok: true, modo_reset: reset, elegiveis_normal: normalTotal, modelo_usado_em: usado?.gerado_em ?? null, tipos: todosTipos, abas: abas.map((a) => ({ nome: a.nome, categoria: a.categoria, colunas: a.colunas.length })), linhas, anunciadas });
+      return json({ ok: true, modo_reset: reset, elegiveis_normal: normalTotal, modelo_usado_em: usado?.gerado_em ?? null, tipos: todosTipos, abas: abas.map((a) => ({ nome: a.nome, categoria: a.categoria, colunas: a.colunas.length })), linhas, anunciadas, sem_aba: semAba });
     }
 
     if (usado) return json({ ok: false, erro: "Este modelo já foi usado — baixe um novo no ML e suba de novo." }, 409);
