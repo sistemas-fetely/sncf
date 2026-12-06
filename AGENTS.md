@@ -192,4 +192,3 @@
 - Catalog NF alerts stay separate from change cells; audited NCM pairs filter the shared pending-refresh queue.
 
 - `CodProduto` default shows only cod (SKU in tooltip); `variant="completo"` only in registration screens.
-- ML "Anunciar em massa" block-type cards, "onde corrigir" texts and model-category comparison live in tested `src/lib/marketplace/mlBloqueioTipo.ts` (mirrors edge `abaDaCategoria`), so cards, filter, chips and CSV share one classification.
