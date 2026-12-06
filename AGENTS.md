@@ -191,4 +191,4 @@
 
 - Catalog NF alerts stay separate from change cells; audited NCM pairs filter the shared pending-refresh queue.
 
-- Product codes render through `CodProduto`: default/compacto show only cod_cadastro (SKU in tooltip) for operation screens; `variant="completo"` (cod + SKU) only in product-registration screens (acervo, administrativo/Produtos), so the internal SKU never competes with the code in operation.
+- `CodProduto` default shows only cod (SKU in tooltip); `variant="completo"` only in registration screens.
