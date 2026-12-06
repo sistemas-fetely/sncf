@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CodProduto } from "@/components/produto/CodProduto";
 import { FiltroMultiSelect } from "@/components/financeiro/FiltroMultiSelect";
 import { CabecalhoOrdenavel, LINHA_CABECALHO_COLADO } from "@/components/tabela/CabecalhoOrdenavel";
+import { opcoesFacetadas } from "@/lib/transferencias/opcoesFacetadas";
 import { formatError } from "@/lib/format-error";
 
 const ORIGEM = "XPM-SC";
@@ -129,14 +130,21 @@ export function CatalogoTransferencia({ destino, fisica, itensAtuais, onAdiciona
   function ordenar(key: string) {
     setNav({ ordem: escreverOrdemKD(ordem?.key === key ? (ordem.dir === "asc" ? { key, dir: "desc" } : null) : { key, dir: "asc" }) });
   }
-  const opcoes = (campo: "colecao" | "familia" | "grupo" | "classe") => [...new Set(linhas.map((l) => l[campo] || SEM))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const facetas = useMemo(() => {
+    const t = nav.busca.trim().toLocaleLowerCase("pt-BR");
+    const fac = (campo: "colecao" | "familia" | "grupo" | "classe", lista: string) => ({ valor: (l: LinhaCatalogo) => l[campo] || SEM, selecionados: lerLista(lista) });
+    return opcoesFacetadas(linhas, { colecao: fac("colecao", nav.colecoes), familia: fac("familia", nav.familias), grupo: fac("grupo", nav.grupos), classe: fac("classe", nav.classes) },
+      (l) => (!nav.saldo || (l.disp_origem ?? 0) > 0) && (!t || [l.cod_cadastro, l.sku, l.nome, l.ean].some((v) => v?.toLocaleLowerCase("pt-BR").includes(t))));
+  }, [linhas, nav.busca, nav.saldo, nav.colecoes, nav.familias, nav.grupos, nav.classes]);
+  const opcoes = (campo: "colecao" | "familia" | "grupo" | "classe") => facetas[campo].map((o) => o.valor);
+  const qtdOpcao = (campo: "colecao" | "familia" | "grupo" | "classe", v: string) => facetas[campo].find((o) => o.valor === v)?.qtd ?? 0;
 
   return <section className="space-y-3 min-w-0">
     <div className="flex flex-wrap items-center gap-2">
       <Input className="h-9 w-full sm:w-64" placeholder="Buscar código, nome ou EAN" aria-label="Buscar no catálogo" value={nav.busca} onChange={(e) => setNav({ busca: e.target.value })} />
       {([["colecoes", "Coleção", "colecao"], ["familias", "Família", "familia"], ["grupos", "Grupo", "grupo"], ["classes", "Classe", "classe"]] as const).map(([chave, label, campo]) =>
         <FiltroMultiSelect key={chave} label={label} opcoes={opcoes(campo)} selecionados={lerLista(nav[chave])} onChange={(v) => setNav({ [chave]: escreverLista(v) })}
-          rotulo={(v) => v === SEM ? `Sem ${label.toLocaleLowerCase("pt-BR")}` : campo === "classe" ? linhas.find((l) => l.classe === v)?.classe_rotulo ?? v : v} />)}
+          rotulo={(v) => `${v === SEM ? `Sem ${label.toLocaleLowerCase("pt-BR")}` : campo === "classe" ? linhas.find((l) => l.classe === v)?.classe_rotulo ?? v : v} (${qtdOpcao(campo, v)})`} />)}
       <label className="flex items-center gap-2 text-sm"><Switch checked={nav.saldo} onCheckedChange={(v) => setNav({ saldo: v })} aria-label="Só com saldo na origem" />Só com saldo na origem</label>
       <span className="text-xs text-muted-foreground tabular-nums">{filtradas.length} de {linhas.length} produtos</span>
       <label className="flex items-center gap-2 text-sm sm:ml-auto"><Switch checked={nav.agrupar} onCheckedChange={(v) => setNav({ agrupar: v })} aria-label="Agrupar por coleção" />Agrupar por coleção</label>
