@@ -381,3 +381,7 @@
 - [x] Só no cabeçalho da Atualização do dia: retirar Gerar planilha v2, Ler de novo comparando e Cópia da planilha.
 - [x] Ler agora sempre compara; arquivo lido abre a URL assinada na linha de status quando houver storage_path.
 - [x] Dois testes de interação e prévia real autenticada aprovados; requisição simulada com reprocessar=true, sem escrita real, erros ou publicação. Edges e cron intactos.
+
+## ML-DESTINOS-PADRAO
+- [x] Cartões, coleção na URL e seleção da fila com enriquecimento em lote; fila real lida: 77 produtos, 52 nunca anunciados e 25 sumidos no reset.
+- [x] Recorte da geração e 18 testes aprovados; filtros e payload de dois SKUs conferidos no navegador com geração simulada. Edge/elegibilidade intactas, sem geração real nem publicação.

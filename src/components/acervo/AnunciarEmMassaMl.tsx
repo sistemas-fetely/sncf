@@ -1,7 +1,7 @@
 // Destinos › Mercado Livre — "Anunciar em massa" (ETAPA 3 ML-PLANILHA, 29/11/2026).
 // O usuário sobe o modelo baixado no ML; a edge ml-anuncio-novo-gerar lista os elegíveis por aba, com
 // bloqueios, e devolve o mesmo modelo preenchido. Valores e colunas vêm das tabelas; aqui só se marca e edita.
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronDown, ChevronRight, Download, Upload } from 'lucide-react';
 import { toast } from 'sonner';
@@ -25,6 +25,7 @@ import { fmtDataHora } from '@/lib/data';
 import { formatError } from '@/lib/format-error';
 import { cn } from '@/lib/utils';
 import { BarraEtapas } from './BarraEtapas';
+import { itensGeracaoMl, recortarSelecaoMl } from '@/lib/acervo/destinosMl';
 import { TITULO_MAX_ML, tamanhoTitulo, ehBloqueioTitulo, csvBloqueadosTitulo, bloqueiosDaLinha, motivoBloqueioAnuncioNovo, chaveFamilia, familiasPorTitulo, coresAnunciadasFora, variacoesPorFamilia, type FonteVariacao } from '@/lib/marketplace/mlAnuncioNovo';
 
 interface Tipo { slug: string; texto: string }
@@ -43,7 +44,8 @@ async function chamar(body: Record<string, unknown>) {
 }
 const paraBase64 = (f: File) => new Promise<string>((ok, nok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => nok(r.error); r.readAsDataURL(f); });
 
-export function AnunciarEmMassaMl() {
+const SEM_SELECAO: readonly string[] = [];
+export function AnunciarEmMassaMl({ selecionados = SEM_SELECAO, onOcupadoChange }: { selecionados?: readonly string[]; onOcupadoChange?: (ocupado: boolean) => void }) {
   const qc = useQueryClient();
   const pode = usePermissaoAcaoOuSuperAdmin('acao.marketplace.sincronizar');
   const [arquivo, setArquivo] = useState<{ nome: string; base64: string } | null>(null);
@@ -94,7 +96,8 @@ export function AnunciarEmMassaMl() {
   }, [previa, edicoes, tiposEscolhidos, agrupar, titulosFamilia]);
   const familias = useMemo(() => familiasPorTitulo(linhas.map(l => ({ ...l, titulo: l.titulo_familia_base }))).map(f => ({ ...f, titulo: f.cores[0]?.tituloAtual ?? f.titulo })), [linhas]);
   const motivosFamilia = new Map(familiasPorTitulo(linhas.map(l => ({ ...l, titulo: l.tituloAtual }))).flatMap(f => f.cores.map(l => [l.sku, f.bloqueios] as const)));
-  const visiveis = linhas.map(l => ({ ...l, motivos: [...l.motivos, ...(agrupar ? motivosFamilia.get(l.sku) ?? [] : [])] }));
+  const visiveis = recortarSelecaoMl(linhas.map(l => ({ ...l, motivos: [...l.motivos, ...(agrupar ? motivosFamilia.get(l.sku) ?? [] : [])] })), selecionados);
+  const familiasVisiveis = familias.map(f => ({ ...f, cores: recortarSelecaoMl(f.cores, selecionados) })).filter(f => f.cores.length);
   const bloqueadasTitulo = visiveis.filter(l => l.motivos.some(ehBloqueioTitulo));
   const skusTitulo = new Set(bloqueadasTitulo.map(l => l.sku));
   const exportarTitulos = () => {
@@ -104,7 +107,13 @@ export function AnunciarEmMassaMl() {
   };
   const liberadas = visiveis.filter(l => !l.motivos.length);
   const coresDivergentes = linhas.filter(l => !!l.aviso_cor).length;
-  const marcadasLinhas = visiveis.filter(l => marcados.has(l.sku));
+  const marcadasLinhas = itensGeracaoMl(visiveis, marcados, selecionados);
+  const chaveSelecao = JSON.stringify(selecionados);
+  // A seleção da fila pré-marca só liberados, preservando bloqueios e cálculo da família completa.
+  useEffect(() => {
+    if (selecionados.length) setMarcados(new Set(liberadas.map(l => l.sku)));
+    else setMarcados(new Set());
+  }, [chaveSelecao, previa]);
   const motivo = motivoBloqueioAnuncioNovo({ temModelo: !!previa, modeloUsado: !!previa?.modelo_usado_em, marcados: marcadasLinhas.length, marcadosBloqueados: marcadasLinhas.filter(l => l.motivos.length).length });
 
   const gerar = useMutation({
@@ -131,6 +140,7 @@ export function AnunciarEmMassaMl() {
     onError: e => { setEtapa(null); setErro(`Falha ao gerar a planilha: ${formatError(e)}`); toast.error(formatError(e)); },
   });
   const ocupado = ler.isPending || gerar.isPending;
+  useEffect(() => { onOcupadoChange?.(ocupado); }, [ocupado, onOcupadoChange]);
   const mudarReset = (modo: boolean) => {
     if (arquivo) ler.mutate({ arq: arquivo, modo });
     else setReset(modo);
@@ -152,6 +162,7 @@ export function AnunciarEmMassaMl() {
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm font-medium">Anunciar em massa</span>
       <span className="text-xs text-muted-foreground">Baixe no ML o modelo "Anunciar em massa" com as categorias e suba aqui.</span>
+      {selecionados.length > 0 && <span className="text-xs font-medium">Recorte: {selecionados.length} selecionado(s)</span>}
       <label className="ml-auto inline-flex">
         <input type="file" accept=".xlsx" className="sr-only" aria-label="Subir modelo do Mercado Livre" disabled={ocupado}
           onChange={e => { const f = e.target.files?.[0]; if (f) ler.mutate({ f, modo: reset }); e.target.value = ''; }} />
@@ -179,12 +190,12 @@ export function AnunciarEmMassaMl() {
             {previa.tipos.map(t => <SelectItem key={t.slug} value={t.slug}>Só {t.texto}</SelectItem>)}
           </SelectContent>
         </Select>
-        <span className="text-muted-foreground">{linhas.length} elegíveis{previa.modo_reset && ` (modo reset: ${linhas.length - previa.elegiveis_normal} a mais que a lista normal)`} · {liberadas.length} ok · {linhas.length - liberadas.length} bloqueados · {marcados.size} marcados</span>
+        <span className="text-muted-foreground">{visiveis.length} elegíveis{previa.modo_reset && !selecionados.length && ` (modo reset: ${linhas.length - previa.elegiveis_normal} a mais que a lista normal)`} · {liberadas.length} ok · {visiveis.length - liberadas.length} bloqueados · {marcadasLinhas.length} marcados</span>
         {coresDivergentes > 0 && <Badge variant="outline" className="whitespace-normal border-warning/50 font-normal text-warning-strong"><AlertTriangle className="mr-1 h-3 w-3 shrink-0" />{coresDivergentes} produtos com cor divergente</Badge>}
         <label className="flex items-center gap-2"><Checkbox aria-label="Bloqueados por título" disabled={ocupado} checked={soTitulo} onCheckedChange={v => setSoTitulo(v === true)} />Bloqueados por título ({bloqueadasTitulo.length})</label>
         <Button variant="outline" size="sm" disabled={ocupado || !bloqueadasTitulo.length} onClick={exportarTitulos}><Download className="h-4 w-4" />Exportar lista</Button>
         <Tooltip><TooltipTrigger asChild><span tabIndex={motivo ? 0 : -1} className="ml-auto">
-          <Button size="sm" disabled={!!motivo || ocupado} onClick={() => gerar.mutate()}><Download className="h-4 w-4" />{gerar.isPending ? 'Gerando…' : `Gerar planilha (${marcadasLinhas.length * tiposEscolhidos.length} anúncios)`}</Button>
+          <Button size="sm" disabled={!!motivo || ocupado} onClick={() => gerar.mutate()}><Download className="h-4 w-4" />{gerar.isPending ? 'Gerando…' : `Gerar com ${marcadasLinhas.length} (${marcadasLinhas.length * tiposEscolhidos.length} anúncios)`}</Button>
         </span></TooltipTrigger>{motivo && <TooltipContent>{motivo}</TooltipContent>}</Tooltip>
       </div>
       <div className="max-h-[60vh] overflow-y-auto rounded-md border bg-background/60">
@@ -197,8 +208,8 @@ export function AnunciarEmMassaMl() {
             <TableHead className="text-right">Fotos</TableHead><TableHead>Status</TableHead>
           </TableRow></TableHeader>
           <TableBody className="block sm:table-row-group">
-            {linhas.length === 0 && <TableRow><TableCell colSpan={8} className="py-6 text-center text-muted-foreground">Nenhum produto elegível para as categorias deste modelo.</TableCell></TableRow>}
-            {agrupar ? familias.filter(f => !soTitulo || f.cores.some(c => skusTitulo.has(c.sku))).map(f => {
+            {visiveis.length === 0 && <TableRow><TableCell colSpan={8} className="py-6 text-center text-muted-foreground">Nenhum produto elegível para as categorias deste modelo.</TableCell></TableRow>}
+            {agrupar ? familiasVisiveis.filter(f => !soTitulo || f.cores.some(c => skusTitulo.has(c.sku))).map(f => {
               const cores = f.cores.map(c => visiveis.find(l => l.sku === c.sku)).filter((l): l is typeof visiveis[number] => !!l);
               const motivos = [...new Set(cores.flatMap(l => l.motivos))];
               const selecionadas = cores.filter(l => marcados.has(l.sku)).length;
