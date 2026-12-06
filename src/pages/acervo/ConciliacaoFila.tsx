@@ -349,13 +349,17 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
 
   // O Bling não tem linhas na fila: card e cabeçalho contam das MESMAS células da grade.
   const celulasBling = useQuery({ queryKey: ["conciliacao-divergencia-celulas", "bling"], queryFn: () => buscarCelulasDivergencia("bling") });
-  const filtrarCelula = (sistema: "bling" | "shopify") => (c: CelulaDivergencia) => {
+  const filtrarCelula = (sistema: "bling" | "shopify", ignorar?: Grupo) => (c: CelulaDivergencia) => {
     const regra = regraCelula(sistema, c.campo);
     const info = linhas.find(l => l.regra === regra);
-    return aplica({ ...(info ?? {} as FilaLinha), ...c, regra, onde_resolver: sistema === 'bling' ? 'Bling' : 'Shopify' });
+    return aplica({ ...(info ?? {} as FilaLinha), ...c, regra, onde_resolver: sistema === 'bling' ? 'Bling' : 'Shopify' }, ignorar);
   };
   const blingRecorte = useMemo(() => (celulasBling.data ?? []).filter(filtrarCelula("bling")),
     [celulasBling.data, linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Fase é escolha do usuário: o que o filtro Fase esconde aparece como "+N em outras fases".
+  const blingSemFase = useMemo(() => (celulasBling.data ?? []).filter(filtrarCelula("bling", "fase")),
+    [celulasBling.data, linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const blingForaFase = blingSemFase.length - blingRecorte.length;
   const blingProdutos = useMemo(() => new Set(blingRecorte.map(c => c.sku)).size, [blingRecorte]);
   const cards = useMemo(() => {
     const base = linhas.filter(l => aplica(l, "onde"));
@@ -373,7 +377,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
     };
     const dim = canaisDaSuperficie(sistemasDim.data ?? [], regrasSup.data ?? []).sort((a, b) => (a.ordem ?? 9999) - (b.ordem ?? 9999));
     const dimSlugs = new Set(dim.map(d => d.slug));
-    const medirCanal = (onde: string) => onde === "Bling" ? { ...medir(onde), n: blingProdutos, divergencias: blingRecorte.length } : medir(onde);
+    const medirCanal = (onde: string) => onde === "Bling" ? { ...medir(onde), n: blingProdutos, divergencias: blingRecorte.length, quebra: blingForaFase > 0 ? `+${blingForaFase} em outras fases` : "" } : medir(onde);
     const principais = dim.map(d => ({ onde: d.slug, label: d.nome, cor: d.cor ?? null, ...medirCanal(d.slug) }));
     const vistos = new Set(linhas.map(l => l.onde_resolver ?? "__sem__"));
     const fallback = [...vistos].filter(k => !dimSlugs.has(k))
@@ -381,7 +385,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
       .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label, "pt-BR"));
     return [...principais, ...fallback];
   // aplica depende dos parâmetros da URL
-  }, [linhas, sp, sistemasDim.data, regrasSup.data, blingProdutos, blingRecorte]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linhas, sp, sistemasDim.data, regrasSup.data, blingProdutos, blingRecorte, blingForaFase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canalSel = resolverSistemaConciliacao(sp.get("sistema"), cards, lista("onde").length === 1 ? lista("onde")[0] : null);
   useEffect(() => {
@@ -422,7 +426,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
     for (const l of linhas) if (!m.has(l.regra)) m.set(l.regra, l.regra_nome ?? l.regra);
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR")).map(([valor, rotulo]) => ({ valor, rotulo }));
   }, [linhas]);
-  const opcoesFase = useMemo(() => [...new Set(linhas.map(l => l.fase ?? "__sem__"))].sort((a, b) => a.localeCompare(b, "pt-BR")).map(v => ({ valor: v, rotulo: v === "__sem__" ? "Sem fase" : v })), [linhas]);
+  const opcoesFase = useMemo(() => [...new Set([...linhas, ...(celulasBling.data ?? [])].map(l => l.fase ?? "__sem__"))].sort((a, b) => a.localeCompare(b, "pt-BR")).map(v => ({ valor: v, rotulo: v === "__sem__" ? "Sem fase" : v })), [linhas, celulasBling.data]);
   const opcoesColecao = useMemo(() => [...new Set(linhas.map(l => l.colecao ?? "__sem__"))].sort((a, b) => a.localeCompare(b, "pt-BR")).map(v => ({ valor: v, rotulo: v === "__sem__" ? "Sem coleção" : v })), [linhas]);
 
   const filtrosAtivos = (busca ? 1 : 0) + (semProduto ? 1 : 0) + PARAMS.reduce((n, g) => n + lista(g).length, 0);
@@ -502,6 +506,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
   const mostrarAcao = (canal: string, n: number) => canalSel ? canalSel === canal : n > 0;
   const estado = <>
     {carregando ? "Carregando divergências…" : `${produtos + blingProdutos} produto(s) · ${recorte.length + blingRecorte.length} divergência(s)`}
+    {canalSel === "Bling" && blingForaFase > 0 && <span> · +{blingForaFase} em outras fases</span>}
     {" · "}
     <Link to="/vendas/produto/estoque/nomes-bling" className="underline-offset-2 hover:underline hover:text-foreground">Histórico de nomes no Bling</Link>
   </>;
@@ -619,7 +624,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
       </div>
       <FiltroFacetado label="Camada" selecionados={lista("camada")} onChange={v => setLista("camada", v)} opcoes={facet("camada", opcoesCamada, l => l.camada ?? "__sem__")} />
       <FiltroFacetado label="Regra" selecionados={lista("regra")} onChange={v => setLista("regra", v)} opcoes={facet("regra", opcoesRegra, l => l.regra)} />
-      <FiltroFacetado label="Fase" selecionados={lista("fase")} onChange={v => setLista("fase", v)} opcoes={facet("fase", opcoesFase, l => l.fase ?? "__sem__")} />
+      <FiltroFacetado label="Fase" selecionados={lista("fase")} onChange={v => setLista("fase", v)} opcoes={canalSel === "Bling" ? opcoesFase.map(o => ({ ...o, contagem: blingSemFase.filter(c => (c.fase ?? "__sem__") === o.valor).length })) : facet("fase", opcoesFase, l => l.fase ?? "__sem__")} />
       <FiltroFacetado label="Coleção" selecionados={lista("colecao")} onChange={v => setLista("colecao", v)} opcoes={facet("colecao", opcoesColecao, l => l.colecao ?? "__sem__")} />
       {semProduto && <Button variant="ghost" size="sm" onClick={() => setSemProduto(false)}>Só anúncios sem produto<X className="ml-1 h-3 w-3" /></Button>}
       {filtrosAtivos > 0 && <Button variant="ghost" size="sm" onClick={limpar}>Limpar filtros ({filtrosAtivos})</Button>}

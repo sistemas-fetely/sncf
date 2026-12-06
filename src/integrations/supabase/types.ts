@@ -20030,6 +20030,7 @@ export type Database = {
           posse: string | null
           prazo_contagem_dias: number | null
           razao_remetente: string | null
+          reserva_nao_pago_horas: number | null
           rota_expedicao_b2c: string | null
           rota_recebimento_compra: string | null
           rotulo_curto: string | null
@@ -20065,6 +20066,7 @@ export type Database = {
           posse?: string | null
           prazo_contagem_dias?: number | null
           razao_remetente?: string | null
+          reserva_nao_pago_horas?: number | null
           rota_expedicao_b2c?: string | null
           rota_recebimento_compra?: string | null
           rotulo_curto?: string | null
@@ -20099,6 +20101,7 @@ export type Database = {
           posse?: string | null
           prazo_contagem_dias?: number | null
           razao_remetente?: string | null
+          reserva_nao_pago_horas?: number | null
           rota_expedicao_b2c?: string | null
           rota_recebimento_compra?: string | null
           rotulo_curto?: string | null
