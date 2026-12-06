@@ -1429,6 +1429,13 @@
       "when": 1796515029783,
       "tag": "0203_correios_servico_oferece_venda",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1796518641448,
+      "tag": "0204_xpm_cadastro_fila_lateral_offset0",
+      "breakpoints": true
     }
   ]
 }
