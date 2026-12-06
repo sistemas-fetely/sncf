@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { supabase } from '@/integrations/supabase/client';
 import { ExternalLink, Truck, RotateCcw, ArrowRight, ChevronDown, Package } from 'lucide-react';
 import { PedidoCanalDrawer, BlocoPedidoCanal as Bloco, LinhaPedidoCanal } from '@/components/vendas/PedidoCanalDrawer';
 import { Button } from '@/components/ui/button';
@@ -11,6 +13,8 @@ import { useNivel } from '@/hooks/useNivel';
 import { useImagensPorCod } from '@/hooks/useImagemProduto';
 import { abrirDetalhe } from '@/lib/navegacao/abrirDetalhe';
 import { formatBRL, formatDateBR } from '@/lib/format-currency';
+import { fmtDataHora } from '@/lib/data';
+import { formatError } from '@/lib/format-error';
 import { podeAbrirDevolucao, podeIrMesaSp, temAlertaMarketplace } from './regras';
 import { useDetalheMarketplace, type PedidoMarketplace } from './useMarketplace';
 import { estimativaDifere, type RecebivelMarketplacePedido } from '@/lib/financeiro/recebivelMarketplace';
@@ -102,6 +106,7 @@ export function MarketplaceDrawer({ pedido: p, recebivel, onClose, onTransporte,
       {p.transportes?.length ? <><ul className="divide-y">{p.transportes.map(t => <li key={t.id} className="space-y-1 py-2"><LinhaPedidoCanal rotulo={t.transportadora}>{dinheiro(t.valor)}</LinhaPedidoCanal><p className="text-xs text-muted-foreground">{[t.data, t.referencia, t.origem].filter(Boolean).join(' · ')}</p></li>)}</ul><div className="font-medium"><LinhaPedidoCanal rotulo="Custo transporte">{dinheiro(custoTransp)}</LinhaPedidoCanal></div></> : <p className="text-xs text-muted-foreground">Nenhum transporte registrado.</p>}
     </Dobra>
 
+    <DevolucaoTikTok pedidoId={p.pedido_id} ir={ir} />
     {p.devolucao_numero && <Bloco titulo="Devolução"><Linha label="Número" valor={p.devolucao_numero} /><Linha label="Status" valor={p.devolucao_status} /><Button variant="link" className="px-0" onClick={() => ir('/devolucoes?canal=b2c')}>Devoluções e Correções</Button></Bloco>}
 
     <Dobra aberto={false} resumo={['Referências', p.numero_marketplace && `${p.marketplace_codigo?.toUpperCase() ?? p.marketplace_nome} ${p.numero_marketplace}`, p.bling_numero && `Bling ${p.bling_numero}`].filter(Boolean).join(' · ')}>
@@ -117,4 +122,34 @@ export function MarketplaceDrawer({ pedido: p, recebivel, onClose, onTransporte,
       {podeIrMesaSp(p) && <Button variant="outline" onClick={() => ir('/logistica/expedicao-sp')}><ArrowRight className="mr-2 h-4 w-4" />Ir para a Mesa SP</Button>}
     </div>
   </PedidoCanalDrawer>;
+}
+
+function DevolucaoTikTok({ pedidoId, ir }: { pedidoId: string; ir: (url: string) => void }) {
+  const consulta = useQuery({
+    queryKey: ['marketplace', 'devolucao-tiktok', pedidoId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('vw_devolucao_marketplace').select('*')
+        .eq('pedido_id', pedidoId).order('ultima_importacao_em', { ascending: false }).limit(1).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  if (consulta.error) return <Bloco titulo="TikTok · devolução"><p role="alert" className="text-sm text-destructive">{formatError(consulta.error)}</p></Bloco>;
+  const d = consulta.data;
+  if (!d) return null;
+  const destino = `/devolucoes?canal=marketplace${d.devolucao_id ? `&detalhe=${encodeURIComponent(d.devolucao_id)}` : d.numero ? `&q=${encodeURIComponent(d.numero)}` : ''}`;
+  return <Bloco titulo="TikTok · devolução">
+    <Linha label="Devolução" valor={d.numero ? <Button variant="link" className="h-auto p-0 text-xs" onClick={() => ir(destino)}>{d.numero}</Button> : d.tiktok_return_id} />
+    <Linha label="Devolução TikTok" valor={d.tiktok_return_id} />
+    <Linha label="Status" valor={[d.status_devolucao, d.substatus_devolucao].filter(Boolean).join(' / ') || null} />
+    <Linha label="Rastreio reverso" valor={d.rastreio_reverso} />
+    <Linha label="Reembolsado em" valor={d.reembolsado_em ? fmtDataHora(d.reembolsado_em) : null} />
+    <Linha label="Valor reembolsado" valor={d.valor_reembolsado == null ? null : dinheiro(d.valor_reembolsado)} />
+    <Linha label="Disputa" valor={d.status_disputa} />
+    <Linha label="Recurso" valor={d.status_recurso} />
+    <Linha label="Indenização" valor={d.status_indenizacao} />
+    <Linha label="Repasse estimado" valor={d.repasse_estimado == null ? null : <span>{dinheiro(d.repasse_estimado)}{d.motivo_nao_liquidacao && <span className="mt-0.5 block text-[11px] text-muted-foreground">{d.motivo_nao_liquidacao}</span>}</span>} />
+    <Linha label="Frete da devolução" valor={d.frete_devolucao == null ? null : dinheiro(d.frete_devolucao)} />
+    {d.plataforma_atualizado_em && <p className="pt-1 text-[11px] text-muted-foreground">dados da plataforma em {new Date(d.plataforma_atualizado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')}</p>}
+  </Bloco>;
 }

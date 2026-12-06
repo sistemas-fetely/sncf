@@ -1,7 +1,7 @@
 import { toast } from 'sonner';
 import { SeloPostagem } from '@/components/logistica/SeloPostagem';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Settings2, AlertTriangle, MoreHorizontal, CalendarIcon } from 'lucide-react';
+import { Settings2, AlertTriangle, MoreHorizontal, CalendarIcon, Upload } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { usePermissaoAcaoOuSuperAdmin } from '@/hooks/usePermissaoAcao';
 import { PageShell } from '@/components/layout/PageShell';
@@ -36,6 +36,8 @@ import { DevolucaoMarketplaceDialog } from './DevolucaoMarketplaceDialog';
 import { PortadoresDialog } from './PortadoresDialog';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useRecebiveisMarketplacePedidos } from '@/hooks/financeiro/useRecebivelMarketplace';
+import { useNivel } from '@/hooks/useNivel';
+import { ImportarTikTokDialog } from './ImportarTikTokDialog';
 
 type Coluna = 'id_externo' | 'bling_numero' | 'data_pedido' | 'cliente_nome' | 'cd_nome' | 'valor_liquido' | 'estagio_ordem' | 'area_responsavel' | 'proxima_acao' | 'rastreio_codigo';
 const colunas: [Coluna, string][] = [
@@ -46,6 +48,8 @@ const colunas: [Coluna, string][] = [
 const descendentes: Coluna[] = ['id_externo', 'bling_numero', 'data_pedido', 'valor_liquido'];
 function PedidosLista() {
   const pedidos = useMarketplace(); const cadastro = useCadastroMarketplace();
+  const { temNivel } = useNivel();
+  const [importarTikTok, setImportarTikTok] = useState(false);
   const agendamentoMutation = useAgendarMarketplace();
   const removerAgendamento = async (pedidoId: string) => {
     try { await agendamentoMutation.mutateAsync({ pedidoId, data: null }); toast.success('Agendamento removido.'); }
@@ -105,7 +109,7 @@ function PedidosLista() {
   return <PageShell>
     <CasaPageHeader breadcrumb={[{ label: 'Vendas' }, { label: 'Pedidos Marketplace' }]} title="Pedidos Marketplace"
       subtitle="Pedidos TikTok Shop, Mercado Livre e Shopee vindos do Bling — o funil aqui é faturar, expedir, rastrear e entregar."
-      actions={<Button variant="outline" size="sm" onClick={() => setConfig(true)}><Settings2 className="h-4 w-4" />Portadores</Button>} />
+      actions={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={!temNivel(4)} title={!temNivel(4) ? 'Necessário nível 4 para importar' : undefined} onClick={() => setImportarTikTok(true)}><Upload className="h-4 w-4" />Importar TikTok</Button><Button variant="outline" size="sm" onClick={() => setConfig(true)}><Settings2 className="h-4 w-4" />Portadores</Button></div>} />
     <div className="space-y-4" style={{ '--fila-topo-colado': `${64 + alturaPipeline}px` } as CSSProperties}>
       <div ref={pipelineRef} className="sticky top-16 z-20 -mx-6 overflow-x-auto border-b bg-background px-6 py-2 [&>div]:min-w-[960px] lg:[&>div]:min-w-0">
         <PipelineFases fases={fases} estagioAtivo={estagioAtivo === 'todos' ? null : estagioAtivo}
@@ -152,6 +156,7 @@ function PedidosLista() {
     {selecionado && acao === 'transporte' && <TransporteDialog pedido={selecionado} portadores={cadastro.data?.portadores ?? []} onClose={() => setAcao(null)} />}
     {selecionado && acao === 'devolucao' && <DevolucaoMarketplaceDialog pedido={selecionado} onClose={() => setAcao(null)} />}
     {config && <PortadoresDialog onClose={() => setConfig(false)} />}
+    {importarTikTok && <ImportarTikTokDialog onClose={() => setImportarTikTok(false)} />}
     {agendamento && <AgendarMarketplaceDialog pedido={agendamento} onClose={() => setPedidoAgendar(null)} />}
   </PageShell>;
 }
