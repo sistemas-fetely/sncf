@@ -41,6 +41,8 @@ interface Linha {
   cor_nome: string | null;
   colecao: string | null;
   contabil: number | null;
+  fiscal_sadio: number | null;
+  a_caminho: number | null;
   fisico: number | null;
   virtual?: number | null;
   achado?: boolean;
@@ -125,11 +127,11 @@ export function ContagemCentroPainel() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("vw_estoque_cockpit")
-        .select("cod_cadastro,sku,nome_comercial,cor_nome,colecao,contabil,fisico,virtual")
+        .select("cod_cadastro,sku,nome_comercial,cor_nome,colecao,contabil,fiscal_sadio,a_caminho,fisico,virtual")
         .eq("centro", centro)
         .limit(5000);
       if (error) throw error;
-      return ((data ?? []) as Linha[]).filter((l) => (l.contabil ?? 0) !== 0 || l.fisico != null);
+      return ((data ?? []) as Linha[]).filter((l) => (l.fiscal_sadio ?? 0) !== 0 || l.fisico != null);
     },
   });
 
@@ -195,7 +197,7 @@ export function ContagemCentroPainel() {
     const c = porSkuCentro.get(sku);
     if (c) return c;
     const p = porSkuCatalogo.get(sku);
-    return { sku, cod_cadastro: p?.cod_cadastro ?? null, nome_comercial: p?.nome_comercial ?? null, cor_nome: p?.cor_nome ?? null, colecao: p?.colecao ?? null, contabil: 0, fisico: null, virtual: 0, achado: true };
+    return { sku, cod_cadastro: p?.cod_cadastro ?? null, nome_comercial: p?.nome_comercial ?? null, cor_nome: p?.cor_nome ?? null, colecao: p?.colecao ?? null, contabil: 0, fiscal_sadio: 0, a_caminho: 0, fisico: null, virtual: 0, achado: true };
   };
   const contadas = sessao.ordem.map(linhaDe);
 
@@ -238,7 +240,7 @@ export function ContagemCentroPainel() {
 
   const validos = preenchidos(sessao);
   const n = validos.length;
-  const resumo = useMemo(() => resumoSessao(sessao, new Map((linhasQ.data ?? []).map((l) => [l.sku, l.contabil ?? 0]))), [sessao, linhasQ.data]);
+  const resumo = useMemo(() => resumoSessao(sessao, new Map((linhasQ.data ?? []).map((l) => [l.sku, l.fiscal_sadio ?? 0]))), [sessao, linhasQ.data]);
   const invalidos = sessao.ordem.some((k) => numeroInvalido(sessao.qtd[k] ?? ""));
 
   const registrar = useMutation({
@@ -301,12 +303,12 @@ export function ContagemCentroPainel() {
   );
   const linhaTabela = (l: Linha, contada: boolean, topo: boolean) => {
     const v = sessao.qtd[l.sku] ?? "";
-    const dif = v !== "" && !numeroInvalido(v) ? Number(v) - (l.contabil ?? 0) : null;
+    const dif = v !== "" && !numeroInvalido(v) ? Number(v) - (l.fiscal_sadio ?? 0) : null;
     return (
       <TableRow key={l.sku} data-sku={l.sku} className={cn("bg-card transition-colors hover:bg-muted/50", (destaque?.sku === l.sku || topo) && "bg-primary/15")}>
         <TableCell><CodProduto chave={l.sku} /></TableCell>
         <TableCell>{celulaProduto(l)}</TableCell>
-        <TableCell className="text-right tabular-nums">{l.contabil ?? 0}</TableCell>
+        <TableCell className="text-right tabular-nums">{l.fiscal_sadio ?? 0}{(l.a_caminho ?? 0) > 0 && <div className="text-[10px] text-muted-foreground">+{l.a_caminho} a caminho</div>}</TableCell>
         <TableCell className={cn("text-right tabular-nums font-medium", (l.virtual ?? 0) < 0 && "text-destructive")}>{l.virtual ?? 0}</TableCell>
         <TableCell className="text-right tabular-nums">{contada ? celulaUltima(l.sku) : ultimaQ.data?.get(l.sku) ? <>{fmtData(ultimaQ.data.get(l.sku)?.em)}<div className="text-[10px] text-muted-foreground">há {diasDesdeContagem(ultimaQ.data.get(l.sku)?.em ?? hoje, hoje)} dias</div></> : <span className="text-muted-foreground">Nunca contado</span>}</TableCell>
         <TableCell className="text-right">
@@ -469,7 +471,7 @@ export function ContagemCentroPainel() {
               </TableRow></TableHeader>
               <TableBody>{noPrazo.map((u) => {
                 const l = linhaDe(u.sku);
-                const contabil = u.contabil ?? l.contabil ?? 0;
+                const contabil = u.contabil ?? l.fiscal_sadio ?? 0;
                 const dif = u.qtd - contabil;
                 return <TableRow key={u.sku} className="bg-card hover:bg-muted/50">
                   <TableCell><CodProduto chave={u.sku} /></TableCell><TableCell>{celulaProduto(l)}</TableCell><TableCell className="whitespace-nowrap">{fmtData(u.em)}</TableCell>
