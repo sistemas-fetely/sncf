@@ -841,7 +841,7 @@ export default function ChegadaMercadoriaDetalhe() {
                             return (
                               <TableRow key={r.linha_id}>
                                 <TableCell>
-                                  <CodProduto chave={r.sku ?? r.cod_cadastro} />
+                                  <CodProduto variant="completo" chave={r.sku ?? r.cod_cadastro} />
                                 </TableCell>
                                 <TableCell
                                   className="max-w-[320px] truncate"

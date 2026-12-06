@@ -250,8 +250,8 @@ export function SkuCombobox({
                       }}
                     >
                       <Check className={cn("h-4 w-4", value === p.sku ? "opacity-100" : "opacity-0")} />
-                      <span className="font-mono font-medium tabular-nums">{(p as any).cod_cadastro ?? p.sku}</span>
-                      {(p as any).cod_cadastro && <span className="font-mono text-xs text-muted-foreground">{p.sku}</span>}
+                      <CodProduto chave={p.sku} />
+                      
                       <span className="truncate text-muted-foreground">{p.nome_completo ?? ""}</span>
                       {buscaEan && p.ean && (
                         <span className="ml-auto shrink-0 font-mono text-xs tabular-nums text-muted-foreground">EAN {p.ean}</span>

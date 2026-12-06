@@ -243,13 +243,6 @@ export function ConferirRetornoDialog({ open, onOpenChange, devolucao }: Props) 
     return m;
   }, [produtosQ.data]);
 
-  // Cód. exibido: cod_cadastro; sem cadastro, SKU truncado (title traz o SKU completo).
-  function codExibicao(sku: string, cod: string | null): string {
-    const c = cod ?? codPorSku.get(sku) ?? null;
-    if (c) return c;
-    return sku.length > 10 ? `${sku.slice(0, 10)}…` : sku;
-  }
-
   function adicionarContagem(produto: ProdutoRetorno, qtd: number) {
     const k = `${produto.sku}|${COND_QUARENTENA}`;
     ordemRef.current += 1;
@@ -730,7 +723,6 @@ export function ConferirRetornoDialog({ open, onOpenChange, devolucao }: Props) 
                         <TableCell className="px-2 whitespace-nowrap overflow-hidden"><CodProduto chave={c.sku} variant="compacto" /></TableCell>
                         <TableCell className="px-2 text-sm min-w-0">
                           <span className="block truncate" title={c.nome ?? undefined}>{c.nome ?? "—"}</span>
-                          <span className="block text-[11px] text-muted-foreground font-mono truncate" title={`SKU — ${c.nome ?? c.sku}`}>{c.sku}</span>
                           {c.origemDun && <span className="block text-[11px] text-muted-foreground">{c.origemDun}</span>}
                           {fora && (
                             <Badge variant="outline" className="mt-0.5 text-[10px] border-destructive/40 text-destructive">
@@ -905,10 +897,9 @@ export function ConferirRetornoDialog({ open, onOpenChange, devolucao }: Props) 
                 <TableBody>
                   {confronto.linhas.map((l) => (
                     <TableRow key={l.sku}>
-                      <TableCell className="px-2 font-mono text-xs whitespace-nowrap overflow-hidden text-ellipsis" title={l.cod ? undefined : `SKU — ${l.nome ?? l.sku}`}>{codExibicao(l.sku, l.cod)}</TableCell>
+                      <TableCell className="px-2 font-mono text-xs whitespace-nowrap overflow-hidden text-ellipsis" title={l.cod ? undefined : `SKU — ${l.nome ?? l.sku}`}><CodProduto chave={l.sku} variant="compacto" /></TableCell>
                       <TableCell className="px-2 text-sm min-w-0">
                         <span className="block truncate" title={l.nome ?? undefined}>{l.nome ?? "—"}</span>
-                        <span className="block text-[11px] text-muted-foreground font-mono truncate" title={`SKU — ${l.nome ?? l.sku}`}>{l.sku}</span>
                       </TableCell>
                       <TableCell className="px-2 text-center tabular-nums">{l.declarado ? l.pendente : "—"}</TableCell>
                       <TableCell className="px-2 text-center tabular-nums font-medium">{l.contado}</TableCell>

@@ -461,7 +461,7 @@ function ConciliacaoTriade({ barra }: { barra: ReactNode }) {
               return <Fragment key={p.sku}>
                 <TableRow className="cursor-pointer" onClick={() => setExpandido(aberto ? null : p.sku)}>
                   <TableCell><div className="flex items-center gap-1">{aberto ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}{centroLote && aplicaveisLote.includes(p.sku) && <span onClick={e => e.stopPropagation()}><Checkbox aria-label={`Aplicar contagem ${p.sku}`} checked={contagemSel?.centro === centroLote && contagemSel.skus.has(p.sku)} onCheckedChange={() => alternarContagem({ centro: centroLote, centro_nome: nomeCentroLote, sku: p.sku })} /></span>}</div></TableCell>
-                  <TableCell><CodProduto chave={p.sku} variant="compacto" /></TableCell>
+                  <TableCell><CodProduto chave={p.sku} variant="completo" /></TableCell>
                   <TableCell>{p.sku}</TableCell>
                   <TableCell className="max-w-60"><div className="truncate">{p.nome_comercial ?? "—"}</div>{p.colecao && <div className="text-[10px] text-muted-foreground">{p.colecao}</div>}</TableCell>
                   <TableCell className="text-right tabular-nums">{n0(p.fiscal)}</TableCell>

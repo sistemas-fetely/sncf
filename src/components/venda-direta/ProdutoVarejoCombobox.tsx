@@ -1,3 +1,4 @@
+import { CodProduto } from "@/components/produto/CodProduto";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Loader2 } from "lucide-react";
@@ -109,7 +110,7 @@ export function ProdutoVarejoCombobox({
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{p.nome_completo ?? p.sku}</span>
                         <span className="block text-xs text-muted-foreground">Disponível no Site SP: {saldoSiteSp.isError ? "—" : saldoSiteSp.isPending ? "…" : (saldoSiteSp.data?.find((linha) => linha.sku === p.sku)?.disponivel ?? 0).toLocaleString("pt-BR")}</span>
-                        <span className="block text-xs tabular-nums text-muted-foreground">{p.cod_cadastro && <span className="font-mono font-medium text-foreground">{p.cod_cadastro} · </span>}<span className="font-mono">{p.sku}</span>{p.ean ? ` · EAN ${p.ean}` : ""}</span>
+                        <span className="block text-xs tabular-nums text-muted-foreground"><CodProduto chave={p.sku} variant="compacto" className="text-foreground" />{p.ean ? ` · EAN ${p.ean}` : ""}</span>
                       </span>
                       <span className="text-sm font-medium tabular-nums">{formatBRL(p.preco_varejo)}</span>
                     </CommandItem>

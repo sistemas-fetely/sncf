@@ -569,7 +569,7 @@ export function BlingCardPainel() {
               <div className="max-h-40 overflow-auto space-y-0.5 text-destructive">
                 {previa.recusados.map((r) => (
                   <div key={r.sku} className="flex gap-2">
-                    <CodProduto chave={r.sku} variant="compacto" className="shrink-0" />
+                    <CodProduto chave={r.sku} variant="completo" className="shrink-0" />
                     <span>{r.motivo}</span>
                   </div>
                 ))}
@@ -586,12 +586,12 @@ export function BlingCardPainel() {
             </p>
             {final.falhas.map((f) => (
               <div key={f.sku} className="text-destructive break-words">
-                <CodProduto chave={f.sku} variant="compacto" /> ({f.status ?? "—"}): {f.corpo}
+                <CodProduto chave={f.sku} variant="completo" /> ({f.status ?? "—"}): {f.corpo}
               </div>
             ))}
             {final.recusados.map((r) => (
               <div key={r.sku} className="text-destructive">
-                <CodProduto chave={r.sku} variant="compacto" />: {r.motivo}
+                <CodProduto chave={r.sku} variant="completo" />: {r.motivo}
               </div>
             ))}
           </div>
@@ -650,7 +650,7 @@ export function BlingCardPainel() {
                           />
                         </TableCell>
                         <TableCell>
-                          <CodProduto chave={l.sku} />
+                          <CodProduto variant="completo" chave={l.sku} />
                         </TableCell>
                         <TableCell>
                           <div className="text-sm">{l.nome_operacional ?? "—"}</div>
@@ -776,7 +776,7 @@ export function BlingCardPainel() {
               <TableBody>
                 {(ncmDialog?.itens ?? []).map((i) => (
                   <TableRow key={i.sku}>
-                    <TableCell><CodProduto chave={i.sku} variant="compacto" /></TableCell>
+                    <TableCell><CodProduto chave={i.sku} variant="completo" /></TableCell>
                     <TableCell className="font-mono text-xs">{i.para}</TableCell>
                     <TableCell className="text-xs">{i.nf ?? "—"}</TableCell>
                   </TableRow>

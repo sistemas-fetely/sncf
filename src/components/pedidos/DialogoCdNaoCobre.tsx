@@ -1,3 +1,4 @@
+import { CodProduto } from "@/components/produto/CodProduto";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -105,7 +106,7 @@ export function DialogoCdNaoCobre({
           </div>
           {(p.cd_faltas ?? []).map((f, i) => (
             <div key={`${f.sku}-${i}`} className="grid grid-cols-3 gap-2 px-2 py-1 tabular-nums">
-              <span className="truncate">{f.sku}</span>
+              <span className="truncate"><CodProduto chave={f.sku} variant="compacto" /></span>
               <span className="text-right">{f.pedido}</span>
               <span className="text-right">{f.livre_cd}</span>
             </div>

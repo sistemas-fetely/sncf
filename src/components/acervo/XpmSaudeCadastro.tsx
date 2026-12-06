@@ -151,7 +151,7 @@ export function XpmSaudeCadastro() {
                 <TableBody>
                   {saude.map((l) => (
                     <TableRow key={l.sku ?? l.cod_cadastro}>
-                      <TableCell><CodProduto chave={l.sku} variant="compacto" /></TableCell>
+                      <TableCell><CodProduto chave={l.sku} variant="completo" /></TableCell>
                       <TableCell className="text-xs">{l.nome_comercial ?? "—"}</TableCell>
                       <TableCell className="text-right text-xs">{num(l.peso_kg_sncf)}</TableCell>
                       <TableCell className="text-right text-xs">{num(l.peso_kg_xpm)}</TableCell>

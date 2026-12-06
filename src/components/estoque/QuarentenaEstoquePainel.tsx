@@ -446,7 +446,7 @@ export function QuarentenaEstoquePainel() {
             <DialogTitle>{dialogo ? tituloAcao(dialogo.para) : "Reclassificar estoque"}</DialogTitle>
             <DialogDescription>
               {dialogo?.modo === "unitario"
-                ? `${dialogo.linha.sku} · ${dialogo.linha.centro} · saldo em quarentena ${fmt(dialogo.linha.saldo)}`
+                ? <><CodProduto chave={dialogo.linha.sku} variant="compacto" /> · {dialogo.linha.centro} · saldo em quarentena {fmt(dialogo.linha.saldo)}</>
                 : dialogo?.modo === "lote"
                   ? `${fmt(dialogo.linhas.length)} SKUs · ${fmt(dialogo.linhas.reduce((s, linha) => s + linha.saldo, 0))} unidades. A quantidade integral de cada linha será movimentada.`
                   : ""}

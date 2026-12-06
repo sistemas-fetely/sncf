@@ -227,7 +227,7 @@ export function ResolverNomeDialog({ aberto, onFechar, linhas, onResolvido }: Pr
                     <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded border border-dashed text-[10px] text-muted-foreground">sem foto</div>
                   )}
                   <div className="min-w-0 text-xs space-y-0.5">
-                    <CodProduto chave={l.sku} />
+                    <CodProduto variant="completo" chave={l.sku} />
                     <div>EAN <span className="font-mono">{ex?.ean ?? "—"}</span></div>
                     <div className="text-sm">{ex?.nome_comercial ?? l.nome_comercial ?? "—"}</div>
                     {l.conflito_nome && <div className="text-destructive">igual a: {l.conflito_nome}</div>}

@@ -168,7 +168,7 @@ export function SincronizacaoEstoqueShopify() {
                   <tbody>
                     {dryRun.exemplos.map((e) => (
                       <tr key={e.sku} className="border-t">
-                        <td className="px-3 py-1.5"><CodProduto chave={e.sku} variant="compacto" /></td>
+                        <td className="px-3 py-1.5"><CodProduto chave={e.sku} variant="completo" /></td>
                         <td className="px-3 py-1.5 font-mono">{e.sku}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums">{e.shopify_atual}</td>
                         <td className="px-3 py-1.5 text-right tabular-nums">{e.sncf_virtual}</td>

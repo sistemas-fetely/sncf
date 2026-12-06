@@ -465,7 +465,7 @@ export function ShopifyCadastroPainel() {
               </p>
               {resultados.filter((r) => r.status !== "ok").map((r, i) => (
                 <div key={`${r.sku}-${i}`} className={r.status === "ja_existe" ? "text-muted-foreground" : "text-destructive"}>
-                  <CodProduto chave={r.sku} variant="compacto" /> ({r.status ?? "erro"}): {detalheResultado(r)}
+                  <CodProduto chave={r.sku} variant="completo" /> ({r.status ?? "erro"}): {detalheResultado(r)}
                 </div>
               ))}
             </div>
@@ -527,7 +527,7 @@ export function ShopifyCadastroPainel() {
                             </div>
                           )}
                         </TableCell>
-                        <TableCell><CodProduto chave={linha.sku ?? linha.cod_cadastro} /></TableCell>
+                        <TableCell><CodProduto variant="completo" chave={linha.sku ?? linha.cod_cadastro} /></TableCell>
                         <TableCell className="text-sm">{linha.nome_comercial ?? "—"}</TableCell>
                         <TableCell className="text-xs">{linha.grupo ?? "—"}</TableCell>
                         <TableCell>
@@ -600,7 +600,7 @@ export function ShopifyCadastroPainel() {
                   const situacao = statusPrevia(item);
                   return (
                     <TableRow key={`${item.sku}-${i}`}>
-                      <TableCell className="align-top"><CodProduto chave={item.sku} /></TableCell>
+                      <TableCell className="align-top"><CodProduto variant="completo" chave={item.sku} /></TableCell>
                       <TableCell className="text-xs align-top">
                         {linha?.nome_comercial ?? "—"}
                         <Collapsible>

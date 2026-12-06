@@ -1,3 +1,4 @@
+import { CodProduto } from "@/components/produto/CodProduto";
 import { useMemo } from "react";
 import { MultiSelectFilter } from "@/components/shared/MultiSelectFilter";
 import { KpiPill } from "@/components/shared/KpiPill";
@@ -60,7 +61,7 @@ export function EstoqueSiteSpTab() {
               {cabecalho("reservado", "Reservado", "w-[14%]", true)}
             </TableRow></TableHeader>
             <TableBody>{ordenadas.slice((pagina - 1) * tamanho, pagina * tamanho).map((linha) => <TableRow key={linha.sku}>
-              <TableCell className="break-words font-mono text-xs">{linha.sku}</TableCell><TableCell className="break-words">{linha.nome_comercial ?? "—"}</TableCell>
+              <TableCell className="break-words"><CodProduto chave={linha.sku} variant="compacto" /></TableCell><TableCell className="break-words">{linha.nome_comercial ?? "—"}</TableCell>
               <TableCell className="break-words">{linha.colecao ?? "—"}</TableCell><TableCell className="text-right font-medium tabular-nums">{(linha.disponivel ?? 0).toLocaleString("pt-BR")}</TableCell>
               <TableCell className="text-right tabular-nums text-muted-foreground">{(linha.reservado ?? 0).toLocaleString("pt-BR")}</TableCell>
             </TableRow>)}</TableBody>

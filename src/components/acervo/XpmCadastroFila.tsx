@@ -420,7 +420,7 @@ export function XpmCadastroFila() {
                 <AlertDescription className="space-y-1 text-xs">
                   {semSkuRes.map((r, i) => (
                     <div key={`${r.sku}-${i}`}>
-                      <CodProduto chave={r.sku} variant="compacto" /> — produtoId {String(r.xpm_produto_id ?? "?")}: {r.acao ?? ""}
+                      <CodProduto chave={r.sku} variant="completo" /> — produtoId {String(r.xpm_produto_id ?? "?")}: {r.acao ?? ""}
                       {r.erro ? ` (${r.erro})` : ""}
                     </div>
                   ))}
@@ -431,7 +431,7 @@ export function XpmCadastroFila() {
               .filter((r) => r.status !== "ok" && r.status !== "PRODUTO_SEM_SKU")
               .map((r, i) => (
                 <div key={`${r.sku}-${i}`} className="text-destructive break-words">
-                  <CodProduto chave={r.sku} variant="compacto" /> ({r.status ?? "—"}):{" "}
+                  <CodProduto chave={r.sku} variant="completo" /> ({r.status ?? "—"}):{" "}
                   {r.erro ?? (listaBloqueios(r.bloqueios).join("; ") || "sem detalhe")}
                 </div>
               ))}
@@ -495,7 +495,7 @@ export function XpmCadastroFila() {
                             aria-label={`Selecionar ${l.sku ?? ""}`}
                           />
                         </TableCell>
-                        <TableCell><CodProduto chave={l.sku ?? l.cod_cadastro} /></TableCell>
+                        <TableCell><CodProduto variant="completo" chave={l.sku ?? l.cod_cadastro} /></TableCell>
                         <TableCell className="text-xs">
                           <div className="flex items-start gap-1">
                             <span>{l.descricao_xpm ?? "—"}</span>
@@ -610,7 +610,7 @@ export function XpmCadastroFila() {
                   const med = l ? medidasTxt(l) : null;
                   return (
                     <TableRow key={`${p.sku}-${i}`}>
-                      <TableCell className="align-top"><CodProduto chave={p.sku} /></TableCell>
+                      <TableCell className="align-top"><CodProduto variant="completo" chave={p.sku} /></TableCell>
                       <TableCell className="text-xs align-top">
                         {l?.descricao_xpm ?? "—"}
                         {p.aviso_corte && <div className="text-[11px] text-warning">{p.aviso_corte}</div>}

@@ -5,6 +5,7 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useCodigoProdutoMap } from "@/hooks/useCodigoProdutoMap";
 import { formatBRL } from "@/lib/format-currency";
 import { rawMessage } from "@/lib/format-error";
 import { ProdutoMiniatura, useImagensProduto } from "@/components/venda-direta/ProdutoMiniatura";
@@ -29,6 +30,7 @@ const fone = (t: string | null | undefined) => {
 interface Item { sku: string; quantidade: number; descricao?: string | null; valor_unitario?: number | null; cod_cadastro?: string | null }
 
 export default function ImpressaoPedidoVD() {
+  const codigoProduto = useCodigoProdutoMap();
   const { id } = useParams<{ id: string }>();
   const servicosQ = useServicosCorreios(false);
   const q = useQuery({
@@ -134,7 +136,6 @@ export default function ImpressaoPedidoVD() {
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="py-1 pr-2" />
               <th className="py-1 pr-2">Código</th>
-              <th className="py-1 pr-2">SKU</th>
               <th className="py-1 pr-2">Descrição</th>
               <th className="py-1 pr-2 text-right">Qtd</th>
               <th className="py-1 pr-2 text-right">Unitário</th>
@@ -148,8 +149,7 @@ export default function ImpressaoPedidoVD() {
               return (
                 <tr key={i.sku} className="border-b align-middle">
                   <td className="py-1.5 pr-2"><ProdutoMiniatura img={mapaImg?.get(i.sku)} tamanho={36} /></td>
-                  <td className="py-1.5 pr-2 tabular-nums font-medium">{n?.cod ?? i.sku}</td>
-                  <td className="py-1.5 pr-2 tabular-nums text-muted-foreground">{i.sku}</td>
+                  <td className="py-1.5 pr-2 tabular-nums font-medium">{n?.cod ?? codigoProduto.resolver(i.sku).cod ?? i.sku}</td>
                   <td className="py-1.5 pr-2">{n?.nome ?? i.descricao ?? "—"}</td>
                   <td className="py-1.5 pr-2 text-right tabular-nums">{i.quantidade}</td>
                   <td className="py-1.5 pr-2 text-right tabular-nums">{formatBRL(un)}</td>

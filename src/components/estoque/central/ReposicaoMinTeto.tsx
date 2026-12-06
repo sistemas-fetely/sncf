@@ -1,3 +1,4 @@
+import { CodProduto } from "@/components/produto/CodProduto";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -105,7 +106,7 @@ function LinhaRegua({ r }: { r: Regua }) {
 }
 
 function LinhaExcecao({ l }: { l: LinhaReposicaoTabela }) {
-  return <li className="border-t py-2 text-xs"><div className="mb-1 flex flex-wrap items-center gap-1"><span className="font-medium">{l.cod_cadastro ?? l.sku}</span><span className="text-muted-foreground">{l.nome_comercial}</span><SeloMinTeto l={l} />{l.excecao && l.excecao_em && <span className="text-muted-foreground">· {dataBR(l.excecao_em)}</span>}</div><FormMinTeto key={`${l.sku}-${l.minimo}-${l.teto}-${l.excecao}`} l={l} /></li>;
+  return <li className="border-t py-2 text-xs"><div className="mb-1 flex flex-wrap items-center gap-1"><CodProduto chave={l.sku} /><span className="text-muted-foreground">{l.nome_comercial}</span><SeloMinTeto l={l} />{l.excecao && l.excecao_em && <span className="text-muted-foreground">· {dataBR(l.excecao_em)}</span>}</div><FormMinTeto key={`${l.sku}-${l.minimo}-${l.teto}-${l.excecao}`} l={l} /></li>;
 }
 
 export function BotaoRegua({ linhas }: { linhas: LinhaReposicaoTabela[] }) {

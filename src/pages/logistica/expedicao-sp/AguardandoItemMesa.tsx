@@ -19,7 +19,7 @@ import type { EventoMesa, ItemPedidoMesa, PedidoMesa } from './tipos';
 export function SeloItensFaltantes({ pedido }: { pedido: PedidoMesa }) {
   if (pedido.etapa !== 'aguardando_item') return null;
   return <span className="block space-y-1">
-    {itensFaltantesMesa(pedido.itens_faltando).map(i => <span key={i.sku} className="block break-all text-xs">{i.sku} × {i.quantidade}</span>)}
+    {itensFaltantesMesa(pedido.itens_faltando).map(i => <span key={i.sku} className="block break-all text-xs"><CodProduto chave={i.sku} variant="compacto" /> × {i.quantidade}</span>)}
     {pedido.item_pode_ter_chegado && <Selo estado="warning">Item chegou?</Selo>}
   </span>;
 }

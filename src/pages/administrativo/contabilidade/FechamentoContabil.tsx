@@ -945,7 +945,7 @@ export default function FechamentoContabil() {
                         <tr key={`${l.sku}-${l.centro}-${i}`} className="hover:bg-muted/30">
                           <td className="whitespace-nowrap px-3 py-2 font-medium">
                             <span className="inline-flex items-center gap-1.5">
-                              {l.sku}
+                              <CodProduto chave={l.sku} />
                               {l.fonte === "presumido" && <Selo estado="warning">Presumido</Selo>}
                               {semNf && <Selo estado="warning">Sem custo NF</Selo>}
                             </span>
@@ -995,7 +995,7 @@ export default function FechamentoContabil() {
                   <tbody className="divide-y">
                     {visiveis.map((l, i) => (
                       <tr key={`${l.sku}-${l.centro}-${i}`} className="hover:bg-muted/30">
-                        <td className="whitespace-nowrap px-3 py-2 font-medium">{l.sku} {l.fonte === "presumido" && <Selo estado="warning">Presumido</Selo>}</td>
+                        <td className="whitespace-nowrap px-3 py-2 font-medium"><CodProduto chave={l.sku} /> {l.fonte === "presumido" && <Selo estado="warning">Presumido</Selo>}</td>
                         <td className="max-w-[420px] truncate px-3 py-2 text-muted-foreground">{l.produto ?? "—"}</td>
                         <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{l.centro ?? "—"}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{fmtUn(l.quantidade)}</td>

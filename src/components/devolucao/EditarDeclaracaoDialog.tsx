@@ -181,7 +181,7 @@ export function EditarDeclaracaoDialog({
                   <TableCell className="whitespace-nowrap"><CodProduto chave={l.sku} variant="compacto" /></TableCell>
                   <TableCell className="text-sm min-w-0">
                     <span className="block truncate" title={l.descricao ?? descOrigem.get(l.sku) ?? undefined}>{l.descricao ?? descOrigem.get(l.sku) ?? "—"}</span>
-                    <span className="block text-[11px] text-muted-foreground font-mono">{l.sku}</span>
+                    <span className="block text-muted-foreground"><CodProduto chave={l.sku} variant="compacto" /></span>
                   </TableCell>
                   <TableCell className="text-center">
                     <Input inputMode="numeric" className="h-8 w-16 text-center mx-auto" value={String(l.quantidade)}
@@ -210,7 +210,7 @@ export function EditarDeclaracaoDialog({
               </SelectTrigger>
               <SelectContent>
                 {disponiveis.map((o) => (
-                  <SelectItem key={o.sku} value={o.sku}>{o.sku} · {o.descricao ?? ""} ({o.quantidade} un)</SelectItem>
+                  <SelectItem key={o.sku} value={o.sku}><CodProduto chave={o.sku} variant="compacto" /> · {o.descricao ?? ""} ({o.quantidade} un)</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -260,7 +260,7 @@ export function BannerDivergenciaLoja({ devolucaoId, onAjustar, podeAjustar }: {
     <div className="mt-1 rounded-md border border-warning/30 bg-warning/10 p-2 text-xs text-warning space-y-1">
       <div className="flex items-center gap-1.5 font-medium"><AlertTriangle className="h-3.5 w-3.5" />Loja reembolsou itens que não batem com a declaração ({itens.length} SKUs)</div>
       <ul className="space-y-0.5">
-        {itens.map((i) => <li key={i.sku} className="font-mono">{i.sku} · {i.reembolsado} reembolsado × {i.declarado} declarado</li>)}
+        {itens.map((i) => <li key={i.sku} className="font-mono"><CodProduto chave={i.sku} variant="compacto" /> · {i.reembolsado} reembolsado × {i.declarado} declarado</li>)}
       </ul>
       {podeAjustar && reembolsoTemItens && (
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={async () => {

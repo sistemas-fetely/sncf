@@ -1,3 +1,4 @@
+import { CodProduto } from "@/components/produto/CodProduto";
 import type { KeyboardEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -163,7 +164,7 @@ export function LeitorCodigoBarras({ onLeitura, onDesfazer, validarSku, autoFocu
                 onMouseEnter={() => setAtivo(i)}
                 className={cn("flex cursor-pointer items-baseline gap-2 px-3 py-1.5 text-sm", i === ativo && "bg-accent text-accent-foreground")}
               >
-                <span className="font-mono text-xs text-muted-foreground">{p.cod_cadastro ?? p.sku}</span>
+                <CodProduto chave={p.sku} variant="compacto" className="text-muted-foreground" />
                 <span className="truncate">{p.nome_comercial ?? p.sku}</span>
                 {p.cor_nome && <span className="truncate text-xs text-muted-foreground">{p.cor_nome}</span>}
               </li>
@@ -193,7 +194,7 @@ export function LeitorCodigoBarras({ onLeitura, onDesfazer, validarSku, autoFocu
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Quantas unidades contar?</DialogTitle>
-            <DialogDescription>Código {caixa?.codigo} · {caixa?.sku}{caixa && caixa.mult > 1 ? ` · × ${caixa.mult} caixas` : ""}</DialogDescription>
+            <DialogDescription>Código {caixa?.codigo} · <CodProduto chave={caixa?.sku} variant="compacto" />{caixa && caixa.mult > 1 ? ` · × ${caixa.mult} caixas` : ""}</DialogDescription>
           </DialogHeader>
           <Input
             type="number" min={1} step={1} autoFocus value={pecasCaixa}

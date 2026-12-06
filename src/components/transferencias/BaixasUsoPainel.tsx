@@ -1,3 +1,4 @@
+import { CodProduto } from "@/components/produto/CodProduto";
 import { Fragment, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
@@ -80,7 +81,7 @@ function ItensBaixa({ id }: { id: string }) {
       <TableBody>
         {(q.data ?? []).map((i) => (
           <TableRow key={i.sku}>
-            <TableCell className="font-mono">{i.sku}</TableCell>
+            <TableCell><CodProduto chave={i.sku} /></TableCell>
             <TableCell className="text-right tabular-nums">{i.quantidade.toLocaleString("pt-BR")}</TableCell>
             <TableCell className="text-right tabular-nums">{(i.quantidade_retornada ?? 0).toLocaleString("pt-BR")}</TableCell>
           </TableRow>
@@ -125,7 +126,7 @@ function DialogoEncerrar({ baixa, onClose }: { baixa: BaixaUso; onClose: () => v
                 const v = voltou[i.sku] ?? 0;
                 return (
                   <TableRow key={i.sku}>
-                    <TableCell className="font-mono">{i.sku}</TableCell>
+                    <TableCell><CodProduto chave={i.sku} /></TableCell>
                     <TableCell className="text-right tabular-nums">{i.quantidade}</TableCell>
                     <TableCell><Input type="number" min={0} max={i.quantidade} value={v} onChange={(e) => setVoltou((s) => ({ ...s, [i.sku]: Number(e.target.value) }))} className={v < 0 || v > i.quantidade ? "border-destructive" : ""} /></TableCell>
                     <TableCell className="text-right tabular-nums">{i.quantidade - v}</TableCell>

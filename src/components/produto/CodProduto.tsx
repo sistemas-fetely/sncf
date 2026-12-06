@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 
 interface Props {
   chave: string | null | undefined;
-  variant?: "padrao" | "compacto";
+  variant?: "padrao" | "compacto" | "completo";
   className?: string;
 }
 
-/** Identificador padrão do produto: cod_cadastro em destaque, sku secundário. */
+/** Identificador do produto: "padrao"/"compacto" só cod (sku no tooltip); "completo" cod + sku (telas de cadastro). */
 export function CodProduto({ chave, variant = "padrao", className }: Props) {
   const { resolver, isLoading } = useCodigoProdutoMap();
   if (isLoading) return <Skeleton className="h-4 w-12" />;
@@ -37,6 +37,17 @@ export function CodProduto({ chave, variant = "padrao", className }: Props) {
       <Tooltip>
         <TooltipTrigger asChild>
           <span className={cn("font-mono text-xs font-medium", className)}>{r.cod}</span>
+        </TooltipTrigger>
+        <TooltipContent className="font-mono">{r.sku}</TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  if (variant === "padrao") {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className={cn("font-mono text-sm font-medium", className)}>{r.cod}</span>
         </TooltipTrigger>
         <TooltipContent className="font-mono">{r.sku}</TooltipContent>
       </Tooltip>

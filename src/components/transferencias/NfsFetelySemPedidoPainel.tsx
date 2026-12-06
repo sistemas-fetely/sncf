@@ -1,3 +1,4 @@
+import { CodProduto } from "@/components/produto/CodProduto";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -332,7 +333,7 @@ function DialogoVirar({ nf, onClose }: { nf: NfFetelyOrfa; onClose: () => void }
                   <TableBody>
                     {p.itens.map((i, k) => (
                       <TableRow key={k} className={i.existe_no_catalogo ? "" : "text-destructive"}>
-                        <TableCell className="font-mono text-xs">{i.sku}</TableCell>
+                        <TableCell><CodProduto chave={i.sku} variant="compacto" /></TableCell>
                         <TableCell className="text-xs">{i.descricao}</TableCell>
                         <TableCell className="text-right tabular-nums">{i.quantidade}</TableCell>
                       </TableRow>

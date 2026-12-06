@@ -1941,7 +1941,7 @@ export default function ConsignadoDetalhe() {
                         className={cn(l.diag !== "ok" && "bg-destructive/10")}
                       >
                         <TableCell className="font-mono text-xs">{l.codigo_informado ?? "—"}</TableCell>
-                        <TableCell className="font-mono text-xs">{l.sku ?? "—"}</TableCell>
+                        <TableCell><CodProduto chave={l.sku} variant="compacto" /></TableCell>
                         <TableCell className="text-sm">{l.descricao ?? "—"}</TableCell>
                         <TableCell className="text-right tabular-nums">{num(l.quantidade)}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatBRL(l.valor_unitario)}</TableCell>
@@ -1977,7 +1977,7 @@ export default function ConsignadoDetalhe() {
                             className={cn(l.diag !== "ok" && "bg-destructive/10")}
                           >
                             <TableCell className="font-mono text-xs">{l.codigo_informado ?? "—"}</TableCell>
-                            <TableCell className="font-mono text-xs">{l.sku ?? "—"}</TableCell>
+                            <TableCell><CodProduto chave={l.sku} variant="compacto" /></TableCell>
                             <TableCell className="text-sm">{l.descricao ?? "—"}</TableCell>
                             <TableCell className="text-right tabular-nums">{num(l.quantidade)}</TableCell>
                             <TableCell className="text-right tabular-nums">{formatBRL(l.valor_total)}</TableCell>

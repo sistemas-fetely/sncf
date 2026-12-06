@@ -766,7 +766,7 @@ export default function Produtos() {
                       className="cursor-pointer"
                       onClick={() => setSkuAberto(p.sku)}
                     >
-                      <TableCell><CodProduto chave={p.sku} variant="compacto" /></TableCell>
+                      <TableCell><CodProduto chave={p.sku} variant="completo" /></TableCell>
                       <TableCell className="w-[52px]">
                         {p.foto_url ? (
                           <img
@@ -1309,7 +1309,7 @@ Solicitado por: SNCF · Cockpit de Produto · ${hoje}`;
         {sku && (
           <>
             <SheetHeader>
-              <SheetTitle className="text-sm"><CodProduto chave={sku} /></SheetTitle>
+              <SheetTitle className="text-sm"><CodProduto variant="completo" chave={sku} /></SheetTitle>
               <SheetDescription>{row?.nome_comercial ?? ""}</SheetDescription>
             </SheetHeader>
             {row?.foto_url && (

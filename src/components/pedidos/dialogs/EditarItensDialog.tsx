@@ -227,8 +227,8 @@ export function EditarItensDialog({ pedidoId, estagioAtual, itensAtuais, onSalvo
                     <div className="min-w-0 flex-1">
                       <p className="text-sm truncate">{p.nome_comercial}</p>
                       <p className="text-xs text-muted-foreground">
-                        {p.cod_cadastro && <span className="font-mono font-medium text-foreground">{p.cod_cadastro}</span>}
-                        {p.cod_cadastro ? " · " : ""}<span className="font-mono">{p.sku}</span> · mín {p.multiplos} un
+                        <CodProduto chave={p.sku} variant="compacto" className="text-foreground" />
+                        {" "}· mín {p.multiplos} un
                       </p>
                     </div>
                     <span className="text-sm font-medium shrink-0 ml-2 flex items-center">

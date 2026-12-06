@@ -126,7 +126,7 @@ export default function NomesBling() {
                     historico.data!.map((l, i) => (
                       <TableRow key={`${l.sku}-${l.tentativa_em}-${i}`}>
                         <TableCell className="whitespace-nowrap text-xs">{fmtQuando(l.tentativa_em)}</TableCell>
-                        <TableCell><CodProduto chave={l.sku} variant="compacto" /></TableCell>
+                        <TableCell><CodProduto chave={l.sku} variant="completo" /></TableCell>
                         <TableCell className="font-mono text-xs">{l.sku ?? "—"}</TableCell>
                         <TableCell className="text-sm">{l.nome_antes ?? "—"}</TableCell>
                         <TableCell className="text-sm">{l.nome_depois ?? "—"}</TableCell>

@@ -1,3 +1,4 @@
+import { CodProduto } from "@/components/produto/CodProduto";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -100,7 +101,7 @@ function LinhaSaldoCd({ linha }: { linha: Record<string, unknown> }) {
       <ul className="tabular-nums">
         {faltas.map((f, i) => (
           <li key={`${f.sku}-${i}`}>
-            {f.sku}: pede {f.pedido}, livre {f.livre_cd}
+            <CodProduto chave={f.sku} variant="compacto" />: pede {f.pedido}, livre {f.livre_cd}
           </li>
         ))}
       </ul>

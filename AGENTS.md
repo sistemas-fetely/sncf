@@ -190,3 +190,5 @@
 - VD balcão per CD type lives only in `vd_modo_centro_tipo` (modo×tipo→natureza); Show Room uses `venda_imediata` (Site SP Bling natureza, no expedição) so NF closes as entregue, never Mesa SP.
 
 - Catalog NF alerts stay separate from change cells; audited NCM pairs filter the shared pending-refresh queue.
+
+- Product codes render through `CodProduto`: default/compacto show only cod_cadastro (SKU in tooltip) for operation screens; `variant="completo"` (cod + SKU) only in product-registration screens (acervo, administrativo/Produtos), so the internal SKU never competes with the code in operation.

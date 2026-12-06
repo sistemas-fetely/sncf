@@ -1,3 +1,4 @@
+import { CodProduto } from "@/components/produto/CodProduto";
 /**
  * CONCEDER BONIFICAÇÃO — dialog da aba Bonificações.
  * Toda validação de negócio vive na RPC conceder_bonificacao; o front só coleta.
@@ -280,7 +281,7 @@ export function ConcederBonificacaoDialog({
                   <div key={it.chave} className="grid grid-cols-[1fr_5rem_8rem_auto] items-center gap-2 rounded-md border border-border/60 p-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm">{it.nome ?? it.sku}</p>
-                      <p className="text-xs font-mono text-muted-foreground">{it.sku} · tabela {formatBRL(it.preco)}</p>
+                      <p className="text-xs font-mono text-muted-foreground"><CodProduto chave={it.sku} variant="compacto" /> · tabela {formatBRL(it.preco)}</p>
                     </div>
                     <Input
                       type="number" min={1} className="h-8" aria-label="Quantidade" value={it.quantidade}

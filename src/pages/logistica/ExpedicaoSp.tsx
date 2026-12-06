@@ -1,3 +1,4 @@
+import { CodProduto } from "@/components/produto/CodProduto";
 import { SeloPostagem } from '@/components/logistica/SeloPostagem';
 import { avisoPostagem, ordenarDespacho } from '@/lib/logistica/agendamentoPostagem';
 import { useEffect, useMemo, useState } from "react";
@@ -1011,7 +1012,7 @@ function AlertaEdicaoLoja({ edicao }: { edicao: EdicaoLojaMesa }) {
         <tbody>
           {edicao.itens.map((item) => (
             <tr key={item.sku} className="border-b border-warning/20 last:border-0">
-              <td className="py-1.5 pr-2"><span className="block">{item.descricao ?? "Item sem descrição"}</span><span className="block text-xs text-muted-foreground">{item.sku}</span></td>
+              <td className="py-1.5 pr-2"><span className="block">{item.descricao ?? "Item sem descrição"}</span><span className="block text-muted-foreground"><CodProduto chave={item.sku} variant="compacto" /></span></td>
               <td className="px-2 py-1.5">{rotuloQuantidadeEdicaoLoja(item.qtd_pedido, "nota")}</td>
               <td className="py-1.5 pl-2">{rotuloQuantidadeEdicaoLoja(item.qtd_loja, "loja")}</td>
             </tr>
