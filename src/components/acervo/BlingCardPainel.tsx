@@ -10,6 +10,15 @@ import { numeroMedida } from "@/lib/acervo/numeroMedida";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import {
+  estimarRestanteMs,
+  formatarDuracaoCurta,
+  processados,
+  somarLote,
+  textoRestante,
+  type ContadoresCriacao,
+} from "@/lib/acervo/progressoCriacaoBling";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -140,6 +149,15 @@ interface Final {
   criados: { sku: string; bling_id: string }[];
   falhas: { sku: string; status: number | null; corpo: string }[];
   recusados: { sku: string; motivo: string }[];
+  tempoMs?: number;
+}
+
+interface ProgressoCriacao {
+  total: number;
+  lote: number;
+  lotes: number;
+  c: ContadoresCriacao;
+  restanteMs: number | null;
 }
 
 interface NcmItem {
@@ -186,7 +204,16 @@ export function BlingCardPainel() {
   const [final, setFinal] = useState<Final | null>(null);
   const [carregandoPrevia, setCarregandoPrevia] = useState(false);
   const [criando, setCriando] = useState(false);
-  const [progresso, setProgresso] = useState<string | null>(null);
+  const [progresso, setProgresso] = useState<ProgressoCriacao | null>(null);
+  useEffect(() => {
+    if (!criando) return;
+    const aviso = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", aviso);
+    return () => window.removeEventListener("beforeunload", aviso);
+  }, [criando]);
   const [ncmDialog, setNcmDialog] = useState<{ skus: string[]; itens: NcmItem[] } | null>(null);
   const [ncmCarregando, setNcmCarregando] = useState(false);
   const [ncmAplicando, setNcmAplicando] = useState(false);
@@ -355,20 +382,29 @@ export function BlingCardPainel() {
     const lotes = levas(skus);
     setCriando(true);
     const acc: Final = { criados: [], falhas: [], recusados: [] };
+    setFinal(null);
+    const inicio = Date.now();
+    let c: ContadoresCriacao = { criados: 0, recusados: 0, erros: 0 };
+    let restanteMs: number | null = null;
     try {
       for (let i = 0; i < lotes.length; i++) {
-        setProgresso(`leva ${i + 1} de ${lotes.length}`);
+        setProgresso({ total: skus.length, lote: i + 1, lotes: lotes.length, c, restanteMs });
         const d = await chamar({ skus: lotes[i], executar: true, origem_fiscal: origem });
         acc.criados.push(...(d.criados ?? []));
         acc.falhas.push(...(d.falhas ?? []));
         acc.recusados.push(...(d.recusados ?? []));
+        c = somarLote(c, d);
+        restanteMs = estimarRestanteMs(Date.now() - inicio, processados(c), skus.length);
+        setProgresso({ total: skus.length, lote: i + 1, lotes: lotes.length, c, restanteMs });
       }
+      acc.tempoMs = Date.now() - inicio;
       setFinal(acc);
       setPrevia(null);
       setSelecionados([]);
       if (acc.falhas.length > 0) toast.error(`${acc.criados.length} criado(s) · ${acc.falhas.length} falha(s)`);
       else toast.success(`${acc.criados.length} card(s) criado(s) no Bling`);
     } catch (e) {
+      acc.tempoMs = Date.now() - inicio;
       setFinal(acc);
       toast.error(formatError(e));
     } finally {
@@ -546,9 +582,22 @@ export function BlingCardPainel() {
             )}
             Aplicar NCM da NF ({ncmNfCandidatos.length})
           </BotaoGuardado>
-          {progresso && <span className="text-xs text-muted-foreground">{progresso}</span>}
           {previa && !origem && <span className="text-xs text-warning">Escolha a origem fiscal para criar.</span>}
         </div>
+
+        {progresso && (
+          <div className="rounded-md border p-3 space-y-2 text-xs" data-testid="progresso-criacao-bling">
+            <p className="font-medium">
+              Criando no Bling… {processados(progresso.c)} de {progresso.total} · lote {progresso.lote} de{" "}
+              {progresso.lotes} · faltam {textoRestante(progresso.restanteMs)}
+            </p>
+            <Progress value={progresso.total ? (processados(progresso.c) / progresso.total) * 100 : 0} />
+            <p className="text-muted-foreground">
+              <span className="text-success">✓ {progresso.c.criados} criado(s)</span> · {progresso.c.recusados}{" "}
+              recusado(s) · <span className="text-destructive">✗ {progresso.c.erros} erro(s)</span>
+            </p>
+          </div>
+        )}
 
         {previa && (
           <div className="rounded-md border p-3 space-y-2 text-xs">
@@ -579,10 +628,14 @@ export function BlingCardPainel() {
         )}
 
         {final && (
-          <div className="rounded-md border p-3 space-y-2 text-xs">
+          <div className="rounded-md border p-3 space-y-2 text-xs relative">
+            <Button variant="ghost" size="sm" className="absolute right-1 top-1 h-6 px-2 text-xs" onClick={() => setFinal(null)}>
+              Fechar
+            </Button>
             <p className="font-medium">
               Resultado: {final.criados.length} criado(s) · {final.falhas.length} falha(s)
               {final.recusados.length > 0 ? ` · ${final.recusados.length} recusado(s)` : ""}
+              {final.tempoMs !== undefined ? ` · tempo total ${formatarDuracaoCurta(final.tempoMs).replace("~", "")}` : ""}
             </p>
             {final.falhas.map((f) => (
               <div key={f.sku} className="text-destructive break-words">
