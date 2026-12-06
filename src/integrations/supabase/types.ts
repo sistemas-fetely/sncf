@@ -55,6 +55,28 @@ export type Database = {
         }
         Relationships: []
       }
+      _snap_reserva_20261206: {
+        Row: {
+          centro: string | null
+          disponivel: number | null
+          reservado: number | null
+          sku: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          centro?: string | null
+          disponivel?: number | null
+          reservado?: number | null
+          sku?: string | null
+        }
+        Update: {
+          centro?: string | null
+          disponivel?: number | null
+          reservado?: number | null
+          sku?: string | null
+        }
+        Relationships: []
+      }
       acao_snapshot: {
         Row: {
           acao: string
@@ -219345,19 +219367,6 @@ export type Database = {
         Returns: Json
       }
       fn_processo_devolucao_devidas: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          base_data: string
-          canal: string
-          caso_id: string
-          caso_tipo: string
-          descricao: string
-          passo_codigo: string
-          ref: string
-          titulo: string
-        }[]
-      }
-      fn_processo_devolucao_devidas_v20261206_backup: {
         Args: Record<PropertyKey, never>
         Returns: {
           base_data: string
