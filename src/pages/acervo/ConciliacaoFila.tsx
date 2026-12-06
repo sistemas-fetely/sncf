@@ -51,7 +51,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useCatalogoLeitura } from "@/hooks/useCatalogoLeitura";
 import { contadoresConciliacao, resolverAbaConciliacao } from "@/lib/acervo/abasConciliacao";
 import { estadoLeituraCatalogo } from "@/lib/acervo/estadoLeituraCatalogo";
-import { DivergenciasGrade } from "@/components/acervo/DivergenciasGrade";
+import { DivergenciasGrade, buscarCelulasDivergencia } from "@/components/acervo/DivergenciasGrade";
 import { regraCelula, type CelulaDivergencia } from "@/lib/acervo/divergenciasGrade";
 import { chaveSistema, resolverSistemaConciliacao } from "@/lib/acervo/sistemaConciliacao";
 import { ControleDivergenciasMl } from "@/components/acervo/ControleDivergenciasMl";
@@ -347,6 +347,16 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
     return m;
   }, [sistemasDim.data]);
 
+  // O Bling não tem linhas na fila: card e cabeçalho contam das MESMAS células da grade.
+  const celulasBling = useQuery({ queryKey: ["conciliacao-divergencia-celulas", "bling"], queryFn: () => buscarCelulasDivergencia("bling") });
+  const filtrarCelula = (sistema: "bling" | "shopify") => (c: CelulaDivergencia) => {
+    const regra = regraCelula(sistema, c.campo);
+    const info = linhas.find(l => l.regra === regra);
+    return aplica({ ...(info ?? {} as FilaLinha), ...c, regra, onde_resolver: sistema === 'bling' ? 'Bling' : 'Shopify' });
+  };
+  const blingRecorte = useMemo(() => (celulasBling.data ?? []).filter(filtrarCelula("bling")),
+    [celulasBling.data, linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const blingProdutos = useMemo(() => new Set(blingRecorte.map(c => c.sku)).size, [blingRecorte]);
   const cards = useMemo(() => {
     const base = linhas.filter(l => aplica(l, "onde"));
     const contagem = contarPorCanal(base);
@@ -363,14 +373,15 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
     };
     const dim = canaisDaSuperficie(sistemasDim.data ?? [], regrasSup.data ?? []).sort((a, b) => (a.ordem ?? 9999) - (b.ordem ?? 9999));
     const dimSlugs = new Set(dim.map(d => d.slug));
-    const principais = dim.map(d => ({ onde: d.slug, label: d.nome, cor: d.cor ?? null, ...medir(d.slug) }));
+    const medirCanal = (onde: string) => onde === "Bling" ? { ...medir(onde), n: blingProdutos, divergencias: blingRecorte.length } : medir(onde);
+    const principais = dim.map(d => ({ onde: d.slug, label: d.nome, cor: d.cor ?? null, ...medirCanal(d.slug) }));
     const vistos = new Set(linhas.map(l => l.onde_resolver ?? "__sem__"));
     const fallback = [...vistos].filter(k => !dimSlugs.has(k))
       .map(k => ({ onde: k, label: k === "__sem__" ? "Sem destino" : k, cor: null, ...medir(k) }))
       .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label, "pt-BR"));
     return [...principais, ...fallback];
   // aplica depende dos parâmetros da URL
-  }, [linhas, sp, sistemasDim.data, regrasSup.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linhas, sp, sistemasDim.data, regrasSup.data, blingProdutos, blingRecorte]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canalSel = resolverSistemaConciliacao(sp.get("sistema"), cards, lista("onde").length === 1 ? lista("onde")[0] : null);
   useEffect(() => {
@@ -490,7 +501,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
   // Com card: só a ação daquele canal (VoltarFase em SNCF ou sem card). Sem card: ações com ao menos 1 produto pendente.
   const mostrarAcao = (canal: string, n: number) => canalSel ? canalSel === canal : n > 0;
   const estado = <>
-    {carregando ? "Carregando divergências…" : `${produtos} produto(s) · ${recorte.length} divergência(s)`}
+    {carregando ? "Carregando divergências…" : `${produtos + blingProdutos} produto(s) · ${recorte.length + blingRecorte.length} divergência(s)`}
     {" · "}
     <Link to="/vendas/produto/estoque/nomes-bling" className="underline-offset-2 hover:underline hover:text-foreground">Histórico de nomes no Bling</Link>
   </>;
@@ -616,11 +627,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
 
     {(['bling', 'shopify'] as const).filter(sistema => canalSel === (sistema === 'bling' ? 'Bling' : 'Shopify')).map(sistema => <DivergenciasGrade key={sistema} sistema={sistema}
       temFiltros={!!busca.trim() || semProduto || ['camada', 'regra', 'colecao'].some(k => !!sp.get(k)) || (!!sp.get('fase') && sp.get('fase') !== 'ativo')}
-      filtrar={(c: CelulaDivergencia) => {
-        const regra = regraCelula(sistema, c.campo);
-        const info = linhas.find(l => l.regra === regra);
-        return aplica({ ...(info ?? {} as FilaLinha), ...c, regra, onde_resolver: sistema === 'bling' ? 'Bling' : 'Shopify' });
-      }}
+      filtrar={filtrarCelula(sistema)}
       instrucao={c => linhas.find(l => l.regra === regraCelula(sistema, c.campo))?.o_que_fazer ?? null} />)}
     {canalSel === "Mercado Livre" && <DivergenciasMlGrade />}
     {canalSel === "XPM" && <XpmSaudeCadastro />}

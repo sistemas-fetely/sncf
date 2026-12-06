@@ -43,6 +43,19 @@ async function chamar(sistema: SistemaGrade, lote: ReturnType<typeof lotesCelula
   return resultados;
 }
 
+/** Fonte única das células (grade e card da Conciliação usam a mesma). */
+export async function buscarCelulasDivergencia(sistema: SistemaGrade): Promise<CelulaDivergencia[]> {
+    const out: CelulaDivergencia[] = [];
+    for (let de = 0; ; de += 1000) {
+      const r = await supabase.rpc('fn_conciliacao_divergencia_celulas', { p_sistema: sistema }).order('sku').order('campo').range(de, de + 999);
+      if (r.error) throw r.error;
+      if (!Array.isArray(r.data)) throw new Error('A consulta de células não devolveu uma lista.');
+      out.push(...r.data);
+      if (r.data.length < 1000) break;
+    }
+    return out;
+}
+
 export function DivergenciasGrade({ sistema, filtrar, instrucao, temFiltros = false }: {
   sistema: SistemaGrade; filtrar: (c: CelulaDivergencia) => boolean; instrucao: (c: CelulaDivergencia) => string | null;
   temFiltros?: boolean;
@@ -60,17 +73,7 @@ export function DivergenciasGrade({ sistema, filtrar, instrucao, temFiltros = fa
     if (r.error) throw r.error;
     return r.data;
   } });
-  const q = useQuery({ queryKey: ['conciliacao-divergencia-celulas', sistema], queryFn: async () => {
-    const out: CelulaDivergencia[] = [];
-    for (let de = 0; ; de += 1000) {
-      const r = await supabase.rpc('fn_conciliacao_divergencia_celulas', { p_sistema: sistema }).order('sku').order('campo').range(de, de + 999);
-      if (r.error) throw r.error;
-      if (!Array.isArray(r.data)) throw new Error('A consulta de células não devolveu uma lista.');
-      out.push(...r.data);
-      if (r.data.length < 1000) break;
-    }
-    return out;
-  } });
+  const q = useQuery({ queryKey: ['conciliacao-divergencia-celulas', sistema], queryFn: () => buscarCelulasDivergencia(sistema) });
   const todas = q.data ?? [];
   const recorte = todas.filter(filtrar);
   const colunas = [...new Set(recorte.map(c => c.campo))];

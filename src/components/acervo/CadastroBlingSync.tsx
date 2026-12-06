@@ -68,7 +68,7 @@ export function BlingSyncControle() {
             const l = lido.data?.lido_em ?? "";
             if (l !== ultimoLido) { ultimoLido = l; marco = Date.now(); }
             else if (Date.now() - marco > 120000) throw new Error("Comparação parou; use Continuar comparação.");
-            await qc.invalidateQueries({ queryKey: ["bling-sync"] });
+            await Promise.all([qc.invalidateQueries({ queryKey: ["bling-sync"] }), qc.invalidateQueries({ queryKey: ["conciliacao-divergencia-celulas"] })]);
           }
         }
         setProgresso(null);
@@ -83,7 +83,7 @@ export function BlingSyncControle() {
       }
       toast.success("Envio ao Bling concluído.");
     } catch (e) { const mensagem = formatError(e); setErro(mensagem); toast.error(mensagem); }
-    finally { setOcupado(false); setFase(null); setPendentesInicio(null); await Promise.all([qc.invalidateQueries({ queryKey: ["bling-sync"] }), qc.invalidateQueries({ queryKey: ["conciliacao-fila"] })]); }
+    finally { setOcupado(false); setFase(null); setPendentesInicio(null); await Promise.all([qc.invalidateQueries({ queryKey: ["bling-sync"] }), qc.invalidateQueries({ queryKey: ["conciliacao-fila"] }), qc.invalidateQueries({ queryKey: ["conciliacao-divergencia-celulas"] })]); }
   }
   const resumo = progresso ?? resumoQ.data;
   const falha = erro ?? [configQ.error, execQ.error, resumoQ.error].filter(Boolean).map(formatError).join(" · ");
