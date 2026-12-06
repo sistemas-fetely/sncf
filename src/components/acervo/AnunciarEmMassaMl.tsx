@@ -186,26 +186,24 @@ export function AnunciarEmMassaMl({ selecionados = SEM_SELECAO, onOcupadoChange 
     {ultimas.data?.[0] && <div className="text-sm text-muted-foreground">Última geração: {fmtDataHora(ultimas.data[0].gerado_em)} · {ultimas.data[0].arquivo_nome} · {ultimas.data[0].anunciado_em ? `anunciado em ${fmtDataHora(ultimas.data[0].anunciado_em)}` : 'aguardando o anúncio aparecer no espelho do Bling'}</div>}
     {previa && <>
       {previa.modelo_usado_em && <Alert><AlertDescription>Este modelo já foi usado em {fmtDataHora(previa.modelo_usado_em)} — baixe um novo no ML e suba de novo.</AlertDescription></Alert>}
-      <div className="text-sm text-muted-foreground">Modelo: {arquivo?.nome} · abas: {previa.abas.map(a => a.nome).join(', ')}</div>
-      <div className="flex flex-wrap gap-2" aria-label="Resumo do anúncio em massa">
+      <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"><span className="shrink-0">Modelo: {arquivo?.nome} · abas:</span><span className="truncate" title={previa.abas.map(a => a.nome).join(', ')}>{previa.abas.map(a => a.nome).join(', ')}</span></div>
+      <div className="rounded-lg border bg-card p-3"><div className="flex flex-wrap gap-2" aria-label="Resumo do anúncio em massa">
         {([['todos', 'Elegíveis', resumo.elegiveis, null], ['prontos', 'Prontos', resumo.prontos, null], ['bloqueados', 'Bloqueados', resumo.bloqueados, null],
           ...TIPOS_BLOQUEIO_ML.filter(t => resumo.porTipo[t.tipo] > 0).map(t => [t.tipo, t.rotulo, resumo.porTipo[t.tipo], t.onde] as const)] as const).map(([chave, rotulo, n, onde]) => {
           const ativo = filtro === chave && chave !== 'todos';
-          return <button key={chave} type="button" aria-pressed={ativo} disabled={ocupado} onClick={() => setFiltro(ativo || chave === 'todos' ? 'todos' : chave as FiltroBloqueioMl)}
-            className={cn('max-w-xs rounded-md border bg-card px-3 py-2 text-left transition-colors hover:bg-muted/50', ativo ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border', onde && 'border-destructive/40')}>
+          const card = <button type="button" aria-pressed={ativo} disabled={ocupado} onClick={() => setFiltro(ativo || chave === 'todos' ? 'todos' : chave as FiltroBloqueioMl)}
+            className={cn('w-[132px] rounded-md border px-3 py-2 text-left transition-colors hover:bg-muted/50', ativo ? 'border-primary ring-1 ring-primary bg-primary/5' : 'border-border')}>
             <div className="text-xl font-medium tabular-nums">{n}</div>
-            <div className="text-sm text-muted-foreground">{rotulo}</div>
-            {onde && <div className="mt-1 text-sm text-foreground">Onde corrigir: {onde}</div>}
-            {chave === 'atributo' && <div className="mt-1 text-sm text-muted-foreground">{resumo.atributos.map(a => `${a.nome} (${a.qtd})`).join(' · ')}</div>}
-            {chave === 'outros' && <div className="mt-1 text-sm text-muted-foreground">{resumo.outros.map(o => `${o.texto} (${o.qtd})`).join(' · ')}</div>}
+            <div className="text-[11px] text-muted-foreground">{rotulo}</div>
           </button>;
+          return onde ? <Tooltip key={chave}><TooltipTrigger asChild>{card}</TooltipTrigger><TooltipContent className="max-w-sm">
+            <div>Onde corrigir: {onde}</div>
+            {chave === 'atributo' && <div>{resumo.atributos.map(a => `${a.nome} (${a.qtd})`).join(' · ')}</div>}
+            {chave === 'outros' && <div>{resumo.outros.map(o => `${o.texto} (${o.qtd})`).join(' · ')}</div>}
+          </TooltipContent></Tooltip> : <Fragment key={chave}>{card}</Fragment>;
         })}
-      </div>
-      {categoriasModelo && (categoriasModelo.faltam.length > 0 || categoriasModelo.abasVazias.length > 0) && <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium">Categorias do modelo:</span>
-        {categoriasModelo.faltam.map(c => <Badge key={c.categoria_path} variant="outline" className="whitespace-normal border-warning/50 bg-warning/10 text-sm font-normal text-warning-strong"><AlertTriangle className="mr-1 h-3 w-3 shrink-0" />Faltam no modelo: {c.categoria_path} ({c.qtd} {c.qtd === 1 ? 'produto' : 'produtos'})</Badge>)}
-        {categoriasModelo.abasVazias.length > 0 && <Badge variant="outline" className="whitespace-normal text-sm font-normal text-muted-foreground">Abas sem produto (pode apagar no próximo download): {categoriasModelo.abasVazias.map(a => a.nome).join(', ')}</Badge>}
-      </div>}
+      </div></div>
+      {!!categoriasModelo?.faltam.length && <Alert className="border-warning/50 bg-warning/10 text-warning-strong"><AlertTriangle className="h-4 w-4" /><AlertDescription>Faltam no modelo: {categoriasModelo.faltam.map(c => `${c.categoria_path} (${c.qtd})`).join(' · ')}</AlertDescription></Alert>}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Select disabled={ocupado} value={tipoSel} onValueChange={setTipoSel}>
           <SelectTrigger className="h-8 w-[200px]" aria-label="Tipo de anúncio"><SelectValue /></SelectTrigger>

@@ -4,10 +4,10 @@ import { ehBloqueioTitulo } from './mlAnuncioNovo';
 export type TipoBloqueioMl = 'titulo' | 'foto' | 'preco' | 'dimensoes' | 'atributo' | 'outros';
 export const TIPOS_BLOQUEIO_ML: { tipo: TipoBloqueioMl; rotulo: string; onde: string }[] = [
   { tipo: 'titulo', rotulo: 'Título', onde: 'Catálogo › planilha, coluna Nome Comercial - Meli (ou edite o título aqui)' },
-  { tipo: 'foto', rotulo: 'Sem foto da variante', onde: 'Destinos › Fotos' },
+  { tipo: 'foto', rotulo: 'Sem foto', onde: 'Destinos › Fotos' },
   { tipo: 'preco', rotulo: 'Sem preço', onde: 'Destinos › Preço' },
-  { tipo: 'dimensoes', rotulo: 'Sem dimensões de embalagem', onde: 'Catálogo › planilha, peso e medidas' },
-  { tipo: 'atributo', rotulo: 'Falta atributo da categoria', onde: 'Atributo do ML sem mapeamento — avisar o time de sistema' },
+  { tipo: 'dimensoes', rotulo: 'Sem dimensões', onde: 'Catálogo › planilha, peso e medidas' },
+  { tipo: 'atributo', rotulo: 'Atributo faltando', onde: 'Atributo do ML sem mapeamento — avisar o time de sistema' },
   { tipo: 'outros', rotulo: 'Outros', onde: 'Ver o texto do motivo' },
 ];
 const ONDE = new Map(TIPOS_BLOQUEIO_ML.map(t => [t.tipo, t.onde]));
@@ -16,7 +16,7 @@ export function tipoBloqueioMl(motivo: string): TipoBloqueioMl {
   const m = motivo.trim().toLowerCase();
   if (m.startsWith('nomes comerciais diferentes')) return 'outros';
   if (ehBloqueioTitulo(m)) return 'titulo';
-  if (m.startsWith('sem foto')) return 'foto';
+  if (m.startsWith('sem foto') || /^falta fotos na categoria /.test(m)) return 'foto';
   if (m.startsWith('sem preço')) return 'preco';
   if (m.startsWith('sem dimens')) return 'dimensoes';
   if (/^falta .+ na categoria /.test(m)) return 'atributo';
@@ -41,7 +41,7 @@ export function resumoBloqueiosMl(linhas: { motivos: string[] }[]) {
   const outros = new Map<string, number>();
   for (const l of linhas) {
     for (const t of new Set(l.motivos.map(tipoBloqueioMl))) porTipo[t]++;
-    for (const a of new Set(l.motivos.map(atributoFaltante).filter((x): x is string => !!x))) atributos.set(a, (atributos.get(a) ?? 0) + 1);
+    for (const a of new Set(l.motivos.filter(m => tipoBloqueioMl(m) === 'atributo').map(atributoFaltante).filter((x): x is string => !!x))) atributos.set(a, (atributos.get(a) ?? 0) + 1);
     for (const o of new Set(l.motivos.filter(m => tipoBloqueioMl(m) === 'outros'))) outros.set(o, (outros.get(o) ?? 0) + 1);
   }
   const bloqueados = linhas.filter(l => l.motivos.length).length;

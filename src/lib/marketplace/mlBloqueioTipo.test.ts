@@ -25,6 +25,22 @@ describe('tipos de bloqueio do ML', () => {
     expect(linhas.filter(l => correspondeFiltroMl(l.motivos, 'bloqueados'))).toHaveLength(4);
     expect(linhas.filter(l => correspondeFiltroMl(l.motivos, 'prontos'))).toHaveLength(1);
   });
+  it('Fotos da categoria e foto da variante contam uma vez em Sem foto, nunca em Atributo faltando', () => {
+    const motivos = ['sem foto da variante', 'falta Fotos na categoria Velas'];
+    expect(tipoBloqueioMl('falta Fotos na categoria Velas')).toBe('foto');
+    const r = resumoBloqueiosMl([{ motivos }]);
+    expect(r.porTipo.foto).toBe(1);
+    expect(r.porTipo.atributo).toBe(0);
+    expect(r.atributos).toEqual([]);
+    expect(correspondeFiltroMl(motivos, 'foto')).toBe(true);
+    expect(correspondeFiltroMl(motivos, 'atributo')).toBe(false);
+  });
+  it('preserva outros atributos quando Fotos aparece no mesmo produto', () => {
+    const r = resumoBloqueiosMl([{ motivos: ['falta Fotos na categoria Velas', 'falta Kit de fábrica na categoria Velas', 'falta Quantidade de peças na categoria Velas'] }]);
+    expect(r.porTipo.foto).toBe(1);
+    expect(r.porTipo.atributo).toBe(1);
+    expect(r.atributos).toEqual([{ nome: 'Kit de fábrica', qtd: 1 }, { nome: 'Quantidade de peças', qtd: 1 }]);
+  });
   it('categorias do modelo: faltam e abas vazias', () => {
     const abas = [{ nome: 'Velas', categoria: 'Festas > Velas' }, { nome: 'Copos', categoria: 'Casa > Copos' }];
     const r = categoriasDoModeloMl(abas, [{ categoria_path: 'Festas > Velas' }], [{ categoria_path: 'Casa > Pratos', qtd: 3 }]);
