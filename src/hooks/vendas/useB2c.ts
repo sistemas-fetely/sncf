@@ -280,9 +280,8 @@ export async function reprocessarFilaB2c(
 }
 
 /**
- * DIMENSÃO-VIA-TABELA: os CDs válidos para o B2C são só os ativos que vendem
- * (centro_distribuicao.vende) e têm loja no Bling.
- * Nunca lista fixa no código.
+ * DIMENSÃO-VIA-TABELA: os CDs do B2C são os habilitados para o canal B2C em
+ * centro_canal (mesma regra do fn_b2c_escolher_cd). Nunca lista fixa no código.
  */
 export interface CentroB2c {
   codigo: string;
@@ -296,12 +295,20 @@ export function useCentrosB2c() {
     queryKey: ["b2c-centros"],
     staleTime: 10 * 60 * 1000,
     queryFn: async (): Promise<CentroB2c[]> => {
+      const { data: canais, error: erroCanal } = await supabase
+        .from("centro_canal")
+        .select("centro_codigo")
+        .eq("canal", "B2C")
+        .eq("habilitado", true);
+      if (erroCanal) throw erroCanal;
+      const codigosB2c = (canais ?? []).map((r) => r.centro_codigo);
+      if (codigosB2c.length === 0) return [];
       const { data, error } = await supabase
         .from("centro_distribuicao")
         .select("codigo, nome, loja_bling_id, cnpj_emitente")
         .eq("ativo", true)
-        .eq("vende", true)
         .not("loja_bling_id", "is", null)
+        .in("codigo", codigosB2c)
         .order("codigo", { ascending: true });
       if (error) throw error;
       return (data ?? []) as CentroB2c[];
