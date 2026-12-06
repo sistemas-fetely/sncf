@@ -24,7 +24,7 @@ import { chaveCelula, lotesCelulas, type CelulaDivergencia, type SistemaGrade } 
 type Resultado = { sku: string; status: string; erro?: string; bloqueios?: string[]; avisos?: string[]; de_para?: { campo: string; bling?: unknown; sncf?: unknown; shopify?: unknown; novo?: unknown }[] };
 type Previa = { celulas: CelulaDivergencia[]; resultados: Resultado[] };
 type Progresso = { fase: string; feitas: number; total: number; celulas: number; totalCelulas: number; emAndamento: boolean };
-type Envio = { celulas: CelulaDivergencia[]; aplicadas: number; falhas: string[] };
+type Envio = { celulas: CelulaDivergencia[]; aplicadas: number; semMudanca: number; falhas: string[] };
 const sucesso = (r: Resultado) => ['ok', 'sem_diferenca', 'corrigido', 'sem_mudanca'].includes(r.status);
 const mensagemResultado = (r: Resultado) => `${r.sku}: ${r.erro ?? r.bloqueios?.join(' · ') ?? r.status}`;
 
@@ -90,9 +90,9 @@ export function DivergenciasGrade({ sistema, filtrar, instrucao, temFiltros = fa
   const invalidar = () => Promise.all([qc.invalidateQueries({ queryKey: ['conciliacao-fila'] }), qc.invalidateQueries({ queryKey: ['conciliacao-divergencia-celulas'] })]);
   const executar = useMutation({ mutationFn: async ({ cs, aplicar }: { cs: CelulaDivergencia[]; aplicar: boolean }) => {
     setFalha(null);
-    setEnvio(aplicar ? { celulas: cs, aplicadas: 0, falhas: [] } : null);
+    setEnvio(aplicar ? { celulas: cs, aplicadas: 0, semMudanca: 0, falhas: [] } : null);
     const lotes = lotesCelulas(cs, sistema), resultados: Resultado[] = [];
-    let concluidas = 0, aplicadas = 0;
+    let concluidas = 0, aplicadas = 0, semMudanca = 0;
     const erros: string[] = [];
     for (let i = 0; i < lotes.length; i++) {
       const lote = lotes[i];
@@ -103,11 +103,14 @@ export function DivergenciasGrade({ sistema, filtrar, instrucao, temFiltros = fa
       concluidas += celulasLote.length;
       if (aplicar) {
         const oks = new Set(rs.filter(sucesso).map(r => r.sku));
+        const semMud = new Set(rs.filter(r => r.status === 'sem_mudanca').map(r => r.sku));
         const confirmadasLote = celulasLote.filter(c => oks.has(c.sku));
-        aplicadas += confirmadasLote.length;
+        // sem_mudanca numa célula que a grade mostrava divergente não é sucesso: o destino já tinha o valor que a edge enviaria.
+        const nSem = confirmadasLote.filter(c => semMud.has(c.sku)).length;
+        semMudanca += nSem; aplicadas += confirmadasLote.length - nSem;
         erros.push(...rs.filter(r => !sucesso(r)).map(mensagemResultado));
         marcar(confirmadasLote, false);
-        setEnvio({ celulas: cs, aplicadas, falhas: [...erros] });
+        setEnvio({ celulas: cs, aplicadas, semMudanca, falhas: [...erros] });
       }
       setProgresso({ ...base, feitas: i + 1, celulas: concluidas, emAndamento: false });
     }
@@ -116,6 +119,7 @@ export function DivergenciasGrade({ sistema, filtrar, instrucao, temFiltros = fa
     if (!aplicar) { setPrevia({ celulas: cs, resultados: rs }); return; }
     const erros = rs.filter(r => !sucesso(r));
     if (erros.length) { const erro = erros.map(mensagemResultado).join('\n'); setFalha(erro); toast.error(erro); }
+    else if (rs.some(r => r.status === 'sem_mudanca')) toast.warning(`Algumas células ficaram sem mudança no ${nomeSistema}.`);
     else toast.success('Células aplicadas.');
     await invalidar();
   }, onError: async (e, { aplicar }) => {
@@ -162,7 +166,8 @@ export function DivergenciasGrade({ sistema, filtrar, instrucao, temFiltros = fa
           {progresso ? <div className="space-y-3 py-4" role="status" aria-live="polite">
             <p className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" />Enviando ao {nomeSistema}… leva {Math.min(progresso.feitas + (progresso.emAndamento ? 1 : 0), progresso.total)} de {progresso.total}{progresso.emAndamento ? ' em andamento' : ' concluída'} · {progresso.celulas}/{progresso.totalCelulas} células</p>
             <Progress aria-label="Células processadas" aria-valuenow={progresso.celulas / Math.max(1, progresso.totalCelulas) * 100} value={progresso.celulas / Math.max(1, progresso.totalCelulas) * 100} />
-          </div> : <p className="text-sm font-medium" role="status">{envio.aplicadas} aplicadas · {envio.celulas.length - envio.aplicadas} falhas</p>}
+          </div> : <p className="text-sm font-medium" role="status">{envio.aplicadas} aplicadas · {envio.celulas.length - envio.aplicadas - envio.semMudanca} falhas</p>}
+          {!ocupado && envio.semMudanca > 0 && <p className="text-sm text-warning" role="status">{envio.semMudanca} células sem mudança no {nomeSistema} (valor de destino já era o que a edge enviaria)</p>}
           {!!envio.falhas.length && <ScrollArea className="h-[30vh] max-h-[50vh] rounded-md border"><ul className="space-y-2 p-3 text-xs text-destructive">{envio.falhas.map((erro, i) => <li key={i} className="whitespace-pre-wrap break-words">{erro}</li>)}</ul></ScrollArea>}
         </div> : <ScrollArea className="h-[50vh] max-h-[50vh] min-h-0 rounded-md border">
           <Table className="table-fixed text-xs" containerClassName="overflow-visible">

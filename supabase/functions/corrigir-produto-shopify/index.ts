@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
   const resultados: Resultado[] = [];
   try {
     const { data: fichas, error: fErr } = await supabase
-      .from("sncf_produtos").select("sku, preco_varejo, ean, peso_g, marca").in("sku", skus);
+      .from("sncf_produtos").select("sku, preco_site, ean, peso_g, marca").in("sku", skus);
     if (fErr) return json({ ok: false, erro: `sncf_produtos: ${fErr.message}` }, 500);
     const porSku = new Map<string, Linha>((fichas ?? []).map((f: Linha) => [f.sku, f]));
 

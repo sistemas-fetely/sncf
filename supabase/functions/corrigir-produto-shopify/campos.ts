@@ -4,7 +4,7 @@ export const CAMPOS_SHOPIFY = ['Preço', 'Código de barras', 'SKU do anúncio',
 export function campoPermitido(campo: string, campos?: string[]) {
   return campos === undefined || campos.includes(campo) || (campo.startsWith('Marca (') && campos.includes('Marca'));
 }
-type Ficha = { preco_varejo: unknown; ean: unknown; peso_g: unknown; marca: unknown };
+type Ficha = { preco_site: unknown; ean: unknown; peso_g: unknown; marca: unknown };
 type Variante = { id: string; sku?: string | null; barcode?: string | null; price?: string; inventoryItem?: { measurement?: { weight?: { unit: string; value: number } | null } }; product: { vendor?: string | null; marca?: { value?: string | null } | null } };
 const txt = (v: unknown) => v == null ? '' : String(v).trim();
 const semZero = (v: unknown) => txt(v).replace(/\D/g, '').replace(/^0+/, '');
@@ -15,7 +15,7 @@ export function planejarCamposShopify(f: Ficha, v: Variante, codigo: string, cam
   const inv: Record<string, unknown> = {};
   const produto: { vendor?: string; marca?: string } = {};
   let peso_g: number | undefined;
-  const preco = f.preco_varejo == null ? null : Number(f.preco_varejo);
+  const preco = f.preco_site == null ? null : Number(f.preco_site);
   if (campoPermitido('Preço', campos) && preco !== null && Number.isFinite(preco) && preco > 0 && Math.abs(Number(v.price) - preco) > 0.005) {
     de_para.push({ campo: 'Preço', shopify: v.price, novo: preco.toFixed(2) }); inputVar.price = preco.toFixed(2);
   }

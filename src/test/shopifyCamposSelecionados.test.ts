@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planejarCamposShopify, mesclarVarianteEspelho } from '../../supabase/functions/corrigir-produto-shopify/campos';
-const ficha = { preco_varejo: 12, ean: '7891234567890', peso_g: 92, marca: 'Fetely' };
+const ficha = { preco_site: 12, ean: '7891234567890', peso_g: 92, marca: 'Fetely' };
 const variante = { id: 'gid://shopify/ProductVariant/123', sku: 'ANTIGO', barcode: '7890000000000', price: '10.00', inventoryItem: { measurement: { weight: { unit: 'GRAMS', value: 84 } } }, product: { vendor: 'Outro', marca: { value: 'Outro' } } };
 describe('Shopify: apenas campos selecionados entram nos planos', () => {
   it('Peso (g) não envia preço, EAN, SKU ou marca', () => {
