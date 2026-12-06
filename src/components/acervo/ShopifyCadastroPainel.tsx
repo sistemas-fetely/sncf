@@ -16,7 +16,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
 import { BotaoGuardado } from "@/components/acesso/BotaoGuardado";
+import { estimarRestanteMs, formatarDuracaoCurta, textoRestante } from "@/lib/acervo/progressoCriacaoBling";
+import {
+  contarResultadosVariantes,
+  motivoBotaoVariante,
+  processarLotesDeVariantes,
+  TAMANHO_LOTE_VARIANTE,
+  type MotivoBotaoVariante,
+} from "@/lib/acervo/variantesShopify";
 import { FiltroColecao, gravarColecoesUrl, lerColecoesUrl } from "@/components/acervo/BlingCardPainel";
 import { useAbaUrl } from "@/hooks/useAbaUrl";
 import { useImagensPorCod } from "@/hooks/useImagemProduto";
@@ -27,6 +36,13 @@ const LEVA = 10;
 const FN = "shopify-cadastrar-produto";
 const FN_VAR = "shopify-adicionar-variante";
 const SLUG_CADASTRO = "acao.cadastrar_produto_shopify";
+
+const TEXTO_MOTIVO_VARIANTE: Record<MotivoBotaoVariante, string> = {
+  verificando_permissao: "Verificando a permissão para cadastrar produtos no Shopify…",
+  sem_permissao: "Requer a permissão “Cadastrar produto no Shopify” (acao.cadastrar_produto_shopify).",
+  sem_selecao: "Selecione os produtos que serão adicionados como variantes.",
+  selecao_invalida: "Selecione só SKUs com “Adicionar variante” do mesmo produto.",
+};
 
 interface LinhaFila {
   cod_cadastro: string | null;
@@ -253,14 +269,13 @@ export function ShopifyCadastroPainel() {
     selecionaveisVisiveis.length > 0 && selecionaveisVisiveis.every((l) => selecionados.includes(l.sku as string));
   const linhasSel = linhas.filter((l) => l.sku && selecionados.includes(l.sku));
   const todosVariante = linhasSel.length > 0 && linhasSel.every((l) => l.pode_adicionar_variante) && new Set(linhasSel.map((l) => l.produto_agrupado_id)).size === 1;
-  const demaisSelecionados = selecionados.length > LEVA;
-  const tituloVariante = !liberado
-    ? tituloSemPermissao
-    : demaisSelecionados
-      ? "Máximo de 10 SKUs por envio"
-      : selecionados.length > 0 && !todosVariante
-        ? "Selecione só SKUs com 'Adicionar variante' do mesmo produto"
-        : undefined;
+  const motivoVariante = motivoBotaoVariante({
+    liberado,
+    carregandoPermissao,
+    quantidade: selecionados.length,
+    todosVariante,
+  });
+  const textoMotivoVariante = motivoVariante ? TEXTO_MOTIVO_VARIANTE[motivoVariante] : undefined;
 
   function mudouSelecao(next: string[] | ((prev: string[]) => string[])) {
     setSelecionados(next);
@@ -440,13 +455,14 @@ export function ShopifyCadastroPainel() {
               size="sm"
               variant="outline"
               className="gap-2"
-              disabled={selecionados.length === 0 || !todosVariante || demaisSelecionados || !liberado}
-              title={tituloVariante}
+              disabled={!!motivoVariante}
+              title={textoMotivoVariante}
               onClick={() => setVarAberto(true)}
             >
               <Layers className="h-3.5 w-3.5" />
               Adicionar como variante ({selecionados.length})
             </Button>
+            {textoMotivoVariante && <span className="max-w-md text-xs text-muted-foreground">{textoMotivoVariante}</span>}
             {progresso && <span className="text-xs text-muted-foreground">{progresso}</span>}
             {previa && (
               <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setDialogAberto(true)}>
@@ -696,12 +712,29 @@ function VarianteDialog({
   const [previa, setPrevia] = useState<ResultadoSku[] | null>(null);
   const [resultado, setResultado] = useState<ResultadoSku[] | null>(null);
   const [erroSugerir, setErroSugerir] = useState<string | null>(null);
+  const [progressoAdicao, setProgressoAdicao] = useState<{
+    total: number;
+    lote: number;
+    lotes: number;
+    processados: number;
+    ok: number;
+    erros: number;
+    restanteMs: number | null;
+  } | null>(null);
+  const [resumoAdicao, setResumoAdicao] = useState<{ ok: number; erros: number; tempoMs: number } | null>(null);
 
   const sugerir = useMutation({
-    mutationFn: () => invocar({ modo: "sugerir", itens: skus.map((sku) => ({ sku })) }),
-    onSuccess: (d) => {
-      const p = d.produto as { titulo?: string; status?: string; opcoes?: OpcaoProduto[] };
-      const s = (d.sugestoes ?? []) as Sugestao[];
+    mutationFn: async () => {
+      const respostas = await processarLotesDeVariantes(skus, (lote) =>
+        invocar({ modo: "sugerir", itens: lote.map((sku) => ({ sku })) }),
+      );
+      const p = respostas[0]?.produto as { titulo?: string; status?: string; opcoes?: OpcaoProduto[] } | undefined;
+      return {
+        produto: p,
+        sugestoes: respostas.flatMap((d) => (d.sugestoes ?? []) as Sugestao[]),
+      };
+    },
+    onSuccess: ({ produto: p, sugestoes: s }) => {
       setProduto({ titulo: p?.titulo, status: p?.status, opcoes: p?.opcoes ?? [] });
       setSugestoes(s);
       const v: Record<string, Record<string, string>> = {};
@@ -721,6 +754,7 @@ function VarianteDialog({
     if (aberto) {
       setProduto(null); setSugestoes([]); setValores({}); setReter(true);
       setPrevia(null); setResultado(null); setErroSugerir(null);
+      setProgressoAdicao(null); setResumoAdicao(null);
       sugerir.mutate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -733,28 +767,78 @@ function VarianteDialog({
     }));
 
   const verPrevia = useMutation({
-    mutationFn: () => invocar({ modo: "adicionar", dry_run: true, reter, itens: itens() }),
-    onSuccess: (d) => setPrevia((d.resultados ?? []) as ResultadoSku[]),
+    mutationFn: async () => {
+      const respostas = await processarLotesDeVariantes(itens(), (lote) =>
+        invocar({ modo: "adicionar", dry_run: true, reter, itens: lote }),
+      );
+      return respostas.flatMap((d) => (d.resultados ?? []) as ResultadoSku[]);
+    },
+    onMutate: () => {
+      setResultado(null);
+      setResumoAdicao(null);
+      setProgressoAdicao(null);
+    },
+    onSuccess: (res) => setPrevia(res),
     onError: (e) => toast.error(`Falha ao gerar payload: ${formatError(e)}`),
   });
 
   const adicionar = useMutation({
-    mutationFn: () => invocar({ modo: "adicionar", dry_run: false, reter, itens: itens() }),
-    onSuccess: (d) => {
-      const res = (d.resultados ?? []) as ResultadoSku[];
+    mutationFn: async () => {
+      const todos = itens();
+      const inicio = Date.now();
+      const acumulado: ResultadoSku[] = [];
+      const totalLotes = Math.ceil(todos.length / TAMANHO_LOTE_VARIANTE);
+      setProgressoAdicao({ total: todos.length, lote: 1, lotes: totalLotes, processados: 0, ok: 0, erros: 0, restanteMs: null });
+      await processarLotesDeVariantes(
+        todos,
+        async (lote) => {
+          try {
+            const d = await invocar({ modo: "adicionar", dry_run: false, reter, itens: lote });
+            return (d.resultados ?? []) as ResultadoSku[];
+          } catch (e) {
+            const mensagem = formatError(e);
+            return lote.map((item): ResultadoSku => ({ sku: item.sku, status: "erro", erro: mensagem }));
+          }
+        },
+        (res, lote, lotes) => {
+          acumulado.push(...res);
+          const contadores = contarResultadosVariantes(acumulado);
+          setResultado([...acumulado]);
+          setProgressoAdicao({
+            total: todos.length,
+            lote: Math.min(lote + 1, lotes),
+            lotes,
+            processados: acumulado.length,
+            ...contadores,
+            restanteMs: estimarRestanteMs(Date.now() - inicio, acumulado.length, todos.length),
+          });
+        },
+      );
+      return { res: acumulado, tempoMs: Date.now() - inicio };
+    },
+    onMutate: () => {
+      setResultado(null);
+      setResumoAdicao(null);
+      setProgressoAdicao(null);
+    },
+    onSuccess: ({ res, tempoMs }) => {
       setResultado(res);
       setPrevia(null);
+      const contadores = contarResultadosVariantes(res);
+      setResumoAdicao({ ...contadores, tempoMs });
+      if (contadores.ok > 0) toast.success(`${contadores.ok} variante(s) adicionada(s) no Shopify`);
+      if (contadores.erros > 0) toast.error(`${contadores.erros} SKU(s) não adicionado(s) — veja o resultado`);
       const ok = res.filter((r) => r.status === "ok");
-      const problema = res.length - ok.length;
-      if (ok.length > 0) toast.success(`${ok.length} variante(s) adicionada(s) no Shopify`);
-      if (problema > 0) toast.error(`${problema} SKU(s) não adicionado(s) — veja o resultado`);
       onConcluido(new Set(ok.map((r) => r.sku).filter(Boolean) as string[]));
     },
     onError: (e) => toast.error(`Falha ao adicionar variantes: ${formatError(e)}`),
+    onSettled: () => setProgressoAdicao(null),
   });
 
   function mudar(sku: string, nome: string, valor: string) {
     setPrevia(null);
+    setResultado(null);
+    setResumoAdicao(null);
     setValores((prev) => ({ ...prev, [sku]: { ...(prev[sku] ?? {}), [nome]: valor } }));
   }
 
@@ -839,6 +923,30 @@ function VarianteDialog({
                 </p>
               </div>
             </div>
+
+            {progressoAdicao && (
+              <div className="rounded-md border p-3 space-y-2 text-xs" data-testid="progresso-adicao-variantes">
+                <p className="font-medium">
+                  Adicionando… {progressoAdicao.processados} de {progressoAdicao.total} · lote {progressoAdicao.lote} de{" "}
+                  {progressoAdicao.lotes} · faltam {textoRestante(progressoAdicao.restanteMs)}
+                </p>
+                <Progress value={progressoAdicao.total ? (progressoAdicao.processados / progressoAdicao.total) * 100 : 0} />
+                <p className="text-muted-foreground">
+                  <span className="text-success">✓ {progressoAdicao.ok} ok</span> ·{" "}
+                  <span className="text-destructive">✗ {progressoAdicao.erros} erro(s)</span>
+                </p>
+              </div>
+            )}
+
+            {resumoAdicao && (
+              <div className="rounded-md border p-3 text-xs" data-testid="resumo-adicao-variantes">
+                <p className="font-medium">
+                  Resultado: <span className="text-success">{resumoAdicao.ok} ok</span> ·{" "}
+                  <span className={resumoAdicao.erros ? "text-destructive" : ""}>{resumoAdicao.erros} erro(s)</span> · tempo total{" "}
+                  {formatarDuracaoCurta(resumoAdicao.tempoMs).replace("~", "")}
+                </p>
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" className="gap-2" disabled={!liberado || verPrevia.isPending || adicionar.isPending} onClick={() => verPrevia.mutate()}>
