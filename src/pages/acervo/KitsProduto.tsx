@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { ProdutoAbas } from "@/components/produto/ProdutoAbas";
 import { InfoMetrica } from "@/components/metricas/InfoMetrica";
+import { KitsSistemas } from "@/components/acervo/KitsSistemas";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ const SimNao = ({ v }: { v: boolean }) => <Badge variant={v ? "secondary" : "out
 export default function KitsProduto() {
   const { data: kits, isLoading, error } = useKits();
   const { permitido: podeEditar } = usePermissaoAcaoOuSuperAdmin("acao.produto_kit_editar");
-  const [nav, setNav] = useEstadoTela({ busca: "", situacao: "ativos", bling: "todos", detalhe: "" }, { replaceKeys: ["busca"] });
+  const [nav, setNav] = useEstadoTela({ busca: "", situacao: "ativos", bling: "todos", detalhe: "", sistema: "", kit_visao: "criar", kit_busca: "" }, { replaceKeys: ["busca", "kit_busca"] });
   const [editor, setEditor] = useState<{ kit: KitLinha | null } | null>(null);
   const lista = useMemo(() => filtrarKits(kits ?? [], nav), [kits, nav]);
   useFocoAoVoltar({ pronto: !isLoading, idsVisiveis: lista.map(k => k.sku) });
@@ -50,8 +51,9 @@ export default function KitsProduto() {
       <PageHeader titulo="Kits" icone={Boxes} estado={isLoading ? "Carregando…" : `${lista.length} kits`}
         acoes={podeEditar ? <Button onClick={() => setEditor({ kit: null })}><Plus className="mr-2 h-4 w-4" />Novo kit</Button> : undefined} />
       <ProdutoAbas />
+      <KitsSistemas kits={kits ?? []} nav={nav} setNav={setNav} />
 
-      <div className="flex flex-wrap items-center gap-2">
+      {!nav.sistema && <><div className="flex flex-wrap items-center gap-2">
         <Input className="w-64" placeholder="Buscar código ou nome" value={nav.busca} onChange={e => setNav({ busca: e.target.value })} />
         <Select value={nav.situacao} onValueChange={v => setNav({ situacao: v })}>
           <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
@@ -99,7 +101,7 @@ export default function KitsProduto() {
             </TableBody>
           </Table>
         </CardContent></Card>
-      )}
+      )}</>}
 
       <GavetaKit kit={aberto} podeEditar={podeEditar} onFechar={() => setNav({ detalhe: "" })} onEditar={k => setEditor({ kit: k })} />
       {editor && <EditorKit kit={editor.kit} onFechar={() => setEditor(null)} onSalvo={sku => { setEditor(null); setNav({ detalhe: sku }); }} />}

@@ -23,9 +23,10 @@ import { fonteComInner, innersEmLote } from "./inner.ts";
 import { fotosEmLote, fotosParaBling, assinaturaFotos, assinaturasDonoBling, gravarDonoFotosBling } from "../_shared/bling/fotos-produto.ts";
 import { portaCronPermite } from "./porta.ts";
 import { criarRitmo, emParalelo } from "./ritmo.ts";
+import { executarKits, CAMPOS_KIT } from "./kits.ts";
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-const Body = z.object({ acao: z.enum(["diff", "aplicar", "automatico", "consultar", "previa", "corrigir", "incremental", "fotos_auto"]).default("diff"), execucao_id: z.string().uuid().optional(), skus: z.array(z.string().min(1).max(255)).max(1000).optional(), campos: z.array(z.string().min(1).max(255)).max(100).optional() });
+const Body = z.object({ acao: z.enum(["diff", "aplicar", "automatico", "consultar", "previa", "corrigir", "incremental", "fotos_auto", "kit_previa", "kit_criar", "kit_corrigir", "kit_comparar"]).default("diff"), execucao_id: z.string().uuid().optional(), skus: z.array(z.string().min(1).max(255)).max(1000).optional(), campos: z.array(z.string().min(1).max(255)).max(100).optional() });
 const msg = (e: unknown) => {
   if (e instanceof BlingHttpError) { try { const b = JSON.parse(e.corpo); return `Bling ${e.status}: ${b.error?.message ?? b.message ?? e.message}`; } catch { return e.message; } }
   return e instanceof Error ? e.message : String(e);
@@ -40,6 +41,8 @@ Deno.serve(async (req) => {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ ok: false, erro: parsed.error.flatten() }, 400);
   const body = parsed.data;
+  if (body.acao.startsWith("kit_") && (!body.skus?.length || body.skus.length > 20)) return json({ ok: false, erro: "Ação de kits exige de 1 a 20 códigos." }, 400);
+  if (body.acao === "kit_corrigir" && (!body.campos?.length || body.campos.some(c => !CAMPOS_KIT.includes(c as typeof CAMPOS_KIT[number])))) return json({ ok: false, erro: "Selecione células válidas do kit." }, 400);
   if ((body.acao === "previa" || body.acao === "corrigir") && (!body.skus?.length || body.skus.length > 20)) return json({ ok: false, erro: "Prévia/correção exige de 1 a 20 skus." }, 400);
   const { data: segredo, error: segErr } = await sb.rpc("get_vault_secret", { p_name: "SYNC_CRON_SECRET" });
   if (segErr || !segredo) return json({ ok: false, erro: `Não foi possível ler o SYNC_CRON_SECRET: ${segErr?.message ?? "vazio"}` }, 500);
@@ -66,13 +69,13 @@ Deno.serve(async (req) => {
     const configR = await sb.from("bling_produto_sync_config").select("*").eq("id", true).single(); check(configR);
     const config = configR.data; if (!config) throw new Error("Configuração de cadastro ausente.");
     if (body.acao === "fotos_auto" && config.fotos_auto_habilitado !== true) return json({ ok: true, desligado: true });
-    if (["aplicar", "automatico", "corrigir", "fotos_auto"].includes(body.acao)) exigirEscrita(config);
+    if (["aplicar", "automatico", "corrigir", "fotos_auto", "kit_criar", "kit_corrigir"].includes(body.acao)) exigirEscrita(config);
     if (body.acao === "automatico" && !config.automatico_habilitado) return json({ ok: true, desligado: true });
     const pcdR = await sb.from("produto_campo_destino").select("campo,sobrescreve").eq("sistema", "Bling").eq("ativo", true).eq("na_correcao", true); check(pcdR);
     const { campos, avisos: avisosConfig } = camposDoBanco(pcdR.data ?? []);
     if (avisosConfig.length) console.warn(avisosConfig.join(" | "));
     const faseDestino = await carregarFaseDestino(sb, "Bling");
-    if (body.acao !== "previa") {
+    if (body.acao !== "previa" && body.acao !== "kit_previa") {
       const lock = await sb.rpc("fn_bling_produto_sync_lease", { p_token: lease }); check(lock);
       if (!lock.data) return json({ ok: false, erro: "Outra comparação/envio está em andamento. Tente novamente." }, 409);
       locked = true;
@@ -84,6 +87,15 @@ Deno.serve(async (req) => {
     // GET com até 2 novas tentativas em 429 (o Bling não processou a leitura); PATCH nunca é repetido.
     const getComRetry = async (e: string): Promise<any> => { for (let t = 0; ; t++) { await ritmo(); try { return await client.get(e); } catch (err) { if (!(err instanceof BlingHttpError && err.status === 429) || t >= 2) throw err; await new Promise((r) => setTimeout(r, 1000 * (t + 1))); } } };
     const bl = { get: getComRetry, patch: async (e: string, b: unknown) => { await ritmo(); return client.patch(e, b); } };
+    const blKits = { ...bl, post: async (e: string, b: unknown) => { await ritmo(); return client.post(e, b, { retry: false }); } };
+    if (body.acao.startsWith("kit_")) return json(await executarKits(sb, blKits, body.acao, [...new Set(body.skus!)], body.campos, usuarioId));
+    if (body.acao === "incremental") {
+      const kitsR = await sb.from("vw_kit_bling_situacao").select("sku").eq("falta_criar", false); check(kitsR);
+      for (let i = 0; i < (kitsR.data?.length ?? 0); i += 20) {
+        const resultado = await executarKits(sb, blKits, "kit_comparar", kitsR.data!.slice(i, i + 20).map(k => k.sku), undefined, null);
+        if (resultado.resultados.some(r => r.status === "erro")) console.error("Comparação diária dos kits:", resultado.resultados.filter(r => r.status === "erro"));
+      }
+    }
     const ctx: Contexto = {};
     const garantirGrupos = async () => { if (!ctx.grupos && campos.some((c) => c.tipo === "grupo")) ctx.grupos = await carregarGruposBling(bl, 0); };
     const agora = () => new Date().toISOString();

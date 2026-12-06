@@ -14518,6 +14518,60 @@ export type Database = {
         }
         Relationships: []
       }
+      bling_kit_espelho: {
+        Row: {
+          bling_produto_id: number | null
+          erro: string | null
+          kit_sku: string
+          lido_em: string
+          payload: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          bling_produto_id?: number | null
+          erro?: string | null
+          kit_sku: string
+          lido_em?: string
+          payload?: Json | null
+        }
+        Update: {
+          bling_produto_id?: number | null
+          erro?: string | null
+          kit_sku?: string
+          lido_em?: string
+          payload?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bling_kit_espelho_kit_sku_fkey"
+            columns: ["kit_sku"]
+            isOneToOne: true
+            referencedRelation: "produto_kit"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "bling_kit_espelho_kit_sku_fkey"
+            columns: ["kit_sku"]
+            isOneToOne: true
+            referencedRelation: "vw_kit_bling_situacao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "bling_kit_espelho_kit_sku_fkey"
+            columns: ["kit_sku"]
+            isOneToOne: true
+            referencedRelation: "vw_kit_shopify_situacao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "bling_kit_espelho_kit_sku_fkey"
+            columns: ["kit_sku"]
+            isOneToOne: true
+            referencedRelation: "vw_produto_kit_lista"
+            referencedColumns: ["sku"]
+          },
+        ]
+      }
       bling_nome_log: {
         Row: {
           bling_id: string
@@ -93299,6 +93353,20 @@ export type Database = {
             foreignKeyName: "produto_kit_componente_kit_sku_fkey"
             columns: ["kit_sku"]
             isOneToOne: false
+            referencedRelation: "vw_kit_bling_situacao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_kit_sku_fkey"
+            columns: ["kit_sku"]
+            isOneToOne: false
+            referencedRelation: "vw_kit_shopify_situacao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_kit_sku_fkey"
+            columns: ["kit_sku"]
+            isOneToOne: false
             referencedRelation: "vw_produto_kit_lista"
             referencedColumns: ["sku"]
           },
@@ -93381,6 +93449,31 @@ export type Database = {
           codigo?: string
           ordem?: number
           rotulo?: string
+        }
+        Relationships: []
+      }
+      produto_kit_sistema_dim: {
+        Row: {
+          ativo: boolean
+          cor: string
+          ordem: number
+          rotulo: string
+          slug: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          cor?: string
+          ordem: number
+          rotulo: string
+          slug: string
+        }
+        Update: {
+          ativo?: boolean
+          cor?: string
+          ordem?: number
+          rotulo?: string
+          slug?: string
         }
         Relationships: []
       }
@@ -104310,6 +104403,37 @@ export type Database = {
           kit_variant_id?: string
           lido_em?: string
           quantidade?: number
+        }
+        Relationships: []
+      }
+      shopify_kit_origem: {
+        Row: {
+          ativo: boolean
+          lido_em: string
+          nome: string
+          preco: number | null
+          product_id: string
+          variant_id: string
+          variante: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ativo: boolean
+          lido_em?: string
+          nome: string
+          preco?: number | null
+          product_id: string
+          variant_id: string
+          variante?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          lido_em?: string
+          nome?: string
+          preco?: number | null
+          product_id?: string
+          variant_id?: string
+          variante?: string | null
         }
         Relationships: []
       }
@@ -173237,6 +173361,47 @@ export type Database = {
           },
         ]
       }
+      vw_kit_bling_situacao: {
+        Row: {
+          ativo: boolean | null
+          bling_produto_id: number | null
+          bloqueios: Json | null
+          celulas: Json | null
+          componentes: Json | null
+          composicao_bling: Json | null
+          composicao_sncf: Json | null
+          erro: string | null
+          falta_criar: boolean | null
+          lido_em: string | null
+          nome: string | null
+          payload: Json | null
+          preco: number | null
+          sku: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      vw_kit_shopify_situacao: {
+        Row: {
+          ativo: boolean | null
+          ativo_sncf: boolean | null
+          bloqueios: Json | null
+          bloqueios_acao: Json | null
+          celulas: Json | null
+          componentes: Json | null
+          componentes_sncf: Json | null
+          falta_criar: boolean | null
+          kit_variant_id: string | null
+          nome: string | null
+          nome_sncf: string | null
+          preco: number | null
+          preco_sncf: number | null
+          product_id: string | null
+          sku: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       vw_lancamentos_caixa_banco: {
         Row: {
           cartao_id: string | null
@@ -193421,6 +193586,20 @@ export type Database = {
             columns: ["kit_sku"]
             isOneToOne: false
             referencedRelation: "produto_kit"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_kit_sku_fkey"
+            columns: ["kit_sku"]
+            isOneToOne: false
+            referencedRelation: "vw_kit_bling_situacao"
+            referencedColumns: ["sku"]
+          },
+          {
+            foreignKeyName: "produto_kit_componente_kit_sku_fkey"
+            columns: ["kit_sku"]
+            isOneToOne: false
+            referencedRelation: "vw_kit_shopify_situacao"
             referencedColumns: ["sku"]
           },
           {
@@ -218633,21 +218812,46 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      fn_kit_bling_registrar: {
+        Args: {
+          p_detalhe: Json
+          p_id: number
+          p_sku: string
+          p_tipo: string
+          p_usuario: string
+        }
+        Returns: undefined
+      }
       fn_kit_definir_ativo: {
         Args: { p_ativo: boolean; p_motivo?: string; p_sku: string }
         Returns: Json
       }
       fn_kit_explodir_itens: { Args: { p_itens: Json }; Returns: Json }
-      fn_kit_salvar: {
-        Args: {
-          p_componentes: Json
-          p_nome: string
-          p_preco: number
-          p_sku: string
-          p_sku_original?: string
-        }
-        Returns: Json
-      }
+      fn_kit_salvar:
+        | {
+            Args: {
+              p_componentes: Json
+              p_nome: string
+              p_preco: number
+              p_sku: string
+              p_sku_original?: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_ativo: boolean
+              p_campos: string[]
+              p_componentes: Json
+              p_nome: string
+              p_preco: number
+              p_shopify_product_id: number
+              p_shopify_variant_id: number
+              p_sku: string
+              p_sku_original: string
+            }
+            Returns: Json
+          }
       fn_lancamento_vincular_prova: {
         Args: {
           p_lancamento_id: string

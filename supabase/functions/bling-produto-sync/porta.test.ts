@@ -8,5 +8,5 @@ test("porta x-cron-secret aceita só diff com execucao_id", () => {
 });
 test("porta x-cron-secret aceita incremental e recusa previa/corrigir/aplicar/consultar", () => {
   expect(portaCronPermite({ acao: "incremental" })).toBe(true);
-  for (const acao of ["previa", "corrigir", "aplicar", "consultar"]) expect(portaCronPermite({ acao })).toBe(false);
+  for (const acao of ["previa", "corrigir", "aplicar", "consultar", "kit_previa", "kit_criar", "kit_corrigir", "kit_comparar"]) expect(portaCronPermite({ acao })).toBe(false);
 });

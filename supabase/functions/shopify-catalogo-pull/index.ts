@@ -1,18 +1,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { mapaSkuPorCodigo } from "../_shared/produto-codigo.ts";
 import { atributosProduto, atributosInventory, custoExcedido } from "./atributos.ts";
+import { authenticateCronRequest } from "../_shared/cron-auth.ts";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const API_VERSION = "2026-04";
 const MAX_PAGES = 100;
 const PAGE_SIZE = 50;
 const UPSERT_BATCH = 100;
 const COST_MIN_AVAILABLE = 200;
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -135,15 +131,15 @@ Deno.serve(async (req) => {
   );
 
   // Guard de invocação
+  const body = await req.json().catch(() => ({}));
   const provided = req.headers.get("x-cron-secret");
   const expected = await getSecret(supabase, "SYNC_CRON_SECRET");
   if (!expected || provided !== expected) {
-    return json(401, { error: "unauthorized" });
+    // A agenda antiga mantém a sua credencial. A nova só pode ler componentes dos kits.
+    const failure = authenticateCronRequest(req);
+    if (failure) return json(failure.status, { error: "unauthorized" });
+    if (body?.kits_componentes !== true || body?.dry_run !== false || Object.keys(body).some(k => !["kits_componentes", "dry_run"].includes(k))) return json(400, { error: "Agenda de kits exige kits_componentes=true e dry_run=false, sem outras ações." });
   }
-
-  // deno-lint-ignore no-explicit-any
-  let body: any = {};
-  try { body = await req.json(); } catch { body = {}; }
   const reconciliar = body?.reconciliar_excluidos === true;
   const listarWebhooks = body?.listar_webhooks === true;
   const criarWebhookDelete = body?.criar_webhook_delete === true;
@@ -207,13 +203,14 @@ Deno.serve(async (req) => {
     if (body?.kits_componentes === true) {
       const queryKits = `
 query($cursor: String, $pageSize: Int!) {
-  products(first: $pageSize, after: $cursor, query: "status:active OR status:draft") {
+  products(first: $pageSize, after: $cursor) {
     pageInfo { hasNextPage endCursor }
     nodes {
       id title status hasVariantsThatRequiresComponents
       variants(first: 20) {
+        pageInfo { hasNextPage }
         nodes {
-          id sku
+          id sku title price
           productVariantComponents(first: 50) {
             pageInfo { hasNextPage }
             nodes {
@@ -228,6 +225,7 @@ query($cursor: String, $pageSize: Int!) {
 }`;
       const pullEm = new Date().toISOString();
       const kitsLidos = new Set<string>();
+      const origens: { variant_id: string; product_id: string; nome: string; variante: string | null; preco: number; ativo: boolean; lido_em: string }[] = [];
       const kitsSemComponente: { shopify_id: string; title: string | null }[] = [];
       const linhas: {
         kit_shopify_id: string;
@@ -267,11 +265,14 @@ query($cursor: String, $pageSize: Int!) {
           if (product?.hasVariantsThatRequiresComponents !== true) continue;
           const kitId = extrairIdNumerico(product.id);
           if (!kitId) throw new Error(`kits_componentes: id de kit invalido: ${product.id}`);
+          if (product.variants?.pageInfo?.hasNextPage) throw new Error(`Kit ${kitId} tem mais de 20 variantes; leitura incompleta — nada gravado.`);
           kitsLidos.add(kitId);
           const antes = linhas.length;
           for (const variant of product.variants?.nodes ?? []) {
             const variantId = extrairIdNumerico(variant?.id);
             if (!variantId) throw new Error(`kits_componentes: id de variante invalido no kit ${kitId}: ${variant?.id}`);
+            if (!product.title || !Number.isFinite(Number(variant.price))) throw new Error(`Kit ${kitId}: nome ou preço inválido — nada gravado.`);
+            origens.push({ variant_id: variantId, product_id: kitId, nome: product.title, variante: variant.title ?? null, preco: Number(variant.price), ativo: product.status === "ACTIVE", lido_em: pullEm });
             const components = variant.productVariantComponents;
             if (components?.pageInfo?.hasNextPage === true) {
               throw new Error(`kits_componentes: kit ${kitId}, variante ${variantId} tem mais de 50 componentes — nada gravado`);
@@ -325,6 +326,10 @@ query($cursor: String, $pageSize: Int!) {
       let gravadas = 0;
       let removidasAntigas = 0;
       if (!dryRun) {
+        for (let i = 0; i < origens.length; i += 500) {
+          const { error } = await supabase.from("shopify_kit_origem").upsert(origens.slice(i, i + 500));
+          if (error) throw new Error(`kits_componentes origem: ${error.message}`);
+        }
         for (let i = 0; i < linhas.length; i += 500) {
           const lote = linhas.slice(i, i + 500);
           const { error } = await supabase.from("shopify_kit_componente")

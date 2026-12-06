@@ -386,3 +386,10 @@
 ## ML-DESTINOS-PADRAO
 - [x] Cartões, coleção na URL e seleção da fila com enriquecimento em lote; fila real lida: 77 produtos, 52 nunca anunciados e 25 sumidos no reset.
 - [x] Recorte da geração e 18 testes aprovados; filtros e payload de dois SKUs conferidos no navegador com geração simulada. Edge/elegibilidade intactas, sem geração real nem publicação.
+
+# Frente Kits F1
+- [x] Dimensão, situações Shopify/Bling e portas locais de captação por migração.
+- [x] Motor único Bling: prévia/criação/correção, comparação e leitura incremental.
+- [x] Gestão por sistema na tela Kits, seleção por célula, lote, progresso e invalidação.
+- [x] Agendar leitura diária Shopify sem modificar serviços externos.
+- [x] Testes, prévia sem gravação, typecheck/lint e verificação da tela; não publicar.
