@@ -7,6 +7,7 @@ import { XpmCadastroFila } from "@/components/acervo/XpmCadastroFila";
 import { ShopifyCadastroPainel } from "@/components/acervo/ShopifyCadastroPainel";
 import { ShopifyAgrupamentos } from "@/components/acervo/ShopifyAgrupamentos";
 import { ProdutosSemAnuncioMl } from "@/components/acervo/ProdutosSemAnuncioMl";
+import { AnunciarShopee } from "@/components/acervo/AnunciarShopee";
 import { BlingCardPainel } from "@/components/acervo/BlingCardPainel";
 import { BlocoSincronizacao, ROTINAS_CADASTRO_SHOPIFY } from "@/components/acervo/PainelSyncEstoque";
 
@@ -18,7 +19,7 @@ export default function DestinosCadastro() {
     <PageShell>
       <PageHeader
         titulo="Destinos de Cadastro"
-        estado="Cadastra o que falta em cada sistema (Bling, XPM, Shopify e Mercado Livre). Divergências do que já está cadastrado ficam na Conciliação."
+        estado="Cadastra o que falta em cada sistema (Bling, XPM, Shopify, Mercado Livre e Shopee). Divergências do que já está cadastrado ficam na Conciliação."
       />
 
       <ProdutoAbas />
@@ -29,6 +30,7 @@ export default function DestinosCadastro() {
           <TabsTrigger value="xpm">XPM</TabsTrigger>
           <TabsTrigger value="shopify">Shopify</TabsTrigger>
           <TabsTrigger value="ml">Mercado Livre</TabsTrigger>
+          <TabsTrigger value="shopee">Shopee</TabsTrigger>
         </TabsList>
 
         <TabsContent value="bling" className="mt-4 space-y-6">
@@ -55,6 +57,10 @@ export default function DestinosCadastro() {
 
         <TabsContent value="ml" className="mt-4">
           <ProdutosSemAnuncioMl />
+        </TabsContent>
+
+        <TabsContent value="shopee" className="mt-4">
+          <AnunciarShopee />
         </TabsContent>
       </Tabs>
     </PageShell>

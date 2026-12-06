@@ -92534,6 +92534,7 @@ export type Database = {
           ml_anuncio: string | null
           nome: string
           ordem: number
+          shopee_anuncio: string | null
           slug: string
         }
         ComputedFields: never
@@ -92545,6 +92546,7 @@ export type Database = {
           ml_anuncio?: string | null
           nome: string
           ordem: number
+          shopee_anuncio?: string | null
           slug: string
         }
         Update: {
@@ -92555,6 +92557,7 @@ export type Database = {
           ml_anuncio?: string | null
           nome?: string
           ordem?: number
+          shopee_anuncio?: string | null
           slug?: string
         }
         Relationships: []
@@ -103414,6 +103417,80 @@ export type Database = {
           natureza_nome?: string | null
           num_doc?: string | null
           plano_codigo?: string | null
+        }
+        Relationships: []
+      }
+      shopee_anuncio_novo_geracao: {
+        Row: {
+          anunciado_em: string | null
+          arquivo_nome: string
+          arquivo_path: string
+          gerado_em: string
+          gerado_por: string | null
+          id: string
+          itens: NonNullable<Json>
+          modelo_hash: string
+          modelo_nome: string
+          modelo_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          anunciado_em?: string | null
+          arquivo_nome: string
+          arquivo_path: string
+          gerado_em?: string
+          gerado_por?: string | null
+          id?: string
+          itens?: NonNullable<Json>
+          modelo_hash: string
+          modelo_nome: string
+          modelo_path: string
+        }
+        Update: {
+          anunciado_em?: string | null
+          arquivo_nome?: string
+          arquivo_path?: string
+          gerado_em?: string
+          gerado_por?: string | null
+          id?: string
+          itens?: NonNullable<Json>
+          modelo_hash?: string
+          modelo_nome?: string
+          modelo_path?: string
+        }
+        Relationships: []
+      }
+      shopee_categoria_map: {
+        Row: {
+          ativo: boolean
+          categoria_id: number
+          categoria_path: string
+          definido_em: string
+          definido_por: string | null
+          grupo: string
+          id: string
+          observacao: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          categoria_id: number
+          categoria_path: string
+          definido_em?: string
+          definido_por?: string | null
+          grupo: string
+          id?: string
+          observacao?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          categoria_id?: number
+          categoria_path?: string
+          definido_em?: string
+          definido_por?: string | null
+          grupo?: string
+          id?: string
+          observacao?: string | null
         }
         Relationships: []
       }

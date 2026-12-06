@@ -15,7 +15,8 @@ const FISCAL = /\b(ncm|cest|cfop|origem fiscal|origem da mercadoria)\b/i;
 export const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
 
 export interface Atributo { categoria_path: string; coluna: string; fonte: "fixo" | "campo" | "regra" | "vazio"; valor: string | null; ordem: number | null }
-export interface Midia { tipo: string; vinculo: string | null; principal: boolean | null; ordem: number | null; url_fonte: string | null; largura_px: number | null; ativo: boolean; canais: string[] | null }
+import type { Midia } from '../_shared/ml/fotos.ts';
+export type { Midia } from '../_shared/ml/fotos.ts';
 export interface Medida { largura_cm: number | null; altura_cm: number | null; comprimento_cm: number | null; peso_kg: number | null }
 export interface Produto {
   cod_cadastro: string; sku: string; codigo_externo?: string | null; grupo: string | null; tipo: string | null; categoria_path: string;
@@ -56,15 +57,8 @@ export function abaDaCategoria(abas: AbaModelo[], categoria: string): AbaModelo 
   return abas.find((a) => norm(a.categoria) === c) ?? (!categoria.includes(">") ? abas.find((a) => norm(a.categoria).endsWith(c)) ?? null : null);
 }
 
-const cima = (n: number | null | undefined) => n == null || !(Number(n) > 0) ? null : Math.ceil(Number(n));
-/** Dimensões do produto arredondadas para cima; sem dimensão → medida de referência do grupo; sem nenhuma → null. */
-export function embalagem(p: Produto): { largura: number; altura: number; profundidade: number; peso: number } | null {
-  const proprio = { largura: cima(p.largura_cm), altura: cima(p.altura_cm), profundidade: cima(p.profundidade_cm), peso: p.peso_g && p.peso_g > 0 ? Math.ceil(Number(p.peso_g)) / 1000 : null };
-  if (proprio.largura && proprio.altura && proprio.profundidade && proprio.peso) return proprio as never;
-  const r = p.medida_ref;
-  const ref = r && { largura: cima(r.largura_cm), altura: cima(r.altura_cm), profundidade: cima(r.comprimento_cm), peso: r.peso_kg && r.peso_kg > 0 ? Math.ceil(Number(r.peso_kg) * 1000) / 1000 : null };
-  return ref && ref.largura && ref.altura && ref.profundidade && ref.peso ? ref as never : null;
-}
+export { embalagem } from '../_shared/ml/embalagem.ts';
+import { embalagem } from '../_shared/ml/embalagem.ts';
 
 export function precoDoTipo(p: Produto, slug: string): number | null {
   if (p.preco_manual != null && p.preco_manual > 0) return Number(p.preco_manual);

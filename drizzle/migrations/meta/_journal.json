@@ -1450,6 +1450,13 @@
       "when": 1796590058709,
       "tag": "0206_conciliacao_bling_sem_fase_fixa",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1796591131759,
+      "tag": "0207_shopee_anuncio_novo",
+      "breakpoints": true
     }
   ]
 }
