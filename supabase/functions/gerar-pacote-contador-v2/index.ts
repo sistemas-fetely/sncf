@@ -127,7 +127,7 @@ async function gerar(c: { admin: any; userDb: any; url: string; anon: string; au
     await salvar({ etapa: "inventario_ok", entradas: inv.entradas, proxima: 0 }, { manifesto: inv.manifesto });
   }
   const entradas: Entrada[] = rem.progresso.entradas;
-  const limite = Number(rem.progresso.limite_parte_mb ?? 60) * 1048576;
+  const limite = Number(rem.progresso.limite_parte_mb ?? 45) * 1048576;
   let partes: Parte[] = rem.partes ?? [];
   let i = Number(rem.progresso.proxima ?? 0);
 

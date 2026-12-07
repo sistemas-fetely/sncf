@@ -1569,6 +1569,13 @@
       "when": 1796672056589,
       "tag": "0223_remessa_contador_limite_parte_60",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1796674760941,
+      "tag": "0224_remessa_contador_limite_parte_45",
+      "breakpoints": true
     }
   ]
 }

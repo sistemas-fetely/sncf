@@ -3,7 +3,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { encodeBase64 } from "jsr:@std/encoding@1/base64";
+import { checarParte } from "./checar.ts";
 import { BUCKET } from "../_shared/pacote-contador/remessa.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -70,10 +70,11 @@ Deno.serve(async (req) => {
     const arquivos: ArquivoDrive[] = [];
     for (let i = 0; i < partes.length; i++) {
       const nome = nomeArquivoDrive(rem.competencia, rem.versao, i + 1, partes.length);
-      const { data: blob, error: de } = await admin.storage.from(BUCKET).download(partes[i].path);
-      if (de || !blob) throw new Error(`Falha ao baixar ${partes[i].path}: ${de?.message ?? "arquivo vazio"}`);
-      const base64 = encodeBase64(new Uint8Array(await blob.arrayBuffer()));
-      const r = await chamarPonte(ponteUrl, { token, nome, base64 });
+      checarParte(partes[i].bytes, i + 1);
+      const { data: sig, error: se } = await admin.storage.from(BUCKET).createSignedUrl(partes[i].path, 3600);
+      if (se || !sig?.signedUrl) throw new Error(`Falha ao gerar link de ${partes[i].path}: ${se?.message ?? "sem URL"}`);
+      const r = await chamarPonte(ponteUrl, { token, nome, url_origem: sig.signedUrl, bytes: partes[i].bytes });
+      if (Number(r.bytes) !== Number(partes[i].bytes)) throw new Error(`Drive gravou ${r.bytes} bytes, esperado ${partes[i].bytes} (parte ${i + 1})`);
       arquivos.push({ nome, id: String(r.id ?? ""), url: String(r.url ?? ""), bytes: Number(r.bytes ?? 0), ja_existia: r.ja_existia === true });
     }
 
