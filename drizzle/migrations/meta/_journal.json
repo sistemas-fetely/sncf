@@ -1485,6 +1485,13 @@
       "when": 1796601088977,
       "tag": "0211_kits_aplicacao_sem_mudanca",
       "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1796601586928,
+      "tag": "0212_shopee_categorias_restantes",
+      "breakpoints": true
     }
   ]
 }
