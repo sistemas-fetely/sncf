@@ -1506,6 +1506,13 @@
       "when": 1796638150313,
       "tag": "0214_catalogo_v2_cor_shopee",
       "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1796641619714,
+      "tag": "0215_seguranca_snapshot_rls_aplicar_locais",
+      "breakpoints": true
     }
   ]
 }
