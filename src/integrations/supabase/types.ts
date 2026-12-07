@@ -218006,6 +218006,23 @@ export type Database = {
         Args: { p_centro_codigo?: string; p_pedido_id: string }
         Returns: Json
       }
+      fn_correios_plano_volumes_itens: {
+        Args: { p_centro_codigo: string; p_cep_destino: string; p_itens: Json }
+        Returns: Json
+      }
+      fn_correios_plano_volumes_miolo: {
+        Args: {
+          p_avisos?: Json
+          p_cep_destino: string
+          p_cep_origem: string
+          p_cub_m3: number
+          p_dest_fallback?: boolean
+          p_n: number
+          p_origem_assumida?: boolean
+          p_peso_kg: number
+        }
+        Returns: Json
+      }
       fn_correios_prepostagem_desvincular: {
         Args: {
           p_auth_uid?: string
@@ -218499,9 +218516,52 @@ export type Database = {
       }
       fn_email_tem_login: { Args: { p_email: string }; Returns: boolean }
       fn_email_usuario: { Args: { p_user_id: string }; Returns: string }
+      fn_embalagem_calcular: {
+        Args: {
+          litros_solidos: number
+          pac_g: number
+          pac_l: number
+          pac_p: number
+          pac_total: number
+          pac_v: number
+          peso_produto_kg: number
+          skus_sem_dimensao: number
+        }
+        Returns: {
+          banda_faixa: string
+          banda_fallback: boolean
+          caixas_estimadas: number
+          caixas_fonte: string
+          caixas_max: number
+          caixas_min: number
+          caixas_modelo: number
+          caixas_piso_fisico: number
+          cubagem_expedicao_m3: number
+          fator_embalagem: number
+          litros_solidos: number
+          pacotes_g: number
+          pacotes_l: number
+          pacotes_p: number
+          pacotes_total: number
+          pacotes_v: number
+          peso_expedido_kg: number
+          peso_produto_kg: number
+          peso_taxado_previsto: number
+          piso_excede_modelo: boolean
+          skus_sem_dimensao: number
+        }[]
+      }
       fn_embalagem_calibracao_medir: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      fn_embalagem_por_itens: {
+        Args: { p_itens: Json }
+        Returns: {
+          caixas_estimadas: number
+          cubagem_expedicao_m3: number
+          peso_produto_kg: number
+        }[]
       }
       fn_empenho_registrar: {
         Args: {
@@ -221267,6 +221327,10 @@ export type Database = {
       fn_vd_confirmar_com_safrapay: {
         Args: { p_nsu: string; p_pedido_id: string }
         Returns: Json
+      }
+      fn_vd_correios_sc_servico: {
+        Args: { p_servico: string }
+        Returns: string
       }
       fn_vd_cotar_transportadora: {
         Args: { p_cep: string; p_itens: Json; p_valor?: number }

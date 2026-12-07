@@ -11,6 +11,7 @@ import { rawMessage } from "@/lib/format-error";
 import { invalidarPedido } from "@/lib/pedidos/invalidarPedido";
 import { cn } from "@/lib/utils";
 import { CartoesTransportadora, useCotacaoTransportadora } from "./CotacaoTransportadoraVD";
+import { chaveOpcaoVD } from "./correiosScVD";
 import { argsEscolhaCdVD, podeConfirmarCdVD, podeDesfazerCdVD } from "./escolherCdVD";
 import { invalidarVendaDireta, QK_VD_GAVETA } from "./queryKeys";
 import { FaixaInstrucaoExpedicaoVD } from "./InstrucaoExpedicaoVD";
@@ -41,16 +42,17 @@ export function EscolherCdVD({ pedido, etapa, podeEditar, itens, itensProntos }:
   });
   useEffect(() => { if (sugestao.data) setCd((atual) => atual || sugestao.data?.cd_sugerido_efetivo || ""); }, [sugestao.data]);
   const cep = String(pedido.endereco_entrega?.cep ?? "").replace(/\D/g, "");
-  const cot = useCotacaoTransportadora(cep, itens, Number(pedido.valor_liquido ?? 0), escolher && cd === "XPM-SC" && itensProntos);
+  const cot = useCotacaoTransportadora(cep, itens, Number(pedido.valor_liquido ?? 0), escolher && cd === "XPM-SC" && itensProntos, pedido.id);
+  const selecionada = cot.cotacao?.opcoes.find((o) => chaveOpcaoVD(o) === transportadora) ?? null;
   useEffect(() => {
-    setTransportadora((atual) => cot.cotacao?.opcoes.some((o) => o.transportadora_id === atual)
+    setTransportadora((atual) => cot.cotacao?.opcoes.some((o) => chaveOpcaoVD(o) === atual)
       ? atual : cot.cotacao?.recomendada?.transportadora_id ?? null);
   }, [cot.cotacao]);
   const confirmar = useMutation({
     mutationFn: async (desfazer: boolean) => {
       const { data, error } = desfazer
         ? await supabase.rpc("fn_vd_desfazer_escolha_cd" as never, { p_pedido_id: pedido.id } as never)
-        : await supabase.rpc("fn_vd_escolher_cd" as never, argsEscolhaCdVD(pedido.id, cd, motivo, transportadora) as never);
+        : await supabase.rpc("fn_vd_escolher_cd" as never, argsEscolhaCdVD(pedido.id, cd, motivo, cd === "XPM-SC" ? selecionada?.transportadora_id ?? null : null, selecionada ?? undefined) as never);
       if (error) throw error;
       const r = data as unknown as Resultado | null;
       if (r?.ok === false || (!desfazer && !r?.ok)) throw new Error(r?.erro ?? "Não foi possível confirmar o CD.");
@@ -64,7 +66,7 @@ export function EscolherCdVD({ pedido, etapa, podeEditar, itens, itensProntos }:
   });
   if (!escolher) return podeEditar && podeDesfazerCdVD(etapa, pedido.fila_status, pedido.bling_pedido_numero)
     ? <Button variant="ghost" size="sm" disabled={confirmar.isPending} onClick={() => confirmar.mutate(true)}><RotateCcw className="mr-2 h-4 w-4" />Desfazer escolha de CD</Button> : null;
-  const cotacaoOk = !cot.cotando && !cot.erro && !!cot.cotacao?.ok && !!cot.cotacao.opcoes.some((o) => o.transportadora_id === transportadora);
+  const cotacaoOk = !cot.cotando && !cot.erro && !!cot.cotacao?.ok && !!selecionada && !(selecionada.servico && cot.correiosCotando);
   const habilitado = !!sugestao.data && itensProntos && podeConfirmarCdVD(cd, transportadora, podeEditar, cotacaoOk) && !confirmar.isPending;
   return <section className="space-y-3" aria-label="De onde sai?">
     <h3 className="text-sm font-medium">De onde sai?</h3>

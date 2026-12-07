@@ -11,7 +11,7 @@ import { bodyCorreiosSC, chaveOpcaoVD, opcoesCorreiosSC, ordenarOpcoesVD, podeCo
 
 export interface OpcaoTransportadora {
   transportadora_id: string; nome: string; valor: number; prazo_dias: number | null; elegivel_default?: boolean;
-  servico?: "SEDEX" | "PAC"; aviso?: string;
+  servico?: "SEDEX" | "PAC"; aviso?: string; cotacao_id?: string | null;
 }
 export interface CotacaoTransportadora {
   ok: boolean; peso_usado?: number | null; peso_fonte?: string | null;
@@ -41,17 +41,21 @@ export function useCotacaoTransportadora(cep: string, itens: { sku: string; quan
     },
   });
   const correios = useQuery({
-    queryKey: ["vd-cotar-correios-sc", pedidoId], enabled: enabled && !!pedidoId, staleTime: 0, retry: false,
+    // VD-SC-CORREIOS (07/12/2026): sem pedido gravado, o plano sai dos itens do carrinho e a cotação é registrada (cotacao_id).
+    queryKey: ["vd-cotar-correios-sc", pedidoId ?? null, pedidoId ? null : chave], enabled: enabled && (!!pedidoId || !!chave), staleTime: 0, retry: false,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("fn_correios_plano_volumes" as never,
-        { p_pedido_id: pedidoId, p_centro_codigo: "XPM-SC" } as never);
+      const itensCot = itens.map((i) => ({ sku: i.sku, quantidade: i.quantidade }));
+      const { data, error } = pedidoId
+        ? await supabase.rpc("fn_correios_plano_volumes" as never, { p_pedido_id: pedidoId, p_centro_codigo: "XPM-SC" } as never)
+        : await supabase.rpc("fn_correios_plano_volumes_itens" as never, { p_itens: itensCot, p_cep_destino: cep, p_centro_codigo: "XPM-SC" } as never);
       if (error) throw error;
       const plano = data as unknown as PlanoCorreiosSC | null;
       if (!plano) throw new Error("Plano de volumes indisponível.");
       if (!podeCotarCorreiosSC(plano)) return { opcoes: [], erro: plano.motivo ?? plano.erro ?? "Pedido inelegível." };
       // Preserva SC/XPM: o novo default da edge não amplia os serviços desta chamada.
       const servicos = (await lerServicosCorreios({ soVenda: true })).filter((s) => !s.expresso).map((s) => s.codigo_servico);
-      const resposta = await supabase.functions.invoke("correios-cotar", { body: { ...bodyCorreiosSC(plano), servicos } });
+      const resposta = await supabase.functions.invoke("correios-cotar", { body: { ...bodyCorreiosSC(plano), servicos, centro_codigo: "XPM-SC",
+        ...(pedidoId ? {} : { registrar: true, contexto: "venda_direta", itens: itensCot }) } });
       if (resposta.error) {
         const contexto = resposta.error.context;
         if (contexto instanceof Response) {
@@ -60,22 +64,21 @@ export function useCotacaoTransportadora(cep: string, itens: { sku: string; quan
         }
         throw resposta.error;
       }
-      const resultado = resposta.data as { ok?: boolean; erro?: string; cotacoes?: PrecoCorreiosSC[] } | null;
+      const resultado = resposta.data as { ok?: boolean; erro?: string; cotacao_id?: string; cotacoes?: PrecoCorreiosSC[] } | null;
       if (!resultado?.ok) throw new Error(resultado?.erro ?? "Cotação Correios indisponível.");
-      return opcoesCorreiosSC(plano, resultado.cotacoes ?? []);
+      return opcoesCorreiosSC(plano, resultado.cotacoes ?? [], resultado.cotacao_id ?? null);
     },
   });
   const cotacao = useMemo(() => {
     const atual = chave ? q.data ?? null : null;
-    if (!pedidoId) return atual;
     const opcoes = ordenarOpcoesVD([...(atual?.ok ? atual.opcoes : []), ...(!correios.error ? correios.data?.opcoes ?? [] : [])]);
     return { ...atual, ok: opcoes.length > 0, opcoes, recomendada: atual?.recomendada };
-  }, [chave, q.data, pedidoId, correios.data, correios.error]);
+  }, [chave, q.data, correios.data, correios.error]);
   const aguardando = enabled && cepOk && itens.length > 0 && (!chave || q.isFetching);
   const erroAtual = q.error ? rawMessage(q.error) : q.data?.ok === false ? q.data.erro ?? "Cotação indisponível." : null;
   return { cotacao, cotando: aguardando, erro: erroAtual,
-    correiosCotando: !!pedidoId && enabled && correios.isFetching,
-    correiosErro: pedidoId ? correios.error ? rawMessage(correios.error) : correios.data?.erro ?? null : null };
+    correiosCotando: enabled && correios.isFetching,
+    correiosErro: correios.error ? rawMessage(correios.error) : correios.data?.erro ?? null };
 }
 
 export function CartoesTransportadora({ cotacao, cotando, erro, valor, onChange, cepOk, aviso, correiosCotando, correiosErro }: {

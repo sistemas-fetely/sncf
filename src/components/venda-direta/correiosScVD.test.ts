@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { argsEscolhaCdVD } from "./escolherCdVD";
-import { bodyCorreiosSC, chaveOpcaoVD, opcoesCorreiosSC, ordenarOpcoesVD, podeCotarCorreiosSC, type PlanoCorreiosSC } from "./correiosScVD";
+import { bodyCorreiosSC, chaveOpcaoVD, entregaTransportadoraVD, opcoesCorreiosSC, ordenarOpcoesVD, podeCotarCorreiosSC, type PlanoCorreiosSC } from "./correiosScVD";
 
 const plano: PlanoCorreiosSC = { ok: true, situacao: "elegivel", transportadora_id: "correios", cep_origem: "89160000", cep_destino: "01001000",
   n_volumes: 2, volume: { peso_g: 1250, comprimento_cm: 30, largura_cm: 20, altura_cm: 15 } };
@@ -55,5 +55,15 @@ describe("Correios na saída SC", () => {
     expect(argsEscolhaCdVD("pedido", "SITE-SP", "", "correios", { valor: 31.5, servico: "PAC" })).toEqual({
       p_pedido_id: "pedido", p_centro_codigo: "SITE-SP", p_motivo: null, p_transportadora_id: null,
     });
+  });
+  it("pedido novo: opção Correios carrega a cotação registrada", () => {
+    const { opcoes } = opcoesCorreiosSC(plano, precos, "cot-1");
+    expect(opcoes.every((o) => o.cotacao_id === "cot-1")).toBe(true);
+  });
+  it("payload de entrega: Correios leva serviço e cotação; transportadora comum só o id", () => {
+    const pac = opcoesCorreiosSC(plano, precos, "cot-1").opcoes.find((o) => o.servico === "PAC") ?? null;
+    expect(entregaTransportadoraVD(pac)).toEqual({ transportadora_id: "correios", servico: "PAC", cotacao_id: "cot-1" });
+    expect(entregaTransportadoraVD({ transportadora_id: "icaro", nome: "Ícaro", valor: 35.49, prazo_dias: 4 })).toEqual({ transportadora_id: "icaro" });
+    expect(entregaTransportadoraVD(null)).toEqual({});
   });
 });

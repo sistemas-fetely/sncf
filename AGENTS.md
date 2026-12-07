@@ -193,3 +193,4 @@
 
 - `CodProduto` default shows only cod (SKU in tooltip); `variant="completo"` only in registration screens.
 - Write/bucket gates: `pode_escrever_tabela`/`pode_usar_bucket` over `escrita_tabela_tela`/`storage_bucket_tela` (no row = open); sign-up domains only in `auth_dominio_permitido`.
+- VD Correios leaving XPM SC: box/weight model lives once in `fn_embalagem_calcular` (view and cart call it), Correios plan rules in `fn_correios_plano_volumes_miolo` (per order and per cart items), accepted service in `fn_vd_correios_sc_servico`; `p_entrega` carries `transportadora_id` + `servico` + `cotacao_id` from a registered XPM SC quote, so new order, edit and CD choice never diverge.

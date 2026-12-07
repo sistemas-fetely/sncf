@@ -150,8 +150,9 @@ Deno.serve(async (req) => {
       if (!Number.isFinite(pesoPrep) || pesoPrep <= 0) return fail("peso dos itens indisponível (fn_frete_preparar_cotacao sem peso_g)", 422);
       itensHash = (prep as any)?.itens_hash ?? null;
       pesoIncompleto = (prep as any)?.peso_incompleto === true;
-      body.peso_g = pesoPrep;
-      delete body.volumes;
+      // VD-SC-CORREIOS (07/12/2026): com volumes do plano (saída XPM SC), grava a cotação desses volumes;
+      // o itens_hash continua amarrando a cotação ao carrinho.
+      if (body.volumes === undefined) body.peso_g = pesoPrep;
     }
 
     const modoVolumes = body.volumes !== undefined;

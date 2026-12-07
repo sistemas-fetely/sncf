@@ -1611,6 +1611,27 @@
       "when": 1796684201193,
       "tag": "0229_balcao_cotacao_saldo_em_lote",
       "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1796684685909,
+      "tag": "0230_correios_plano_volumes_por_itens",
+      "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1796684775556,
+      "tag": "0231_vd_correios_saindo_xpm_sc",
+      "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1796684808261,
+      "tag": "0232_vd_transportadora_limpa_servico_correios",
+      "breakpoints": true
     }
   ]
 }

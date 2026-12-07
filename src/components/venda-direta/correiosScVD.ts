@@ -11,7 +11,7 @@ export const podeCotarCorreiosSC = (p: PlanoCorreiosSC) => p.ok && p.situacao !=
 export const bodyCorreiosSC = (p: PlanoCorreiosSC) => ({
   cep_origem: p.cep_origem, cep_destino: p.cep_destino, volumes: [{ ...p.volume, quantidade: p.n_volumes }],
 });
-export function opcoesCorreiosSC(plano: PlanoCorreiosSC, precos: PrecoCorreiosSC[]) {
+export function opcoesCorreiosSC(plano: PlanoCorreiosSC, precos: PrecoCorreiosSC[], cotacaoId: string | null = null) {
   const opcoes: OpcaoTransportadora[] = [];
   const erros: string[] = [];
   for (const c of precos) {
@@ -24,8 +24,12 @@ export function opcoesCorreiosSC(plano: PlanoCorreiosSC, precos: PrecoCorreiosSC
       continue;
     }
     opcoes.push({ transportadora_id: plano.transportadora_id, nome: `Correios · ${c.servico}`, servico: c.servico,
-      valor: c.preco, prazo_dias: c.prazo_dias, aviso: plano.situacao === "improvavel" ? plano.motivo : undefined });
+      valor: c.preco, prazo_dias: c.prazo_dias, cotacao_id: cotacaoId, aviso: plano.situacao === "improvavel" ? plano.motivo : undefined });
   }
   return { opcoes, erro: erros.length ? erros.join("; ") : !opcoes.length ? "Nenhuma cotação disponível." : null };
 }
-export const ordenarOpcoesVD = (opcoes: OpcaoTransportadora[]) => [...opcoes].sort((a, b) => a.valor - b.valor);
+export const ordenarOpcoesVD = (opcoes: OpcaoTransportadora[]) => [...opcoes].sort((a, b) => a.valor - b.valor);/** Payload de entrega saindo da XPM SC: Correios leva serviço + cotação; transportadora comum só o id. */
+export function entregaTransportadoraVD(o: OpcaoTransportadora | null) {
+  if (!o) return {};
+  return o.servico ? { transportadora_id: o.transportadora_id, servico: o.servico, cotacao_id: o.cotacao_id ?? null } : { transportadora_id: o.transportadora_id };
+}

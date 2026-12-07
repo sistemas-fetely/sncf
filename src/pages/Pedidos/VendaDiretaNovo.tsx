@@ -1,4 +1,5 @@
 import { soDigitosNsu } from "@/lib/pedidos/safrapayMaquininhaVD";
+import { chaveOpcaoVD, entregaTransportadoraVD } from "@/components/venda-direta/correiosScVD";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { precoItemSocio } from "@/lib/pedidos/contaCorrenteSocio";
 import { CodProduto } from "@/components/produto/CodProduto";
@@ -286,7 +287,7 @@ export default function VendaDiretaNovo() {
         instrucaoExpedicao: p.instrucao_expedicao ?? "",
         expectativaCliente: p.data_expectativa_cliente ?? "",
         nsuMaquininha: p.nsu_maquininha ?? "",
-        transportadoraId: p.transportadora_id ?? null,
+        transportadoraId: p.transportadora_id ? ((p.endereco_entrega as any)?.servico ? `${p.transportadora_id}:${(p.endereco_entrega as any).servico}` : p.transportadora_id) : null,
       };
     },
   });
@@ -455,10 +456,10 @@ export default function VendaDiretaNovo() {
   useEffect(() => {
     const c = cotTransp.cotacao;
     if (!c?.ok) return;
-    if (!transportadoraId || !c.opcoes.some((o) => o.transportadora_id === transportadoraId))
+    if (!transportadoraId || !c.opcoes.some((o) => chaveOpcaoVD(o) === transportadoraId))
       setTransportadoraId(c.recomendada?.transportadora_id ?? c.opcoes[0]?.transportadora_id ?? null);
   }, [cotTransp.cotacao, transportadoraId]);
-  const transpSel = cotTransp.cotacao?.ok ? cotTransp.cotacao.opcoes.find((o) => o.transportadora_id === transportadoraId) ?? null : null;
+  const transpSel = cotTransp.cotacao?.ok ? cotTransp.cotacao.opcoes.find((o) => chaveOpcaoVD(o) === transportadoraId) ?? null : null;
   const servicoSelecionado = frete.servicos.find((s) => s.modo === modo);
   const expressoSelecionado = servicoSelecionado?.expresso === true;
   const opcaoSel = frete.opcoes.find((o) => o.modal === modo);
@@ -588,7 +589,8 @@ export default function VendaDiretaNovo() {
           ? { modo: "retirada", beneficio: beneficioPayload, ...(edicao ? {} : { centro_codigo: cdCodigo }) }
           : {
               modo, cotacao_id,
-              ...(modo === "transportadora" && transportadoraId ? { transportadora_id: transportadoraId } : {}),
+              // VD-SC-CORREIOS: Correios saindo da XPM SC leva serviço + cotação da própria opção.
+              ...(modo === "transportadora" ? entregaTransportadoraVD(transpSel) : {}),
               ...(edicao ? {} : { centro_codigo: cdCodigo }),
               endereco: { ...endereco, cep: soDigitos(endereco.cep) },
               beneficio: beneficioPayload,
@@ -1039,7 +1041,8 @@ export default function VendaDiretaNovo() {
           <CamposEndereco v={endereco} cepObrigatorio onChange={(e) => { setEnderecoEditado(true); setEndereco(e); }} />
           {soTransportadora ? (
             <CartoesTransportadora cotacao={cotTransp.cotacao} cotando={cotTransp.cotando} erro={cotTransp.erro}
-              valor={transportadoraId} onChange={setTransportadoraId} cepOk={soDigitos(endereco.cep).length === 8} />
+              valor={transportadoraId} onChange={setTransportadoraId} cepOk={soDigitos(endereco.cep).length === 8}
+              correiosCotando={cotTransp.correiosCotando} correiosErro={cotTransp.correiosErro} />
           ) : (
             <>
               {frete.aguardandoDados && soDigitos(endereco.cep).length !== 8 && (
