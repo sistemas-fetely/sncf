@@ -1597,6 +1597,13 @@
       "when": 1796681176622,
       "tag": "0227_ficha_nascimento_campos_meli_fixos",
       "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1796681743149,
+      "tag": "0228_seguranca_fase1_ligar_financeiro",
+      "breakpoints": true
     }
   ]
 }
