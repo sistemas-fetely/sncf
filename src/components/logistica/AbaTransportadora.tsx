@@ -10,6 +10,8 @@ import { ImportarCteXmlDialog } from "./ImportarCteXmlDialog";
 import { PainelRemessas } from "./PainelRemessas";
 import { CustosFaturasTransportadora, TabelasCotacaoTransportadora } from "./ConteudoPorPerfil";
 import { useUltimaSincronizacao } from "@/hooks/logistica/useUltimaSincronizacao";
+import { useSaudeIntegracao, ehFalhaAutenticacao } from "@/hooks/logistica/useSaudeIntegracao";
+import { Link } from "react-router-dom";
 import { useTransportadoraPerfis, PERFIL_SEM_CADASTRO } from "@/hooks/logistica/useTransportadoraPerfil";
 import { ROTULO_MODO_CUSTO, ROTULO_MODO_RASTREIO } from "@/lib/logistica/perfilRotulos";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +62,53 @@ function deveSinalizarAtraso(atualizadoEm: string | null): boolean {
 }
 
 function IndicadorSincronizacao({ transportadoraId }: { transportadoraId: string }) {
+  const { data: saude, isLoading: carregandoSaude } = useSaudeIntegracao(transportadoraId);
+  if (carregandoSaude) {
+    return (
+      <div className="flex items-center gap-2 rounded-md px-3 py-2 bg-muted/30 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span>Carregando sincronização…</span>
+      </div>
+    );
+  }
+  if (!saude) return <IndicadorSincronizacaoLegado transportadoraId={transportadoraId} />;
+
+  if (saude.ultimo_status === "erro") {
+    const desde = formatarDataHora(saude.falhando_desde) || "—";
+    return (
+      <div className="flex items-center gap-2 rounded-md px-3 py-2 text-sm bg-destructive/10 text-destructive">
+        <CloudOff className="h-4 w-4" />
+        <div className="leading-tight">
+          <div className="font-medium">
+            {ehFalhaAutenticacao(saude) ? `API sem autenticar desde ${desde}` : `API com erro desde ${desde}`}
+          </div>
+          <div className="text-xs opacity-90">
+            último sucesso {formatarDataHora(saude.ultimo_sucesso_em) || "—"} ·{" "}
+            <Link to={`/ti/integracoes?aba=${encodeURIComponent(saude.sistema)}`} className="underline">ver em Integrações</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const atrasadoSaude = deveSinalizarAtraso(saude.ultima_execucao_em);
+  return (
+    <div className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-sm",
+      atrasadoSaude ? "bg-warning/10 text-warning" : "bg-success/10 text-success")}>
+      {atrasadoSaude ? <AlertTriangle className="h-4 w-4" /> : <Cloud className="h-4 w-4" />}
+      <div className="leading-tight">
+        <div className="font-medium">
+          {atrasadoSaude
+            ? `Sincronização atrasada · última leitura ${formatarDataHora(saude.ultimo_sucesso_em)}`
+            : `Sincronizado pela API · última leitura ${formatarDataHora(saude.ultimo_sucesso_em)}`}
+        </div>
+        <div className="text-xs opacity-90">atualiza automaticamente a cada 2 horas</div>
+      </div>
+    </div>
+  );
+}
+
+function IndicadorSincronizacaoLegado({ transportadoraId }: { transportadoraId: string }) {
   const { data, isLoading } = useUltimaSincronizacao(transportadoraId);
   const atrasado = deveSinalizarAtraso(data?.atualizado_em ?? null);
   const semRegistro = !isLoading && !data?.atualizado_em;

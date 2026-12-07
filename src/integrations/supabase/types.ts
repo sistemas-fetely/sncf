@@ -172830,6 +172830,20 @@ export type Database = {
           },
         ]
       }
+      vw_integracao_saude: {
+        Row: {
+          execucoes_com_erro_seguidas: number | null
+          falhando_desde: string | null
+          sistema: string | null
+          transportadora_id: string | null
+          ultima_execucao_em: string | null
+          ultimo_detalhe: string | null
+          ultimo_status: string | null
+          ultimo_sucesso_em: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       vw_item_taxonomia: {
         Row: {
           colecao: string | null

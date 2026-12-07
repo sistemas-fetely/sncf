@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { AbaMercadoPago } from "@/components/ti/AbaMercadoPago";
 import { AbaMercadoLivre } from "@/components/ti/AbaMercadoLivre";
 import { AbaMicrosoft365 } from "@/components/ti/AbaMicrosoft365";
+import { AbaBraspress } from "@/components/ti/AbaBraspress";
 import { ImpressaoZebraQz } from "@/components/ti/ImpressaoZebraQz";
 import { PUBLIC_APP_URL } from "@/lib/urls";
 import { fmtDataHora } from "@/lib/data";
@@ -489,6 +490,7 @@ export default function ConfiguracaoIntegracao() {
           <TabsTrigger value="bling">Bling</TabsTrigger>
           <TabsTrigger value="email">Email Externo</TabsTrigger>
           <TabsTrigger value="xpm">XPM / ZenLOG</TabsTrigger>
+          <TabsTrigger value="braspress">Braspress</TabsTrigger>
           <TabsTrigger value="mercado_pago">Mercado Pago</TabsTrigger>
           <TabsTrigger value="mercado-livre">Mercado Livre</TabsTrigger>
           <TabsTrigger value="microsoft_365">Microsoft 365</TabsTrigger>
@@ -1101,6 +1103,9 @@ export default function ConfiguracaoIntegracao() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="braspress" className="space-y-6">
+          <AbaBraspress />
         </TabsContent>
         <TabsContent value="mercado_pago" className="space-y-6">
           <AbaMercadoPago />

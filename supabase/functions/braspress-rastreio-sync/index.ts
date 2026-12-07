@@ -127,6 +127,34 @@ Deno.serve(async (req) => {
 
     const itens = (fila ?? []) as Record<string, unknown>[];
 
+    // Testar conexão: uma chamada, nada gravado
+    if (body.teste === true) {
+      const { data: ult, error: errUlt } = await supabase
+        .from("vw_braspress_rastreio_fila")
+        .select("nf_numero")
+        .order("dias_desde_nf", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (errUlt) return fail(`erro ao ler vw_braspress_rastreio_fila: ${errUlt.message}`, 500);
+      const nfTeste = String((ult as { nf_numero?: unknown } | null)?.nf_numero ?? "").trim();
+      if (!nfTeste) {
+        return new Response(JSON.stringify({ ok: false, http_status: null, mensagem: "fila vazia — sem NF para testar" }), { status: 200, headers: jsonHeaders });
+      }
+      const respT = await fetch(`${baseUrl}/v3/tracking/byNf/${cnpjTomador}/${encodeURIComponent(nfTeste)}/json`, {
+        method: "GET",
+        headers: { Accept: "application/json", Authorization: `Basic ${basic}` },
+      });
+      const textoT = await respT.text();
+      return new Response(
+        JSON.stringify({
+          ok: respT.ok,
+          http_status: respT.status,
+          mensagem: respT.ok ? `Conexão OK (NF ${nfTeste})` : `Braspress HTTP ${respT.status}: ${textoT.slice(0, 200)}`,
+        }),
+        { status: 200, headers: jsonHeaders },
+      );
+    }
+
     // 6. Log inicial
     const { data: logRow, error: errLog } = await supabase
       .from("integracoes_sync_log")
@@ -144,6 +172,7 @@ Deno.serve(async (req) => {
     let erros = 0;
     let divergencias = 0;
     const resultados: Resultado[] = [];
+    let primeiroErro: string | null = null;
 
     // Mapa descricao -> codigo de ocorrencia (transportadora especifica + generica)
     const { data: ocorrenciaRows, error: errOcorrencias } = await supabase
@@ -201,6 +230,16 @@ Deno.serve(async (req) => {
           resposta = texto;
         }
 
+        if (resp.status === 401 || resp.status === 403) {
+          const mensagem = `autenticacao_recusada: ${String(texto).slice(0, 200)}`;
+          if (logId !== null) {
+            await supabase.from("integracoes_sync_log").update({
+              status: "erro", registros_criados: 0, registros_atualizados: 0, registros_erro: 1,
+              duracao_ms: Date.now() - inicio, detalhes: mensagem,
+            }).eq("id", logId);
+          }
+          return new Response(JSON.stringify({ ok: false, erro_autenticacao: true, mensagem }), { status: 200, headers: jsonHeaders });
+        }
         if (!resp.ok) {
           throw new Error(
             `Braspress HTTP ${resp.status}: ${String(texto).slice(0, 300)}`,
@@ -321,6 +360,7 @@ Deno.serve(async (req) => {
         console.error(`[braspress-rastreio-sync] NF ${nfNumero} falhou:`, msg);
         erros++;
         resultado.erro = msg;
+        if (primeiroErro === null) primeiroErro = msg;
         try {
           await supabase.from("transp_rastreio_nf").upsert(
             {
@@ -328,8 +368,6 @@ Deno.serve(async (req) => {
               nf_numero: nfNumero,
               nf_serie: nfSerie,
               origem_dado: "api",
-              sincronizado_em: new Date().toISOString(),
-              atualizado_em: new Date().toISOString(),
               sync_erro: msg.slice(0, 500),
             },
             { onConflict: "transportadora_id,nf_numero,nf_serie" },
@@ -349,7 +387,8 @@ Deno.serve(async (req) => {
     const statusLote = erros > 0 ? "erro" : "sucesso";
     const detalhes =
       `fila=${itens.length}; criados=${criados}; atualizados=${atualizados}; ` +
-      `erros=${erros}; divergencias=${divergencias}`;
+      `erros=${erros}; divergencias=${divergencias}` +
+      (erros > 0 && primeiroErro ? `; primeiro_erro=${primeiroErro.slice(0, 200)}` : "");
 
     if (logId !== null) {
       const { error: errUpdLog } = await supabase
