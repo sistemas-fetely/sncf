@@ -193,3 +193,4 @@
 
 - `CodProduto` default shows only cod (SKU in tooltip); `variant="completo"` only in registration screens.
 - Write/bucket gates: `pode_escrever_tabela`/`pode_usar_bucket` over `escrita_tabela_tela`/`storage_bucket_tela` (no row = open); sign-up domains only in `auth_dominio_permitido`.
+- Security-map proposals are staged in `seguranca_mapa_proposta` (deduced from code by `docs/seguranca/analisa.py`); rows reach `leitura_tabela_tela`/`escrita_tabela_tela`/`storage_bucket_tela` only via the reviewed `docs/seguranca/fase1-ligar-financeiro.sql`, because any live-map row locks the table immediately.

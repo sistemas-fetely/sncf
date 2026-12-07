@@ -1576,6 +1576,13 @@
       "when": 1796674760941,
       "tag": "0224_remessa_contador_limite_parte_45",
       "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1796677224389,
+      "tag": "0225_seguranca_mapa_proposta",
+      "breakpoints": true
     }
   ]
 }

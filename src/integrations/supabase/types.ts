@@ -103725,6 +103725,55 @@ export type Database = {
           },
         ]
       }
+      seguranca_mapa_proposta: {
+        Row: {
+          acao: string | null
+          area: string
+          confianca: string
+          criado_em: string
+          decisao_flavio: string | null
+          evidencia: string
+          id: string
+          objeto: string
+          observacao: string | null
+          recomendacao: string
+          revisado_em: string | null
+          tela_slug: string | null
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          acao?: string | null
+          area?: string
+          confianca: string
+          criado_em?: string
+          decisao_flavio?: string | null
+          evidencia: string
+          id?: string
+          objeto: string
+          observacao?: string | null
+          recomendacao?: string
+          revisado_em?: string | null
+          tela_slug?: string | null
+          tipo: string
+        }
+        Update: {
+          acao?: string | null
+          area?: string
+          confianca?: string
+          criado_em?: string
+          decisao_flavio?: string | null
+          evidencia?: string
+          id?: string
+          objeto?: string
+          observacao?: string | null
+          recomendacao?: string
+          revisado_em?: string | null
+          tela_slug?: string | null
+          tipo?: string
+        }
+        Relationships: []
+      }
       semente_thomer: {
         Row: {
           cc_codigo: string | null
