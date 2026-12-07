@@ -20131,6 +20131,7 @@ export type Database = {
           contabil: boolean
           contagem_pelo_armazem: boolean
           criado_em: string
+          dias_manuseio_postagem: number
           exige_contagem: boolean
           hora_corte_postagem: string | null
           id: string
@@ -20167,6 +20168,7 @@ export type Database = {
           contabil?: boolean
           contagem_pelo_armazem?: boolean
           criado_em?: string
+          dias_manuseio_postagem?: number
           exige_contagem?: boolean
           hora_corte_postagem?: string | null
           id?: string
@@ -20202,6 +20204,7 @@ export type Database = {
           contabil?: boolean
           contagem_pelo_armazem?: boolean
           criado_em?: string
+          dias_manuseio_postagem?: number
           exige_contagem?: boolean
           hora_corte_postagem?: string | null
           id?: string

@@ -1583,6 +1583,13 @@
       "when": 1796677224389,
       "tag": "0225_seguranca_mapa_proposta",
       "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1796680859384,
+      "tag": "0226_rentabilidade_marketplace_dimensao",
+      "breakpoints": true
     }
   ]
 }
