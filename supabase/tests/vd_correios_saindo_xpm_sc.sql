@@ -22,4 +22,7 @@ BEGIN
   BEGIN PERFORM fn_vd_correios_sc_servico('SEDEX_HOJE'); EXCEPTION WHEN sqlstate '22023' THEN v_ok := true; END;
   IF NOT v_ok THEN RAISE EXCEPTION 'FALHOU: serviço inexistente/expresso aceito'; END IF;
   PERFORM fn_vd_correios_sc_servico('PAC');
+  IF pg_get_functiondef('public.fn_vd_calcular(jsonb,jsonb,jsonb)'::regprocedure) LIKE '%correios_api%' THEN
+    RAISE EXCEPTION 'FALHOU: frete Correios SC deve gravar fonte api';
+  END IF;
 END $t$;

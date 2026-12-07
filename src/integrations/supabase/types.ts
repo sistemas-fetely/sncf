@@ -8867,22 +8867,6 @@ export type Database = {
         }
         Relationships: []
       }
-      backup_fn_vd_calcular_20261207: {
-        Row: {
-          def: string | null
-          em: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          def?: string | null
-          em?: string | null
-        }
-        Update: {
-          def?: string | null
-          em?: string | null
-        }
-        Relationships: []
-      }
       backup_fn_xpm_nf_represa_20261125: {
         Row: {
           def: string | null
@@ -117804,25 +117788,6 @@ export type Database = {
           qtd_alocada?: number | null
           qtd_razao?: number | null
           sku?: string | null
-        }
-        Relationships: []
-      }
-      tmp_vd_calc_baseline_20261207: {
-        Row: {
-          caso: string
-          entrada: Json | null
-          saida: Json | null
-        }
-        ComputedFields: never
-        Insert: {
-          caso: string
-          entrada?: Json | null
-          saida?: Json | null
-        }
-        Update: {
-          caso?: string
-          entrada?: Json | null
-          saida?: Json | null
         }
         Relationships: []
       }

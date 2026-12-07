@@ -1639,6 +1639,13 @@
       "when": 1796685133051,
       "tag": "0233_balcao_saldo_sc_agrega_antes",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1796685297574,
+      "tag": "0234_vd_correios_sc_fonte_api",
+      "breakpoints": true
     }
   ]
 }
