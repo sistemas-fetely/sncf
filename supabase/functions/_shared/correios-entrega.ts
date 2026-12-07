@@ -31,10 +31,12 @@ export function somarDiasUteis(data: string, dias: number, feriados: ReadonlySet
   }
   return resultado;
 }
-export function dataPostagem(corte: string | null, agora = new Date(), feriados: ReadonlySet<string> = new Set()) {
+/** `manuseio` = dias úteis de manuseio do CD antes da postagem (centro_distribuicao.dias_manuseio_postagem). */
+export function dataPostagem(corte: string | null, agora = new Date(), feriados: ReadonlySet<string> = new Set(), manuseio = 0) {
   const sp = relogioSP(agora);
-  if (diaUtil(sp.data, feriados) && (!corte || sp.hora < corte.slice(0, 5) + ":00")) return sp.data;
-  return somarDiasUteis(sp.data, 1, feriados);
+  const base = diaUtil(sp.data, feriados) && (!corte || sp.hora < corte.slice(0, 5) + ":00") ? sp.data : somarDiasUteis(sp.data, 1, feriados);
+  const dias = Number.isFinite(manuseio) && manuseio > 0 ? Math.floor(manuseio) : 0;
+  return dias > 0 ? somarDiasUteis(base, dias, feriados) : base;
 }
 
 interface ConsultaFeriados extends PromiseLike<{ data: { data: string }[] | null; error: { message: string } | null }> {

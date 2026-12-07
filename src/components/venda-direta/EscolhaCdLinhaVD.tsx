@@ -13,6 +13,7 @@ import { argsEscolhaCdVD, podeConfirmarCdVD } from "./escolherCdVD";
 import { chaveOpcaoVD } from "./correiosScVD";
 import { invalidarVendaDireta, QK_VD_GAVETA } from "./queryKeys";
 import type { LinhaGaveta } from "./GavetaPedidoVD";
+import { ExpectativaLinhaVD, PrazoCdVD, usePrazoPorCdVD } from "./usePrazoPorCdVD";
 
 interface SaldoCD { itens: number; sem_saldo: number; skus: string[] }
 interface Sugestao { cd_sugerido_efetivo: string | null; motivo_troca: string | null; saldo_por_cd: Record<string, SaldoCD> }
@@ -67,6 +68,7 @@ export function EscolhaCdLinhaVD({ pedido, podeEditar }: { pedido: LinhaGaveta; 
     },
     onError: (error) => toast.error(rawMessage(error)),
   });
+  const prazos = usePrazoPorCdVD(pedido);
   const sugerido = sugestao.data?.cd_sugerido_efetivo ?? null;
   const avisoSaldo = (codigo: string) => {
     const faltam = sugestao.data?.saldo_por_cd?.[codigo]?.sem_saldo;
@@ -83,6 +85,8 @@ export function EscolhaCdLinhaVD({ pedido, podeEditar }: { pedido: LinhaGaveta; 
       : <>
         <p className="text-xs text-muted-foreground">Sugerido: {nomeCd(sugerido)}</p>
         {sugestao.data.motivo_troca && <p className="text-[11px] text-warning">{sugestao.data.motivo_troca}</p>}
+        {prazos.ativo && <ExpectativaLinhaVD data={prazos.expectativa} />}
+        {prazos.isError && <p className="text-[11px] text-muted-foreground">Prazo por CD indisponível</p>}
         <div className="flex gap-2">
           {(["SITE-SP", "XPM-SC"] as const).map((codigo) => {
             const saldo = sugestao.data.saldo_por_cd?.[codigo];
@@ -99,6 +103,7 @@ export function EscolhaCdLinhaVD({ pedido, podeEditar }: { pedido: LinhaGaveta; 
               <p className={`text-[11px] ${saldo ? saldo.sem_saldo > 0 ? "text-warning-strong" : "text-success-strong" : "text-muted-foreground"}`}>
                 {saldo ? saldo.sem_saldo > 0 ? `falta ${saldo.sem_saldo} item(ns)` : "cobre tudo" : "Saldo indisponível"}
               </p>
+              {prazos.ativo && <PrazoCdVD prazo={prazos.data?.[codigo]} expectativa={prazos.expectativa} carregando={prazos.isLoading} />}
             </div>;
           })}
         </div>

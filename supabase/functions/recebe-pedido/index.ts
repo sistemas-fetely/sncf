@@ -189,6 +189,33 @@ Deno.serve(async (req) => {
             || a.modo.localeCompare(b.modo);
         });
 
+        // VD-DATAS-SP-SC: data saindo da XPM SC, em paralelo; falha do lado SC nunca derruba a cotação SP.
+        const naoExpressos = servicosCorreios.filter((s) => !s.expresso);
+        const querSc = centroOrigem === "SITE-SP" && cepValido && !cdArmazemTerceiro
+          && modosValidos.some((m) => naoExpressos.some((s) => s.modo === m.modo));
+        const scPromise: Promise<{ cobre: boolean; erro: string | null; cotacoes: any[] }> | null = querSc ? (async () => {
+          try {
+            const itensCob = itens.map((i: any) => ({ sku: i?.sku, qtd: Number(i?.qtd ?? i?.quantidade ?? 0) }));
+            const [cob, cdSc] = await Promise.all([
+              supabase.rpc("fn_cobertura_por_cd", { p_itens: itensCob, p_canal: "VD" }),
+              supabase.from("centro_distribuicao").select("cep").eq("codigo", "XPM-SC").maybeSingle(),
+            ]);
+            if (cob.error) return { cobre: false, erro: `cobertura: ${cob.error.message}`, cotacoes: [] };
+            const cobre = ((cob.data ?? []) as any[]).some((c) => c.codigo === "XPM-SC" && c.cobre === true);
+            if (!cobre) return { cobre: false, erro: null, cotacoes: [] };
+            const cepSc = String(cdSc.data?.cep ?? "").replace(/\D/g, "");
+            if (cdSc.error || cepSc.length !== 8) return { cobre: true, erro: cdSc.error?.message ?? "CEP da XPM-SC não cadastrado", cotacoes: [] };
+            const r = await chamarInterna("correios-cotar", {
+              cep_origem: cepSc, centro_codigo: "XPM-SC", cep_destino: cepDestino, peso_g: 300,
+              servicos: naoExpressos.map((s) => s.codigo_servico),
+            });
+            if (r.json?.ok !== true) return { cobre: true, erro: r.json?.erro ?? r.json?.error ?? `correios-cotar HTTP ${r.status}`, cotacoes: [] };
+            return { cobre: true, erro: null, cotacoes: r.json.cotacoes ?? [] };
+          } catch (e) {
+            return { cobre: false, erro: e instanceof Error ? e.message : String(e), cotacoes: [] };
+          }
+        })() : null;
+
         if (!cdArmazemTerceiro && modosValidos.some((m) => modais.get(m.modal_codigo)?.sem_despacho === false)) {
           const cepOrigem = String(cd?.cep ?? "").replace(/\D/g, "");
           if (cepOrigem.length !== 8) {
@@ -208,6 +235,7 @@ Deno.serve(async (req) => {
           }
         }
 
+        const sc = scPromise ? await scPromise : null;
         const opcoes: unknown[] = [];
         for (const { modo } of modosValidos) {
           const postal = postalPorModo.get(modo);
@@ -233,9 +261,50 @@ Deno.serve(async (req) => {
             transportadora_id: frete?.transportadora_id ?? null, transportadora_nome: frete?.transportadora_nome ?? null,
             fonte: frete?.fonte ?? null, avisos: d.avisos,
             ...(postal ? { data_prevista: cotacao?.data_prevista ?? frete?.data_prevista ?? null } : {}),
+            ...(postal && !postal.expresso && sc ? { datas_por_cd: {
+              "SITE-SP": cotacao?.data_prevista ?? frete?.data_prevista ?? null,
+              "XPM-SC": sc.cotacoes.find((c) => c.codigo === postal.codigo_servico && !c.erro)?.data_prevista ?? null,
+            } } : {}),
           });
         }
-        return jsonResponse(200, { ok: true, cotacao_id, valida_ate, correios_erro, opcoes });
+        return jsonResponse(200, { ok: true, cotacao_id, valida_ate, correios_erro, opcoes,
+          ...(sc ? { sc: { cobre: sc.cobre, erro: sc.erro } } : {}) });
+      }
+
+      if (body.tipo === "balcao_consulta_cep") {
+        const cep = String(body.cep ?? "").replace(/\D/g, "");
+        if (cep.length !== 8) return jsonResponse(400, { ok: false, error: "CEP inválido (8 dígitos)." });
+        const [resCds, resServ] = await Promise.all([
+          supabase.from("centro_distribuicao").select("codigo, cep").in("codigo", ["SITE-SP", "XPM-SC"]),
+          supabase.from("correios_servico_codigo").select("codigo_servico,rotulo,modo,expresso,ordem").eq("ativo", true).eq("oferece_venda", true).order("ordem"),
+        ]);
+        if (resCds.error) return erroRpc(resCds.error);
+        if (resServ.error) return erroRpc(resServ.error);
+        const servs = resServ.data ?? [];
+        const consultar = async (codigo: string, rotulo: string, lista: typeof servs) => {
+          const base = { codigo, rotulo, data_postagem: null as string | null, servicos: [] as unknown[], erro: null as string | null };
+          try {
+            const cepO = String(resCds.data?.find((c) => c.codigo === codigo)?.cep ?? "").replace(/\D/g, "");
+            if (cepO.length !== 8) return { ...base, erro: `CEP de origem do ${codigo} não cadastrado` };
+            if (!lista.length) return { ...base, erro: "Nenhum serviço Correios ativo" };
+            const r = await chamarInterna("correios-cotar", {
+              cep_origem: cepO, centro_codigo: codigo, cep_destino: cep, peso_g: 300, servicos: lista.map((s) => s.codigo_servico),
+            });
+            if (r.json?.ok !== true) return { ...base, erro: r.json?.erro ?? r.json?.error ?? `correios-cotar HTTP ${r.status}` };
+            const cot: any[] = r.json.cotacoes ?? [];
+            return { ...base, data_postagem: cot[0]?.data_postagem ?? null, servicos: lista.map((s) => {
+              const c = cot.find((x) => x.codigo === s.codigo_servico);
+              return { modo: s.modo, rotulo: s.rotulo, expresso: s.expresso, prazo_dias: c?.prazo_dias ?? null, data_prevista: c?.data_prevista ?? null, erro: c ? c.erro ?? null : "sem resposta" };
+            }) };
+          } catch (e) {
+            return { ...base, erro: e instanceof Error ? e.message : String(e) };
+          }
+        };
+        const centros = await Promise.all([
+          consultar("SITE-SP", "Saindo de SP", servs),
+          consultar("XPM-SC", "Saindo de SC", servs.filter((s) => !s.expresso)),
+        ]);
+        return jsonResponse(200, { ok: true, cep, centros });
       }
 
       // VD-MAQUININHA-CONCILIA-SAFRAPAY (05/12/2026): o balcão manda `entrega.nsu` na maquininha.

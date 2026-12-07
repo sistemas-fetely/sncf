@@ -15,6 +15,7 @@ import { argsEscolhaCdVD, podeConfirmarCdVD, podeDesfazerCdVD } from "./escolher
 import { invalidarVendaDireta, QK_VD_GAVETA } from "./queryKeys";
 import { FaixaInstrucaoExpedicaoVD } from "./InstrucaoExpedicaoVD";
 import type { LinhaGaveta } from "./GavetaPedidoVD";
+import { ExpectativaLinhaVD, PrazoCdVD, usePrazoPorCdVD } from "./usePrazoPorCdVD";
 
 interface SaldoCD { itens: number; sem_saldo: number; skus: string[] }
 interface Sugestao { cd_sugerido_efetivo: string | null; motivo_troca: string | null; saldo_por_cd: Record<string, SaldoCD> }
@@ -29,6 +30,7 @@ export function EscolherCdVD({ pedido, etapa, podeEditar, itens, itensProntos }:
   const [transportadora, setTransportadora] = useState<string | null>(null);
   const [motivo, setMotivo] = useState("");
   const escolher = etapa === "escolher_cd";
+  const prazos = usePrazoPorCdVD(pedido, escolher);
   const sugestao = useQuery({
     queryKey: [...QK_VD_GAVETA, "sugestao-cd", pedido.id], enabled: escolher,
     queryFn: async () => {
@@ -71,6 +73,8 @@ export function EscolherCdVD({ pedido, etapa, podeEditar, itens, itensProntos }:
       : sugestao.isError ? <div className="space-y-2"><p className="text-sm text-destructive">{rawMessage(sugestao.error)}</p><Button variant="outline" size="sm" onClick={() => void sugestao.refetch()}>Tentar novamente</Button></div>
       : !sugestao.data ? <p className="text-sm text-muted-foreground">Sugestão de CD indisponível para este pedido.</p>
       : <>
+        {prazos.ativo && <ExpectativaLinhaVD data={prazos.expectativa} />}
+        {prazos.isError && <p className="text-xs text-muted-foreground">Prazo por CD indisponível</p>}
         <div role="radiogroup" aria-label="Centro de saída" className="grid gap-2 sm:grid-cols-2">
           {[{ codigo: "SITE-SP", nome: "Site SP" }, { codigo: "XPM-SC", nome: "XPM SC" }].map((opcao) => {
             const saldo = sugestao.data.saldo_por_cd?.[opcao.codigo];
@@ -81,6 +85,7 @@ export function EscolherCdVD({ pedido, etapa, podeEditar, itens, itensProntos }:
               {saldo ? <span className={cn("text-xs font-normal", saldo.sem_saldo > 0 ? "text-warning-strong" : "text-success-strong")}>
                 {saldo.sem_saldo > 0 ? <>sem saldo de {saldo.sem_saldo} item(ns): <span className="break-all">{saldo.skus?.map((sku, i) => <span key={sku}>{i > 0 && ", "}<CodProduto chave={sku} variant="compacto" /></span>)}</span></> : `cobre todos os ${saldo.itens} itens`}
               </span> : <span className="text-xs text-muted-foreground">Saldo indisponível</span>}
+              {prazos.ativo && <PrazoCdVD prazo={prazos.data?.[opcao.codigo as "SITE-SP" | "XPM-SC"]} expectativa={prazos.expectativa} carregando={prazos.isLoading} />}
             </Button>;
           })}
         </div>

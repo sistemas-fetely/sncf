@@ -151,3 +151,17 @@ describe("Correios Expresso: origem e preço", () => {
     expect(opcoes[0]).toMatchObject({ modal: "sedex12", data_prevista: "2026-12-02", data_postagem: "2026-12-01", gratis: false, cobrado: 27 });
   });
 });
+describe("dataPostagem com manuseio do CD (XPM-SC = 1 dia útil, sem corte)", () => {
+  it("segunda útil → posta terça", () => {
+    expect(dataPostagem(null, new Date("2026-11-30T15:00:00Z"), new Set(), 1)).toBe("2026-12-01");
+  });
+  it("sexta → posta segunda", () => {
+    expect(dataPostagem(null, new Date("2026-12-04T15:00:00Z"), new Set(), 1)).toBe("2026-12-07");
+  });
+  it("véspera de feriado pula o feriado", () => {
+    expect(dataPostagem(null, new Date("2026-12-24T15:00:00Z"), new Set(["2026-12-25"]), 1)).toBe("2026-12-28");
+  });
+  it("manuseio 0 mantém o corte atual", () => {
+    expect(dataPostagem("11:00:00", new Date("2026-11-30T13:59:59Z"), new Set(), 0)).toBe("2026-11-30");
+  });
+});

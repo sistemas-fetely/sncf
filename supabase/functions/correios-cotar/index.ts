@@ -175,13 +175,20 @@ Deno.serve(async (req) => {
     const servicos = escolha.codigos;
     const selecionados = (dimensao as ServicoCorreios[]).filter((s) => servicos.includes(s.codigo_servico));
     if (selecionados.length !== new Set(servicos).size) return fail("Serviço solicitado não cadastrado ou inativo", 400);
-    const { data: centros, error: cdErr } = await sb.from("centro_distribuicao").select("codigo,cep,hora_corte_postagem").not("cep", "is", null);
+    const { data: centros, error: cdErr } = await sb.from("centro_distribuicao").select("codigo,cep,hora_corte_postagem,dias_manuseio_postagem").not("cep", "is", null);
     if (cdErr) return fail(cdErr.message, 500);
-    const origens = (centros ?? []).filter((c) => digits(c.cep) === cepO);
-    const origem = origens.find((c) => c.hora_corte_postagem) ?? origens[0];
+    const centroPedido = typeof body.centro_codigo === "string" && body.centro_codigo.trim() ? body.centro_codigo.trim() : null;
+    let origem;
+    if (centroPedido) {
+      origem = (centros ?? []).find((c) => c.codigo === centroPedido);
+      if (!origem) return fail(`centro_codigo ${centroPedido} sem CEP em centro_distribuicao`, 400);
+    } else {
+      const origens = (centros ?? []).filter((c) => digits(c.cep) === cepO);
+      origem = origens.find((c) => c.hora_corte_postagem) ?? origens[0];
+    }
     const agora = new Date();
     const feriados = await carregarFeriados(sb as unknown as ClienteFeriados, origem?.codigo ?? null, agora);
-    const postagem = dataPostagem(origem?.hora_corte_postagem ?? null, agora, feriados);
+    const postagem = dataPostagem(origem?.hora_corte_postagem ?? null, agora, feriados, Number(origem?.dias_manuseio_postagem ?? 0));
 
     const { data: tk, error: tkErr } = await sb
       .from("correios_token")

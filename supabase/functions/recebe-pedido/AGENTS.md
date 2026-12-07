@@ -1,2 +1,3 @@
 - balcao_cancelar: fn_balcao_vd_cancelar, then best-effort safrapay-link-sync for the order; sync failure → aviso_link, never undoes the cancel (cron is the safety net).
 - data_expectativa_cliente (YYYY-MM-DD, optional) on balcao_criar/balcao_editar is parsed by expectativa.ts; absent on edit keeps the date, null/"" clears; past date on creation is refused by the database.
+- balcao_calcular (SITE-SP origin) adds `datas_por_cd` on non-express Correios options + top-level `sc {cobre, erro}`; SC side (fn_cobertura_por_cd + correios-cotar centro_codigo XPM-SC) never breaks the SP quote. balcao_consulta_cep returns prazo only (no price) per centro.
