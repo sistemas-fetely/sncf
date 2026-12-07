@@ -294,7 +294,7 @@ Deno.serve(async (req) => {
             const cot: any[] = r.json.cotacoes ?? [];
             return { ...base, data_postagem: cot[0]?.data_postagem ?? null, servicos: lista.map((s) => {
               const c = cot.find((x) => x.codigo === s.codigo_servico);
-              return { modo: s.modo, rotulo: s.rotulo, expresso: s.expresso, prazo_dias: c?.prazo_dias ?? null, data_prevista: c?.data_prevista ?? null, erro: c ? c.erro ?? null : "sem resposta" };
+              return { modo: s.modo, rotulo: s.rotulo, expresso: s.expresso, prazo_dias: c?.prazo_dias ?? null, data_prevista: c?.data_prevista ?? null, erro: c ? (c.erro && /ERP-006|PRZ-008/.test(String(c.erro)) ? "Não atende este CEP" : c.erro ?? null) : "sem resposta" };
             }) };
           } catch (e) {
             return { ...base, erro: e instanceof Error ? e.message : String(e) };
