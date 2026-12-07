@@ -368,6 +368,27 @@ Deno.serve(async (req) => {
       return { id: Number(v.id), numero: v.numero != null && String(v.numero).trim() !== "" ? String(v.numero).trim() : null };
     }
 
+    // Anti-duplicata do Bling ("Informações idênticas à última venda salva"):
+    // fields[].code 3 no namespace VENDAS, ou a mensagem (inclusive escapada no corpo cru).
+    function ehAntiDuplicataVenda(e: unknown): boolean {
+      const textos: string[] = [];
+      if (e instanceof BlingHttpError) {
+        try {
+          const j = JSON.parse(e.corpo);
+          const campos = (j?.error?.fields ?? []) as Array<{ code?: number; msg?: string; namespace?: string }>;
+          for (const c of campos) {
+            if (Number(c?.code) === 3 && String(c?.namespace ?? "").toUpperCase() === "VENDAS") return true;
+            if (c?.msg) textos.push(String(c.msg));
+          }
+          if (j?.error?.message) textos.push(String(j.error.message));
+          if (j?.error?.description) textos.push(String(j.error.description));
+        } catch { /* corpo não-JSON: cai no texto cru */ }
+        textos.push(e.corpo);
+      }
+      textos.push(e instanceof Error ? e.message : String(e));
+      return textos.some((t) => /idênticas/i.test(t) || /id\\u00eanticas/i.test(t));
+    }
+
     // Cliente Shopify so quando ha item de origem Shopify no lote: linha de Venda
     // Direta (origem SNCF) nao toca Shopify em nada.
     const shopify = itensFila.some((i) => i.shopify_pedido_id)
@@ -1153,8 +1174,18 @@ Deno.serve(async (req) => {
           await dormir(ESPERA_ENTRE_CHAMADAS_MS);
           let blingIdVd: number | null = null;
           let blingNumeroVd: string | null = null;
-          try {
-            const resp = await bling.post("/pedidos/vendas", payloadVd);
+          let avisoVinculoVd: string | null = null;
+          // Retentativa: a venda pode ter sido criada num POST cuja resposta não chegou.
+          if (tentativasAtuais > 0) {
+            const existenteVd = await buscarVendaExistente(idExterno);
+            if (existenteVd) {
+              blingIdVd = existenteVd.id;
+              blingNumeroVd = existenteVd.numero;
+              avisoVinculoVd = "venda já existia no Bling — vinculada sem novo POST";
+            }
+          }
+          if (!avisoVinculoVd) try {
+            const resp = await bling.post("/pedidos/vendas", payloadVd, { retry: false });
             blingIdVd = Number(resp?.data?.id ?? resp?.id ?? 0) || null;
             if (!blingIdVd) {
               await falharVd("Bling respondeu sem id de pedido — envio não confirmado.", resp);
@@ -1184,8 +1215,14 @@ Deno.serve(async (req) => {
               });
             }
           } catch (e) {
-            await falharVd(`POST /pedidos/vendas: ${(e as Error).message}`);
-            continue;
+            const existenteVd = ehAntiDuplicataVenda(e) ? await buscarVendaExistente(idExterno) : null;
+            if (!existenteVd) {
+              await falharVd(`POST /pedidos/vendas: ${(e as Error).message}`);
+              continue;
+            }
+            blingIdVd = existenteVd.id;
+            blingNumeroVd = existenteVd.numero;
+            avisoVinculoVd = "venda já existia no Bling — vinculada sem novo POST";
           }
 
           console.log("[b2c-descida][vd] envio OK", {
@@ -1212,7 +1249,7 @@ Deno.serve(async (req) => {
               bling_pedido_id: blingIdVd,
               bling_pedido_numero: blingNumeroVd,
               processado_em: new Date().toISOString(),
-              ultimo_erro: ([avisoEnderecoVd, avisoTelVd].filter(Boolean).join(" · ") || null),
+              ultimo_erro: ([avisoVinculoVd, avisoEnderecoVd, avisoTelVd].filter(Boolean).join(" · ") || null),
             })
             .eq("id", item.id);
           const errosPos: string[] = [];
@@ -1226,7 +1263,7 @@ Deno.serve(async (req) => {
           }
           const eEvOk = await registrarEvento(
             "outro",
-            `Pedido criado no Bling (loja ${rotuloLojaVd}) nº ${blingNumeroVd ?? blingIdVd}`,
+            `Pedido criado no Bling (loja ${rotuloLojaVd}) nº ${blingNumeroVd ?? blingIdVd}${avisoVinculoVd ? " (vinculado)" : ""}`,
             { bling_pedido_id: String(blingIdVd), bling_pedido_numero: blingNumeroVd, loja_bling_id: lojaId, natureza_bling_id: naturezaBlingVd, transportadora_bling_id: transportadoraBlingIdVd },
           );
           if (eEvOk) errosPos.push(eEvOk);
@@ -1847,7 +1884,7 @@ Deno.serve(async (req) => {
         // Bling usam; o POST devolve só o id interno (ex.: 26914201352).
         let blingPedidoNumero: string | null = null;
         try {
-          const resp = await bling.post("/pedidos/vendas", payload);
+          const resp = await bling.post("/pedidos/vendas", payload, { retry: false });
           blingPedidoId = Number(resp?.data?.id ?? resp?.id ?? 0) || null;
           if (!blingPedidoId) {
             // 200 sem id e sucesso falso: tratamos como falha.
@@ -1908,7 +1945,7 @@ Deno.serve(async (req) => {
           });
         } catch (e) {
           const msgPost = (e as Error).message ?? String(e);
-          if (/idênticas/i.test(msgPost)) {
+          if (ehAntiDuplicataVenda(e)) {
             const existente = await buscarVendaExistente(String(item.shopify_pedido_id));
             if (existente) {
               await marcarEnviado(existente.id, existente.numero, "anti-duplicata do Bling — venda existente vinculada");
