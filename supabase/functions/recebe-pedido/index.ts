@@ -853,6 +853,8 @@ if (body.tipo === "dimensoes_produto") {
     const { error: errLimpaFicha } = await (supabase as any)
       .from("produto_ficha_nascimento")
       .delete()
+      // Campos com porta_escrita 'sncf' (Meli, cor Shopee…) não existem no FOP: nunca são órfãos.
+      .or("porta_escrita.is.null,porta_escrita.neq.sncf")
       .not("campo", "in", `(${camposRecebidos.map((c: string) => `"${c}"`).join(",")})`);
     if (errLimpaFicha) {
       console.error("[recebe-pedido] dimensoes_produto: erro ao limpar ficha órfã", errLimpaFicha);
