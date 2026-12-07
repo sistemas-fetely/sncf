@@ -6,7 +6,7 @@ import { z } from "npm:zod@3";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
 import { ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
 import { resolverProdutoBling } from "../_shared/bling/resolver-produto.ts";
-import { DESTINATARIO, ITENS, MARCADOR, TOTAL_PRODUTOS, TRANSPORTE, divergenciasLidas, payloadDevolucaoCompra, resolverItens } from "./gerar.ts";
+import { CHAVE_ORIGEM, DESTINATARIO, ITENS, MARCADOR, TOTAL_PRODUTOS, TRANSPORTE, divergenciasLidas, payloadDevolucaoCompra, resolverItens } from "./gerar.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const msg = (e: unknown) => e instanceof Error ? e.message : String((e as any)?.message ?? e);
@@ -14,6 +14,8 @@ const Body = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("conferir") }),
   z.object({ acao: z.literal("gerar"), natureza_id: z.number().int().positive(), loja_id: z.number().int().positive() }),
   z.object({ acao: z.literal("transmitir"), bling_nfe_id: z.number().int().positive() }),
+  z.object({ acao: z.literal("ler"), bling_nfe_id: z.number().int().positive(), natureza_id: z.number().int().positive() }),
+  z.object({ acao: z.literal("reparar"), bling_nfe_id: z.literal(27643038668), natureza_id: z.number().int().positive() }),
   z.object({ acao: z.literal("reativar_cards") }),
   z.object({ acao: z.literal("reinativar_cards") }),
 ]);
@@ -90,6 +92,39 @@ Deno.serve(async req => {
       return json({ ok: res.every(r => r.situacao_lida === r.situacao_backup), cards: res });
     }
 
+    if (b.acao === "ler") {
+      const nf = (await bling.get(`/nfe/${b.bling_nfe_id}`))?.data;
+      await new Promise(r => setTimeout(r, 400));
+      let nat: any = null;
+      try { nat = (await bling.get(`/naturezas-operacoes/${b.natureza_id}/regras`))?.data ?? null; } catch (e) { nat = { erro: msg(e).slice(0, 200) }; }
+      return json({ ok: true, nf, natureza: nat, divergencias: nf ? divergenciasLidas(nf, b.natureza_id) : null });
+    }
+    if (b.acao === "reparar") {
+      // Reparo no lugar (padrão repararNfDireta): mantém número/série, nunca recria; só rascunho sem protocolo.
+      const nf = (await bling.get(`/nfe/${b.bling_nfe_id}`))?.data;
+      if (!nf || String(nf.contato?.numeroDocumento ?? "").replace(/\D/g, "") !== DESTINATARIO.numeroDocumento) return json({ ok: false, erro: "NF não é a devolução da Rocabella — nada alterado." }, 409);
+      if (String(nf.chaveAcesso ?? "").trim() || String(nf.protocolo ?? "").trim() || Number(nf.situacao) !== 1) return json({ ok: false, erro: `NF em situação ${nf.situacao}; reparo recusado.` }, 409);
+      const { data: produtos, error: pe } = await db.from("sncf_produtos").select("sku,codigo_externo,ncm").in("sku", ITENS.map(i => i.sku));
+      if (pe) throw pe;
+      const { data: bkc, error: bke } = await db.from(BACKUP).select("bling_id,sku");
+      if (bke) throw bke;
+      const desc = new Map((nf.itens ?? []).map((i: any) => [String(i.codigo), String(i.descricao)]));
+      const mapa = new Map<string, { id: number; descricao: string }>();
+      for (const c of bkc ?? []) { const cod = (produtos ?? []).find((p: any) => p.sku === c.sku)?.codigo_externo; mapa.set(c.sku, { id: Number(c.bling_id), descricao: desc.get(String(cod)) ?? c.sku }); }
+      const base: any = payloadDevolucaoCompra({ naturezaId: b.natureza_id, lojaId: Number(nf.loja?.id), itens: resolverItens(produtos ?? [], mapa) });
+      // Read-back devolve transporte.volumes[]; documento referenciado em formas aceitas pela v3.
+      base.transporte = { ...TRANSPORTE, volumes: [TRANSPORTE.volume] };
+      base.documentosReferenciados = [{ modelo: "55", chaveAcesso: CHAVE_ORIGEM }];
+      base.dataOperacao = nf.dataOperacao;
+      const payload = { ...base, numero: nf.numero, serie: nf.serie };
+      await new Promise(r => setTimeout(r, 1500));
+      let resp: any = null;
+      try { resp = await bling.put(`/nfe/${b.bling_nfe_id}`, payload, { retry: false }); } catch (e) { return json({ ok: false, erro: msg(e).slice(0, 1500) }, 502); }
+      await new Promise(r => setTimeout(r, 600));
+      const lida = (await bling.get(`/nfe/${b.bling_nfe_id}`))?.data;
+      if (String(lida?.numero ?? "") !== String(nf.numero)) return json({ ok: false, erro: `Número mudou (${nf.numero} → ${lida?.numero}) — confira no Bling.`, lida }, 502);
+      return json({ ok: true, resposta: resp, nf: lida });
+    }
     if (b.acao === "transmitir") {
       const nf = (await bling.get(`/nfe/${b.bling_nfe_id}`))?.data;
       if (!nf || !String(nf.observacoes ?? "").includes(MARCADOR) || Number(nf.finalidade) !== 4) return json({ ok: false, erro: "NF não é a devolução D008/26 — nada transmitido." }, 409);
