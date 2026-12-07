@@ -7234,6 +7234,34 @@ export type Database = {
         }
         Relationships: []
       }
+      backup_bling_cards_dev_compra_d008_20261207: {
+        Row: {
+          bling_id: number
+          gravado_em: string
+          reativado_em: string | null
+          restaurado_em: string | null
+          situacao: string
+          sku: string
+        }
+        ComputedFields: never
+        Insert: {
+          bling_id: number
+          gravado_em?: string
+          reativado_em?: string | null
+          restaurado_em?: string | null
+          situacao: string
+          sku: string
+        }
+        Update: {
+          bling_id?: number
+          gravado_em?: string
+          reativado_em?: string | null
+          restaurado_em?: string | null
+          situacao?: string
+          sku?: string
+        }
+        Relationships: []
+      }
       backup_campo_destino_bloco_20261020: {
         Row: {
           ativo: boolean | null

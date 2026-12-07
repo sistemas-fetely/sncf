@@ -1555,6 +1555,13 @@
       "when": 1796659817183,
       "tag": "0221_cancelar_pedido_alerta_disparado",
       "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1796671450125,
+      "tag": "0222_backup_bling_cards_dev_compra_d008",
+      "breakpoints": true
     }
   ]
 }

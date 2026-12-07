@@ -14,7 +14,11 @@ const Body = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("conferir") }),
   z.object({ acao: z.literal("gerar"), natureza_id: z.number().int().positive(), loja_id: z.number().int().positive() }),
   z.object({ acao: z.literal("transmitir"), bling_nfe_id: z.number().int().positive() }),
+  z.object({ acao: z.literal("reativar_cards") }),
+  z.object({ acao: z.literal("reinativar_cards") }),
 ]);
+const BACKUP = "backup_bling_cards_dev_compra_d008_20261207";
+const BLING_IDS_ESPERADOS = { min: 16746060995, max: 16746061055 };
 
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -42,6 +46,49 @@ Deno.serve(async req => {
     if (!cfg?.access_token) return json({ ok: false, erro: "Bling não conectado." }, 409);
     const bling = makeBlingClient(db, cfg, await ensureFreshToken(db, cfg));
     const b = p.data;
+
+    if (b.acao === "reativar_cards" || b.acao === "reinativar_cards") {
+      const { data: bk, error: be } = await db.from(BACKUP).select("*");
+      if (be) throw be;
+      if (b.acao === "reativar_cards") {
+        let backup = bk ?? [];
+        if (!backup.length) {
+          // 1) grava a situação atual de cada card antes de qualquer mudança
+          const linhas = [];
+          for (const i of ITENS) {
+            const r = await resolverProdutoBling(db, i.sku);
+            if (!r.bling_id) return json({ ok: false, erro: `${i.sku}: sem bling_id no resolver — nada alterado.`, resolver: r }, 409);
+            const id = Number(r.bling_id);
+            if (id < BLING_IDS_ESPERADOS.min || id > BLING_IDS_ESPERADOS.max) return json({ ok: false, erro: `${i.sku}: bling_id ${id} fora da faixa esperada — nada alterado.` }, 409);
+            const prod = (await bling.get(`/produtos/${id}`))?.data;
+            if (!prod?.situacao) return json({ ok: false, erro: `${i.sku}: situação do card ${id} não lida — nada alterado.` }, 502);
+            linhas.push({ bling_id: id, sku: i.sku, situacao: String(prod.situacao) });
+          }
+          const { error } = await db.from(BACKUP).insert(linhas);
+          if (error) throw error;
+          backup = linhas;
+        }
+        const res = [];
+        for (const c of backup) {
+          let erro: string | null = null;
+          try { await bling.patch(`/produtos/${c.bling_id}/situacoes`, { situacao: "A" }); } catch (e) { erro = msg(e).slice(0, 200); }
+          const lida = (await bling.get(`/produtos/${c.bling_id}`))?.data?.situacao ?? null;
+          res.push({ bling_id: c.bling_id, sku: c.sku, situacao_backup: c.situacao, situacao_lida: lida, erro });
+        }
+        await db.from(BACKUP).update({ reativado_em: new Date().toISOString() }).in("bling_id", res.filter(r => r.situacao_lida === "A").map(r => r.bling_id));
+        return json({ ok: res.every(r => r.situacao_lida === "A"), cards: res });
+      }
+      if (!bk?.length) return json({ ok: false, erro: "Backup vazio — nada a restaurar." }, 409);
+      const res = [];
+      for (const c of bk) {
+        let erro: string | null = null;
+        try { await bling.patch(`/produtos/${c.bling_id}/situacoes`, { situacao: c.situacao }); } catch (e) { erro = msg(e).slice(0, 200); }
+        const lida = (await bling.get(`/produtos/${c.bling_id}`))?.data?.situacao ?? null;
+        res.push({ bling_id: c.bling_id, sku: c.sku, situacao_backup: c.situacao, situacao_lida: lida, erro });
+      }
+      await db.from(BACKUP).update({ restaurado_em: new Date().toISOString() }).in("bling_id", res.filter(r => r.situacao_lida === r.situacao_backup).map(r => r.bling_id));
+      return json({ ok: res.every(r => r.situacao_lida === r.situacao_backup), cards: res });
+    }
 
     if (b.acao === "transmitir") {
       const nf = (await bling.get(`/nfe/${b.bling_nfe_id}`))?.data;
@@ -107,16 +154,23 @@ Deno.serve(async req => {
     if (!nat) return json({ ok: false, erro: "Natureza não encontrada no Bling — nada foi criado." }, 409);
     const { data: produtos, error: pe } = await db.from("sncf_produtos").select("sku,codigo_externo,ncm").in("sku", ITENS.map(i => i.sku));
     if (pe) throw pe;
+    const { data: backupCards } = await db.from(BACKUP).select("bling_id,sku");
     const mapa = new Map<string, { id: number; descricao: string }>();
     for (const i of ITENS) {
-      const r = await resolverProdutoBling(db, i.sku);
-      if (!r.ok || !r.bling_id) throw new Error(`Produto ${i.sku}: ${r.motivo ?? "sem vínculo ativo no Bling"} — nada foi criado.`);
+      // Card reativado temporariamente: o espelho local ainda diz inativo, então vale o backup + situação lida ao vivo.
+      const bkc = (backupCards ?? []).find((c: any) => c.sku === i.sku);
+      const r = bkc ? null : await resolverProdutoBling(db, i.sku);
+      const blingId = bkc ? Number(bkc.bling_id) : Number(r?.ok ? r.bling_id : 0);
+      if (!blingId) throw new Error(`Produto ${i.sku}: ${r?.motivo ?? "sem vínculo ativo no Bling"} — nada foi criado.`);
       let prod: any = null;
-      try { prod = (await bling.get(`/produtos/${r.bling_id}`))?.data; }
-      catch (e) { throw new Error(`Produto ${i.sku}: card Bling ${r.bling_id} não lido (${msg(e).slice(0, 80)}) — nada foi criado.`); }
-      mapa.set(i.sku, { id: Number(r.bling_id), descricao: String(prod?.nome ?? i.sku) });
+      try { prod = (await bling.get(`/produtos/${blingId}`))?.data; }
+      catch (e) { throw new Error(`Produto ${i.sku}: card Bling ${blingId} não lido (${msg(e).slice(0, 80)}) — nada foi criado.`); }
+      if (prod?.situacao !== "A") throw new Error(`Produto ${i.sku}: card Bling ${blingId} não está ativo (${prod?.situacao}) — nada foi criado.`);
+      mapa.set(i.sku, { id: blingId, descricao: String(prod?.nome ?? i.sku) });
     }
     const payload = payloadDevolucaoCompra({ naturezaId: b.natureza_id, lojaId: b.loja_id, itens: resolverItens(produtos ?? [], mapa) });
+    // Pausa antes do POST único: 18 leituras seguidas estouravam o limite de 3 req/s e o POST voltava 429 (nada criado).
+    await new Promise(r => setTimeout(r, 2000));
     const resp = await bling.post("/nfe", payload, { retry: false });
     const id = Number(resp?.data?.id);
     if (!Number.isSafeInteger(id) || id <= 0) return json({ ok: false, erro: "Bling não confirmou o id — confira no Bling antes de tentar de novo.", resposta: resp }, 502);
