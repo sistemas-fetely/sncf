@@ -4,6 +4,7 @@
  * A tela não conhece nome de regra nem elegibilidade — quem recusa é o banco.
  * SISTEMA SUGERE / HUMANO DECIDE: simular primeiro, confirmar depois.
  */
+import { useAuth } from "@/contexts/AuthContext";
 import { BotaoGuardado } from "@/components/acesso/BotaoGuardado";
 import { usePermissaoAcaoOuSuperAdmin } from "@/hooks/usePermissaoAcao";
 import { useEffect, useState } from "react";
@@ -75,6 +76,9 @@ export default function AcaoAchadoBloco({
   const executar = useExecutarAcaoAchado();
   const confirmar = useExecutarAcaoAchado();
   const rodarRegra = useRodarRegraDoAchado();
+  const { roles } = useAuth();
+  // Re-rodar a regra é só super_admin/auditor; os demais veem o achado sair na próxima rodada.
+  const podeRodar = (roles ?? []).some((r) => r === "super_admin" || r === "auditor");
 
   const [simulacao, setSimulacao] = useState<RetornoAcao | null>(null);
   const [gravado, setGravado] = useState<RetornoAcao | null>(null);
@@ -129,7 +133,7 @@ export default function AcaoAchadoBloco({
         `Gravado${r.valor != null ? `: ${formatBRL(Number(r.valor))}` : ""}.`,
       );
       const slug = achado.regra_slug;
-      if (slug && userId) {
+      if (slug && userId && podeRodar) {
         await rodarRegra.mutateAsync({ userId, regraSlug: slug });
       }
     } catch (e) {

@@ -6149,6 +6149,25 @@ export type Database = {
         }
         Relationships: []
       }
+      auth_dominio_permitido: {
+        Row: {
+          criado_em: string
+          criado_por: string | null
+          dominio: string
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          criado_por?: string | null
+          dominio: string
+        }
+        Update: {
+          criado_em?: string
+          criado_por?: string | null
+          dominio?: string
+        }
+        Relationships: []
+      }
       b2b_esteira_prazo: {
         Row: {
           atualizado_em: string
@@ -43259,6 +43278,28 @@ export type Database = {
           muda_custodia?: boolean
           ordem_urgencia?: number
           rotulo?: string
+        }
+        Relationships: []
+      }
+      escrita_tabela_tela: {
+        Row: {
+          acao: string
+          criado_em: string
+          tabela: string
+          tela_slug: string
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          criado_em?: string
+          tabela: string
+          tela_slug: string
+        }
+        Update: {
+          acao?: string
+          criado_em?: string
+          tabela?: string
+          tela_slug?: string
         }
         Relationships: []
       }
@@ -107999,6 +108040,28 @@ export type Database = {
           cod?: string
           preco?: number | null
           qtd?: number | null
+        }
+        Relationships: []
+      }
+      storage_bucket_tela: {
+        Row: {
+          acao: string
+          bucket: string
+          criado_em: string
+          tela_slug: string
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          bucket: string
+          criado_em?: string
+          tela_slug: string
+        }
+        Update: {
+          acao?: string
+          bucket?: string
+          criado_em?: string
+          tela_slug?: string
         }
         Relationships: []
       }
@@ -222048,8 +222111,16 @@ export type Database = {
           total_processados: number
         }[]
       }
+      pode_escrever_tabela: {
+        Args: { p_acao: string; p_tabela: string; p_user?: string }
+        Returns: boolean
+      }
       pode_ler_tabela: {
         Args: { p_tabela: string; p_user?: string }
+        Returns: boolean
+      }
+      pode_usar_bucket: {
+        Args: { p_acao: string; p_bucket: string; p_user?: string }
         Returns: boolean
       }
       pode_ver_pessoa: { Args: { _pessoa_id: string }; Returns: boolean }

@@ -4,6 +4,7 @@
  * Editar o SQL de regra ativa desativa a regra e invalida o teste (o banco faz).
  * Mensagens de recusa do banco vão inteiras para o toast.
  */
+import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { formatError } from "@/lib/format-error";
@@ -91,6 +92,8 @@ export default function RegraEditorDialog({
   const dims = useDimsAuditoria();
   const salvar = useSalvarRegra();
   const testar = useTestarRegra();
+  const { roles } = useAuth();
+  const podeTestar = (roles ?? []).some((r) => r === "super_admin" || r === "auditor");
   const criando = !regra;
 
   const [form, setForm] = useState<Form>(VAZIO);
@@ -349,7 +352,7 @@ export default function RegraEditorDialog({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label className="text-xs">SQL do achado</Label>
-                <Button
+                {podeTestar && <Button
                   size="sm"
                   variant="outline"
                   className="h-7 gap-1.5 text-xs"
@@ -362,7 +365,7 @@ export default function RegraEditorDialog({
                     <FlaskConical className="h-3.5 w-3.5" />
                   )}
                   Testar
-                </Button>
+                </Button>}
               </div>
               <Textarea
                 value={form.sql_achado}

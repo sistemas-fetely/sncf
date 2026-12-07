@@ -109,10 +109,8 @@ export function ReportarErroBotao() {
         if (uploadErr) {
           toast.error("Falha no upload da imagem — enviando report sem ela");
         } else {
-          const { data: urlData } = supabase.storage
-            .from("sistema-reportes")
-            .getPublicUrl(fileName);
-          imagemUrl = urlData.publicUrl;
+          // Bucket privado: grava o caminho; a tela de reportes abre por link assinado.
+          imagemUrl = fileName;
         }
       } finally {
         setUploading(false);

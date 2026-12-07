@@ -42,6 +42,8 @@ export default function PainelAuditoriaTab({
 }) {
   const { user, roles } = useAuth();
   const isSuperAdmin = (roles ?? []).includes("super_admin");
+  // Rodar regras é só super_admin/auditor (o banco recusa os demais).
+  const podeRodar = isSuperAdmin || (roles ?? []).includes("auditor");
   const painel = usePainelAuditoria();
   const execucoes = useExecucoesAuditoria();
   const regras = useRegrasAuditoria();
@@ -112,7 +114,7 @@ export default function PainelAuditoriaTab({
                 <Plus className="h-4 w-4" /> Nova regra
               </Button>
             )}
-            <Button
+            {podeRodar && <Button
               className="gap-2"
               onClick={() => executar()}
               disabled={rodar.isPending || !user?.id}
@@ -121,7 +123,7 @@ export default function PainelAuditoriaTab({
                 className={`h-4 w-4 ${rodandoSlug === "__todas__" ? "animate-spin" : ""}`}
               />
               Rodar auditoria agora
-            </Button>
+            </Button>}
           </div>
         </CardContent>
       </Card>
@@ -270,7 +272,7 @@ export default function PainelAuditoriaTab({
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1">
-                            <Button
+                            {podeRodar && <Button
                               size="sm"
                               variant="ghost"
                               className="h-7 gap-1 text-xs"
@@ -281,7 +283,7 @@ export default function PainelAuditoriaTab({
                                 className={`h-3 w-3 ${rodandoSlug === r.regra_slug ? "animate-pulse" : ""}`}
                               />
                               Rodar
-                            </Button>
+                            </Button>}
                             {isSuperAdmin && (
                               <Button
                                 size="sm"

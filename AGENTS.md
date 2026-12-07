@@ -192,3 +192,4 @@
 - Catalog NF alerts stay separate from change cells; audited NCM pairs filter the shared pending-refresh queue.
 
 - `CodProduto` default shows only cod (SKU in tooltip); `variant="completo"` only in registration screens.
+- Write/bucket gates: `pode_escrever_tabela`/`pode_usar_bucket` over `escrita_tabela_tela`/`storage_bucket_tela` (no row = open); sign-up domains only in `auth_dominio_permitido`.
