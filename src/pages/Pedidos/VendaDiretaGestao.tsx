@@ -1,4 +1,5 @@
 import { useServicosCorreios, rotuloServico } from "@/hooks/pedidos/useServicosCorreios";
+import { rotuloTransportadoraVD } from "@/lib/pedidos/rotuloEntregaVD";
 import { Badge } from "@/components/ui/badge";
 import { AbasSiteSp } from "@/components/venda-direta/AbasSiteSp";
 import { EstoqueSiteSpTab } from "@/components/venda-direta/EstoqueSiteSpTab";
@@ -92,6 +93,8 @@ interface Linha extends LinhaVD, ClassificacaoVD {
   link_pagamento: string | null;
   codigo_rastreio: string | null;
   rastreio_servico: string | null;
+  transportadora_nome: string | null;
+  entrega_servico: string | null;
   fila_id: string | null;
   fila_erro: string | null;
   bling_pedido_numero: string | number | null;
@@ -158,6 +161,8 @@ export default function VendaDiretaGestao() {
   const servicosQ = useServicosCorreios(false);
   useEffect(() => { if (servicosQ.error) toast.error(rawMessage(servicosQ.error)); }, [servicosQ.error]);
   const modalLabel = (m: string | null) => m ? MODAL_LABEL[m] ?? rotuloServico(servicosQ.data ?? [], m === "entrega" ? "pac" : m) : "—";
+  const modalLabelLinha = (l: Pick<Linha, "modal" | "transportadora_nome" | "entrega_servico"> | null, m: string | null) =>
+    l?.modal === "transportadora" && m === l.modal ? rotuloTransportadoraVD(servicosQ.data ?? [], l.transportadora_nome, l.entrega_servico) : modalLabel(m);
   const [aba] = useAbaUrl("gestao");
   const qc = useQueryClient();
   const safrapayQ = useSafrapayMaquininhaVD(null);
@@ -524,7 +529,7 @@ export default function VendaDiretaGestao() {
                           )}
                         </TableCell>
                     <TableCell data-coluna="Rastreio" className="text-xs text-muted-foreground">
-                      <div>{modalLabel(l.rastreio_servico ?? l.modal)}</div>
+                      <div>{modalLabelLinha(l, l.rastreio_servico ?? l.modal)}</div>
                       {l.codigo_rastreio && <span className="break-all font-mono">{l.codigo_rastreio}</span>}
                     </TableCell>
                         <TableCell data-coluna="Ações" className="text-right">
@@ -567,7 +572,7 @@ export default function VendaDiretaGestao() {
 
         <GavetaPedidoVD
           linha={gaveta}
-          modalLabel={modalLabel}
+          modalLabel={(m) => modalLabelLinha(gaveta, m)}
           onClose={() => setGavetaId(null)}
           acoes={gaveta && (
             <>

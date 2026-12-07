@@ -212205,6 +212205,7 @@ export type Database = {
           despacho_situacao: string | null
           embalado: boolean | null
           endereco_entrega: Json | null
+          entrega_servico: string | null
           entrou_na_fase_em: string | null
           estagio: string | null
           etapa: string | null
@@ -212240,6 +212241,7 @@ export type Database = {
           responsavel: string | null
           responsavel_rotulo: string | null
           situacao: string | null
+          transportadora_nome: string | null
           valor_a_pagar: number | null
           valor_bruto: number | null
           valor_frete: number | null

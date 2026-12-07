@@ -1646,6 +1646,20 @@
       "when": 1796685297574,
       "tag": "0234_vd_correios_sc_fonte_api",
       "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1796685382709,
+      "tag": "0235_vd_gestao_transportadora_servico",
+      "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1796685416918,
+      "tag": "0236_vd_gestao_transportadora_cast_seguro",
+      "breakpoints": true
     }
   ]
 }
