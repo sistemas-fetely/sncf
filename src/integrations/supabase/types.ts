@@ -219325,6 +219325,10 @@ export type Database = {
         Args: { p_modal: string; p_motivo: string; p_pedido_id: string }
         Returns: Json
       }
+      fn_mesa_sp_ultimo_passo: {
+        Args: { p_pedido_id: string }
+        Returns: string
+      }
       fn_mesa_sp_voltar_separacao: {
         Args: { p_pedido_id: string }
         Returns: Json

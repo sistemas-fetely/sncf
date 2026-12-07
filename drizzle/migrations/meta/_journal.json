@@ -1534,6 +1534,13 @@
       "when": 1796649605093,
       "tag": "0218_bi_fora_de_venda_display_velas",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1796656598396,
+      "tag": "0219_pedido_eventos_endereco_corrigido_xpm",
+      "breakpoints": true
     }
   ]
 }
