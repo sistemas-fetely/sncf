@@ -549,7 +549,7 @@ Deno.serve(async (req) => {
                 p_pedido_id: pedidoId,
                 p_codigo_rastreio: codigo,
                 p_servico: rastreio.servico,
-                p_origem: fonte.tipo === "nf_transferencia" ? "bling_nf" : "bling_etiqueta",
+                p_origem: "bling_etiqueta",
               });
               if (errRpc) throw new Error(`fn_registrar_rastreio_pedido: ${errRpc.message}`);
               registrarResultado("registrado", codigo, rastreio.servico);
