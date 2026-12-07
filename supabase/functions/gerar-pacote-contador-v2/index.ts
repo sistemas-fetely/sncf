@@ -26,6 +26,19 @@ const msg = (e: unknown) => e instanceof Error ? e.message : (e && typeof e === 
 type Entrada = { zip: string; path: string; bytes?: number };
 type Faltante = { pasta: string; referencia: string; motivo: string; tipo?: string; fonte?: string | null };
 
+/** Retomada por morte (execução sumiu sem pausar) no mesmo ponto: conta; na 3ª, vira erro. Pausa de orçamento não conta. */
+export function avaliarMorte(progresso: any, agora: number): { patch: Record<string, any>; erro: string | null } {
+  const p = progresso ?? {};
+  const vivo = p.atualizado_em && agora - new Date(p.atualizado_em).getTime() < HEARTBEAT_VIVO_MS;
+  if (!p.execucao_id || p.pausado || vivo) return { patch: {}, erro: null };
+  const proxima = Number(p.proxima ?? 0);
+  const mortes = p.morte_ponto !== undefined && p.morte_ponto !== null && Number(p.morte_ponto) === proxima ? Number(p.mortes_mesmo_ponto ?? 0) + 1 : 1;
+  const patch = { morte_ponto: proxima, mortes_mesmo_ponto: mortes };
+  if (mortes < 3) return { patch, erro: null };
+  const n = Array.isArray(p.entradas) ? p.entradas.length : (p.total_entradas ?? "?");
+  return { patch, erro: `Geração interrompida 3 vezes no mesmo ponto (arquivo ${proxima} de ${n}, etapa ${p.etapa ?? "?"}) — provável falta de memória/tempo na rotina. Gere uma nova versão ou reduza o limite de parte.` };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, erro: "Use POST" }, 405);
@@ -72,8 +85,13 @@ Deno.serve(async (req) => {
   if (vivo && rem.progresso?.execucao_id && rem.progresso?.etapa !== "iniciado" && !rem.progresso?.pausado) {
     return json({ ok: true, ja_em_andamento: true });
   }
+  const morte = avaliarMorte(rem.progresso, Date.now());
+  if (morte.erro) {
+    await admin.from("remessas_contador").update({ status: "erro", erro_mensagem: morte.erro, progresso: { ...(rem.progresso ?? {}), ...morte.patch, etapa: "erro", atualizado_em: new Date().toISOString() } }).eq("id", remessaId);
+    return json({ ok: false, erro: morte.erro }, 409);
+  }
   const execucao = crypto.randomUUID();
-  const prog = { ...(rem.progresso ?? {}), execucao_id: execucao, pausado: false, atualizado_em: new Date().toISOString() };
+  const prog = { ...(rem.progresso ?? {}), ...morte.patch, execucao_id: execucao, pausado: false, atualizado_em: new Date().toISOString() };
   if (planilhaPath) prog.planilha_path = planilhaPath;
   await admin.from("remessas_contador").update({ progresso: prog }).eq("id", remessaId);
 
@@ -109,7 +127,7 @@ async function gerar(c: { admin: any; userDb: any; url: string; anon: string; au
     await salvar({ etapa: "inventario_ok", entradas: inv.entradas, proxima: 0 }, { manifesto: inv.manifesto });
   }
   const entradas: Entrada[] = rem.progresso.entradas;
-  const limite = Number(rem.progresso.limite_parte_mb ?? 150) * 1048576;
+  const limite = Number(rem.progresso.limite_parte_mb ?? 60) * 1048576;
   let partes: Parte[] = rem.partes ?? [];
   let i = Number(rem.progresso.proxima ?? 0);
 
@@ -128,8 +146,9 @@ async function gerar(c: { admin: any; userDb: any; url: string; anon: string; au
   };
   const fechar = async (ultima: boolean) => {
     zip!.end(); await fim;
+    // Sem cópia dupla: o Blob referencia os pedaços em vez de concatená-los num buffer novo.
     const total = chunks.reduce((a, b) => a + b.length, 0);
-    const buf = new Uint8Array(total); let o = 0; for (const ch of chunks) { buf.set(ch, o); o += ch.length; }
+    const buf = new Blob(chunks as BlobPart[], { type: "application/zip" });
     const indice = partes.length + 1;
     const suf = rem.natureza === "previa" ? "-PREVIA" : "";
     const nome = ultima && indice === 1 ? `pacote-contador-${mes}-v${rem.versao}${suf}.zip` : `pacote-contador-${mes}-v${rem.versao}${suf}-parte${indice}.zip`;
@@ -147,7 +166,7 @@ async function gerar(c: { admin: any; userDb: any; url: string; anon: string; au
     if (Date.now() - t0 > ORCAMENTO_MS) {
       // Fecha a parte em andamento (fica menor que o limite) e a próxima execução segue dali.
       if (arquivosParte > 0) await fechar(false);
-      await salvar({ pausado: true, proxima: i, etapa_rotulo: `Pausado em ${i}/${entradas.length} — retomando` }, { partes });
+      await salvar({ pausado: true, proxima: i, mortes_mesmo_ponto: 0, etapa_rotulo: `Pausado em ${i}/${entradas.length} — retomando` }, { partes });
       await retomarSozinho(c);
       return;
     }
@@ -161,7 +180,7 @@ async function gerar(c: { admin: any; userDb: any; url: string; anon: string; au
       const dados = baixados[k];
       if (arquivosParte > 0 && bytesParte + dados.length > limite) {
         await fechar(false);
-        await salvar({ proxima: i, etapa: "zip", etapa_rotulo: `Parte ${partes.length} gravada` }, { partes });
+        await salvar({ proxima: i, mortes_mesmo_ponto: 0, etapa: "zip", etapa_rotulo: `Parte ${partes.length} gravada` }, { partes });
         abrir();
       }
       adicionar(lote[k].zip, dados);

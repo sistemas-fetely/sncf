@@ -1562,6 +1562,13 @@
       "when": 1796671450125,
       "tag": "0222_backup_bling_cards_dev_compra_d008",
       "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1796672056589,
+      "tag": "0223_remessa_contador_limite_parte_60",
+      "breakpoints": true
     }
   ]
 }
