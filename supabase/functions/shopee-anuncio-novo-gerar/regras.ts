@@ -1,7 +1,7 @@
 // Regras de cada linha da planilha de criação Shopee (SHOPEE-GERADOR, Flávio 06/12/2026, mapa-shopee-v1).
 // Reaproveita as regras do gerador ML (família/agrupamento, variação, fotos, descrição, embalagem) de _shared/ml;
 // aqui só o que é da Shopee: categoria pelo grupo, título até 120, opção até 30, preço Clássico (ou exceção da
-// loja shopee), estoque do Site SP, Correios "Ativar" e campos fiscais vazios. Bloqueio = motivo legível, nunca valor inventado.
+// loja shopee), estoque do Site SP, Correios "Ligado" e campos fiscais vazios. Bloqueio = motivo legível, nunca valor inventado.
 import { identidadeFamilia, nomeSemCor, tamanhoTitulo, type ProdutoTitulo } from '../_shared/ml/titulos.ts';
 import { variacoesPorFamilia } from '../_shared/ml/variacoes.ts';
 import { selecionarFotos, type Midia } from '../_shared/ml/fotos.ts';
@@ -104,7 +104,7 @@ export function montarShopee(produtos: ProdutoShopee[], chaves?: Set<string>): L
       v.set('ps_length', emb?.profundidade ?? null);
       v.set('ps_width', emb?.largura ?? null);
       v.set('ps_height', emb?.altura ?? null);
-      v.set('channel_id.90003', 'Ativar');
+      v.set('channel_id.90003', 'Ligado');
       if (chaves) for (const k of [...v.keys()]) {
         if (chaves.has(k)) continue;
         if (v.get(k) != null && (k.startsWith('et_title_') || k.startsWith('ps_') && k !== 'ps_sku_parent_short' && !k.startsWith('ps_item_image_'))) bl.push(`o modelo não tem a coluna ${k}`);

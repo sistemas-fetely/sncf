@@ -54,7 +54,7 @@ export function lerModeloShopee(bytes: Uint8Array): ModeloShopee {
     const r1 = linhaXml(strFromU8(arqs[a.path]), LINHA_CHAVES);
     if (!r1) continue;
     const colunas = new Map<string, string>();
-    for (const c of celulas(r1)) { const v = valorCelula(c.attrs, c.corpo, ss)?.trim(); if (v && !colunas.has(v)) colunas.set(v, c.col); }
+    for (const c of celulas(r1)) { const v = valorCelula(c.attrs, c.corpo, ss)?.split("|")[0].trim(); if (v && !colunas.has(v)) colunas.set(v, c.col); }
     if (!colunas.has("ps_category")) continue;
     const faltam = CHAVES_OBRIGATORIAS.filter((k) => !colunas.has(k));
     if (faltam.length) throw new Error(`a linha 1 da aba "${a.nome}" não tem as chaves ${faltam.join(", ")}`);

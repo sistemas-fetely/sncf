@@ -11,6 +11,7 @@ import { reservasPermitidas, type MidiaCompartilhada, type ParFoto, type Midia }
 import { escreverModeloShopee, lerModeloShopee, nomeArquivoShopee, type ModeloShopee } from "./modelo.ts";
 import { CANAL_PRECO, montarShopee, type CategoriaShopee, type ProdutoShopee } from "./regras.ts";
 
+const MAX_LINHAS_SHOPEE = 1001; // validação do modelo vai até a linha 1007 (dados a partir da 7)
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const Body = z.object({
   acao: z.enum(["previa", "gerar"]),
@@ -120,6 +121,7 @@ Deno.serve(async (req) => {
 
     if (usado) return json({ ok: false, erro: "Este modelo já foi usado — baixe um novo na Shopee e suba de novo." }, 409);
     if (!itens?.length) return json({ ok: false, erro: "Nenhum produto marcado." }, 400);
+    if (itens.length > MAX_LINHAS_SHOPEE) return json({ ok: false, erro: `O modelo da Shopee aceita no máximo ${MAX_LINHAS_SHOPEE} produtos por planilha (linhas 7 a 1007); foram marcados ${itens.length}. Divida a seleção e use outro modelo.` }, 400);
     if (new Set(itens.map(i => i.sku)).size !== itens.length) return json({ ok: false, erro: "SKU repetido na seleção." }, 400);
     const porSku = new Map(linhas.map(l => [l.sku, l]));
     const recusas: string[] = [];

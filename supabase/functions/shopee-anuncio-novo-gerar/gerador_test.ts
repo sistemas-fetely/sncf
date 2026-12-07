@@ -29,7 +29,7 @@ function prod(o: Partial<ProdutoShopee> & { sku: string; cod_cadastro: string })
 const rosa = prod({ sku: "PR.RS", cod_cadastro: "02001" });
 const ouro = prod({ sku: "PR.GD", cod_cadastro: "02002", cor: "Dourado", cor_nome: "Metalic Gold", nome_operacional: "Prato Festa, Metalic Gold, 20 cm (10un.)" });
 
-Deno.test("linha simples: sem campos de variação, título completo, Correios Ativar e fiscal vazio", () => {
+Deno.test("linha simples: sem campos de variação, título completo, Correios Ligado e fiscal vazio", () => {
   const [l] = montarShopee([rosa]);
   assertEquals(l.bloqueios, []);
   assertEquals(l.valores.get("ps_product_name"), "Prato Festa, Rosa, 20 cm (10un.)");
@@ -38,7 +38,7 @@ Deno.test("linha simples: sem campos de variação, título completo, Correios A
   assertEquals(l.valores.get("ps_sku_short"), "02001");
   assertEquals(l.valores.get("ps_price"), 21.39);
   assertEquals(l.valores.get("ps_weight"), 0.15);
-  assertEquals(l.valores.get("channel_id.90003"), "Ativar");
+  assertEquals(l.valores.get("channel_id.90003"), "Ligado");
   assert(!l.valores.has("et_title_variation_1"));
   assert(![...l.valores.keys()].some(k => k.startsWith("ps_invoice")));
 });
@@ -104,4 +104,30 @@ Deno.test("modelo: colunas pela chave da linha 1, linhas 1–6 e outras abas int
 Deno.test("modelo sem ps_category é recusado", () => {
   const z = zipSync({ "xl/workbook.xml": strToU8(`<workbook><sheets><sheet name="X" r:id="rId1"/></sheets></workbook>`), "xl/_rels/workbook.xml.rels": strToU8(`<Relationships><Relationship Id="rId1" Target="worksheets/s.xml"/></Relationships>`), "xl/worksheets/s.xml": strToU8(`<worksheet><sheetData><row r="1">${cel("A1", "Título")}</row></sheetData></worksheet>`) });
   assertThrows(() => lerModeloShopee(z), Error, "ps_category");
+});
+
+Deno.test("modelo real: chaves com sufixo |x|y na aba Modelo vencem a aba de exemplo sem sufixo", () => {
+  const sufixo = (k: string, i: number) => `${k}|${i % 2}|${i % 4}`;
+  const r1 = CHAVES.map((k, i) => cel(`${col(i + 1)}1`, sufixo(k, i))).join("");
+  const fixas = [2, 3, 4, 5, 6].map(n => `<row r="${n}">${cel(`A${n}`, `linha ${n}`)}</row>`).join("");
+  const modelo = `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">${r1}</row>${fixas}</sheetData></worksheet>`;
+  const ex1 = CHAVES.map((k, i) => cel(`${col(i + 1)}1`, k === "channel_id.90003" ? "channel_id_" : k)).join("");
+  const exemplo = `<worksheet><sheetData><row r="1">${ex1}</row><row r="7">${cel("A7", "exemplo")}</row></sheetData></worksheet>`;
+  const bytes = zipSync({
+    "xl/workbook.xml": strToU8(`<workbook xmlns:r="r"><sheets><sheet name="Fazer upload do exemplo" sheetId="1" r:id="rId1"/><sheet name="Modelo" sheetId="2" r:id="rId2"/></sheets></workbook>`),
+    "xl/_rels/workbook.xml.rels": strToU8(`<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>`),
+    "xl/worksheets/sheet1.xml": strToU8(exemplo),
+    "xl/worksheets/sheet2.xml": strToU8(modelo),
+  });
+  const m = lerModeloShopee(bytes);
+  assertEquals(m.aba, "Modelo");
+  assertEquals(m.colunas.get("ps_price"), "K");
+  assertEquals(m.colunas.get("channel_id.90003"), col(CHAVES.indexOf("channel_id.90003") + 1));
+  const ls = montarShopee([rosa, ouro], new Set(m.colunas.keys()));
+  assertEquals(ls.flatMap(l => l.avisos).filter(a => a.includes("não tem a coluna")), []);
+  const saida = escreverModeloShopee(bytes, m, ls.map(l => l.valores));
+  const depois = strFromU8(unzipSync(saida)["xl/worksheets/sheet2.xml"]);
+  assert(/<row r="7"[\s\S]*?Ligado/.test(depois));
+  assertEquals(unzipSync(saida)["xl/worksheets/sheet1.xml"], unzipSync(bytes)["xl/worksheets/sheet1.xml"]);
+  assertEquals(unzipSync(saida)["xl/workbook.xml"], unzipSync(bytes)["xl/workbook.xml"]);
 });
