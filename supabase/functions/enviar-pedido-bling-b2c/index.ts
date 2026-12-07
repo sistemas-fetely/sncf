@@ -207,14 +207,32 @@ function extrairDocumento(order: PedidoShopifyApi["order"]): string | null {
 
 /** Separa numero do logradouro quando o cliente digitou "Rua X, 123". O Bling tem
  *  campo `numero` proprio; mandar tudo em `endereco` sai errado na etiqueta e na NF. */
-function separarNumero(address1: string | null): { logradouro: string; numero: string } {
+function separarNumero(address1: string | null): { logradouro: string; numero: string; viaDelimitador: boolean } {
+  // B2C-NUMERO-SEM-ALGARISMO (07/12/2026): o checkout BR separa logradouro e numero
+  // com ", " + U+2060 (mesma regra de fn_shopify_endereco_parse). Separar pelo
+  // delimitador no texto CRU e so depois limpar; sem U+2060 vale a heuristica.
+  const cru = String(address1 ?? "");
+  if (cru.includes("\u2060")) {
+    const i = cru.indexOf(",\u0020\u2060") >= 0 ? cru.indexOf(",\u0020\u2060") : cru.indexOf("\u2060");
+    const tam = cru.startsWith(", \u2060", i) ? 3 : 1;
+    const logradouro = limparTexto(cru.slice(0, i)).replace(/[,\s]+$/, "").trim();
+    const numero = limparTexto(cru.slice(i + tam));
+    return { logradouro, numero: numero || "S/N", viaDelimitador: true };
+  }
   const bruto = limparTexto(address1);
-  if (!bruto) return { logradouro: "", numero: "S/N" };
+  if (!bruto) return { logradouro: "", numero: "S/N", viaDelimitador: false };
   const m = bruto.match(/^(.*?)[,\s]+(\d+[A-Za-z]?)$/);
   // Apos o split, sobras de virgula/espaco no fim do logradouro saem
   // ("Avenida Brigadeiro Salema," -> "Avenida Brigadeiro Salema").
   const logradouro = (m ? m[1] : bruto).replace(/[,\s]+$/, "").trim();
-  return { logradouro, numero: m ? m[2].trim() : "S/N" };
+  return { logradouro, numero: m ? m[2].trim() : "S/N", viaDelimitador: false };
+}
+
+/** Numero vindo do delimitador sem nenhum algarismo e que nao e "sem numero". */
+function numeroSemAlgarismo(numero: string): boolean {
+  if (/\d/.test(numero)) return false;
+  const n = numero.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\s./]+/g, "");
+  return !["sn", "semnumero"].includes(n);
 }
 
 Deno.serve(async (req) => {
@@ -1543,6 +1561,16 @@ Deno.serve(async (req) => {
           }
         }
 
+        // 4c. B2C-NUMERO-SEM-ALGARISMO: nome digitado no campo numero do checkout.
+        //     `ender` vem da Admin API buscada nesta tentativa (sem cache).
+        const { logradouro, numero, viaDelimitador } = separarNumero(ender?.address1 ?? null);
+        if (viaDelimitador && numeroSemAlgarismo(numero)) {
+          await falhar(
+            `Número do endereço inválido ("${numero}") — no checkout foi digitado texto no lugar do número. Confirme o número com o cliente, corrija o endereço no Shopify e reprocesse. Nada foi enviado ao Bling.`,
+          );
+          continue;
+        }
+
         // 5. Contato no Bling: procura por documento, cria se nao houver.
         //    So chega aqui quem ja passou por TODAS as validacoes acima.
         await dormir(ESPERA_ENTRE_CHAMADAS_MS);
@@ -1565,7 +1593,6 @@ Deno.serve(async (req) => {
         // estar com endereco velho/sujo — e a NF puxa endereco do cadastro.
         const contatoPreexistente = contatoId;
 
-        const { logradouro, numero } = separarNumero(limparTexto(ender?.address1));
         const address2Limpo = limparTexto(ender?.address2);
         // O checkout BR entrega address2 como "complemento, bairro" (medido no
         // pedido Shopify 6723510665275). Divide na PRIMEIRA virgula; sem virgula,
