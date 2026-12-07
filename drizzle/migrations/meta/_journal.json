@@ -1660,6 +1660,55 @@
       "when": 1796685416918,
       "tag": "0236_vd_gestao_transportadora_cast_seguro",
       "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "7",
+      "when": 1796686063763,
+      "tag": "0237_vd_janela_edicao",
+      "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "7",
+      "when": 1796686221227,
+      "tag": "0238_vd_editar_janela_unica",
+      "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1796686302098,
+      "tag": "0239_vd_trocar_meio_cd_janela_unica",
+      "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1796686371216,
+      "tag": "0240_vd_escolher_cd_todos_e_detalhe_fop",
+      "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "7",
+      "when": 1796686580587,
+      "tag": "0241_vd_preco_sem_cobranca_comum",
+      "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1796686613147,
+      "tag": "0242_vd_permissoes_edicao_lote",
+      "breakpoints": true
+    },
+    {
+      "idx": 243,
+      "version": "7",
+      "when": 1796686676577,
+      "tag": "0243_vd_janela_decidir",
+      "breakpoints": true
     }
   ]
 }

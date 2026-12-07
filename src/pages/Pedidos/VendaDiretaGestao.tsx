@@ -10,17 +10,15 @@ import { useSafrapayMaquininhaVD } from "@/components/venda-direta/SafrapayMaqui
 import { seloSafrapayVD } from "@/lib/pedidos/safrapayMaquininhaVD";
 import { CodProduto } from "@/components/produto/CodProduto";
 import { LinkCartaoDialog } from "@/components/venda-direta/LinkCartao";
-import { TrocarMeioPagamentoDialog } from "@/components/venda-direta/TrocarMeioPagamento";
 import { UsarCreditoVD } from "@/components/venda-direta/UsarCreditoVD";
 import { useHaveresVD } from "@/components/venda-direta/useHaveresVD";
 import { podeUsarCreditoVD } from "@/components/venda-direta/creditoVD";
 import { usePermissaoAcao } from "@/hooks/usePermissaoAcao";
-import { TrocarCdVDDialog } from "@/components/venda-direta/TrocarCdVDDialog";
+import { useJanelasEdicaoVD } from "@/components/venda-direta/useJanelaEdicaoVD";
 import { EscolhaCdLinhaVD } from "@/components/venda-direta/EscolhaCdLinhaVD";
 import { IconeObservacaoVD } from "@/components/venda-direta/ObservacoesPedidoVD";
 import { SeloDespachoVD } from "@/components/venda-direta/SeloDespachoVD";
 import { controlesCdLinhaVD } from "@/components/venda-direta/escolherCdVD";
-import { podeTrocarCdVD } from "@/components/venda-direta/trocarCdVD";
 import { RemontarPagamentoDialog } from "@/components/venda-direta/RemontarPagamento";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -28,7 +26,7 @@ import { useEstadoTela, useFocoAoVoltar, useRestaurarScroll, abrirDetalhe } from
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { abrirImpressaoVD } from "@/components/venda-direta/ImpressaoPedidoVD";
 import {
-  AlertTriangle, ArrowLeftRight, Ban, CheckCircle2, Copy, Link2, ExternalLink, List, PackageCheck, Plus, QrCode,
+  AlertTriangle, Ban, CheckCircle2, Copy, Link2, ExternalLink, List, PackageCheck, Plus, QrCode,
   Pencil, Printer, RefreshCw, RotateCcw, Settings, Truck, Wallet, Paperclip, type LucideIcon, } from "lucide-react";
 import { AvisarClienteButton, ConfiguracoesVDDialog } from "@/components/venda-direta/MensagensVendaDireta";
 import {
@@ -207,9 +205,7 @@ export default function VendaDiretaGestao() {
   const [entrega, setEntrega] = useState<Linha | null>(null);
   const [linkCartao, setLinkCartao] = useState<Linha | null>(null);
   const [remontar, setRemontar] = useState<Linha | null>(null);
-  const [trocarMeio, setTrocarMeio] = useState<Linha | null>(null);
   const [usarCredito, setUsarCredito] = useState<(Linha & { cliente_id: string }) | null>(null);
-  const [trocarCd, setTrocarCd] = useState<Linha | null>(null);
   const [pixNovo, setPixNovo] = useState<string | null>(null);
   const [cancelar, setCancelar] = useState<Linha | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -317,6 +313,10 @@ export default function VendaDiretaGestao() {
   };
 
   const gaveta = gavetaId ? (q.data ?? []).find((l) => l.id === gavetaId) ?? null : null;
+  // VD-EDITAR-ATE-SEPARACAO: janela de edição vem do banco (fn_vd_permissoes_edicao), uma chamada para a página + gaveta.
+  const janelasQ = useJanelasEdicaoVD(useMemo(() => [...new Set([...pag.map((l) => l.id), ...(gavetaId ? [gavetaId] : [])])], [pag, gavetaId]));
+  useEffect(() => { if (janelasQ.error) toast.error(rawMessage(janelasQ.error)); }, [janelasQ.error]);
+  const janelaGaveta = gaveta ? janelasQ.data?.get(gaveta.id) ?? null : null;
   const haveresGavetaQ = useHaveresVD(gaveta?.cliente_id);
   const saldoCreditoGaveta = (haveresGavetaQ.data ?? []).reduce((s, h) => s + Number(h.saldo), 0);
 
@@ -333,9 +333,9 @@ export default function VendaDiretaGestao() {
       if (l.pagamento === "cartao") a.push({ k: "conf", label: "Confirmar pagamento manual", icon: Wallet, onClick: () => setConfManual(l) });
       if (l.pagamento === "pix" && !l.pagamento_desatualizado) a.push({ k: "conf", label: "Confirmar pagamento manual", icon: Wallet, onClick: () => setConfManual(l), disabled: !l.provisao_id });
     }
-    if (l.situacao === "aguardando_pagamento" && !l.pagamento_confirmado_em && !DEVOLUCAO_ATIVA.has(devolucaoPorPedido.get(l.id)?.status ?? "concluida"))
-      a.push({ k: "editar", label: "Editar pedido", icon: Pencil, onClick: () => abrirDetalhe(navigate, location, `/pedidos/venda-direta/${l.id}/editar`, { foco: l.id, label: "Pedidos Site SP" }) });
-    if (l.situacao === "aguardando_pagamento" && !l.pagamento_confirmado_em) a.push({ k: "trocar", label: "Trocar meio de pagamento", icon: ArrowLeftRight, onClick: () => setTrocarMeio(l) });
+    // Botão único: itens, cliente, entrega, CD e meio ficam como blocos da tela de edição.
+    if (janelasQ.data?.get(l.id)?.janela_aberta)
+      a.push({ k: "editar", label: "Editar", icon: Pencil, onClick: () => abrirDetalhe(navigate, location, `/pedidos/venda-direta/${l.id}/editar`, { foco: l.id, label: "Pedidos Site SP" }) });
     if (naGaveta && gaveta?.id === l.id && l.cliente_id && creditoPermissao.permitido &&
         haveresGavetaQ.isSuccess && podeUsarCreditoVD(l, saldoCreditoGaveta)) {
       const clienteId = l.cliente_id;
@@ -422,7 +422,7 @@ export default function VendaDiretaGestao() {
                 {carregando ? <TableRow><TableCell colSpan={12} className="py-8 text-center"><Skeleton className="mx-auto h-4 w-32" /></TableCell></TableRow>
                 : pag.length === 0 ? <TableRow><TableCell colSpan={12} className="py-8 text-center text-muted-foreground">{q.data?.length ? "Nenhum pedido para esse filtro." : "Nenhum pedido do Site SP ainda."}</TableCell></TableRow>
                 : pag.map((l) => {
-                  const controlesCd = controlesCdLinhaVD(l.etapa, podeEditar, podeTrocarCdVD(l));
+                  const controlesCd = controlesCdLinhaVD(l.etapa, podeEditar, false);
                   const etapa = acoesEtapa(l, false);
                   const aviso = avisoDe(l, true);
                   const devolucao = devolucaoPorPedido.get(l.id);
@@ -536,7 +536,6 @@ export default function VendaDiretaGestao() {
                           <div className="flex flex-wrap items-center justify-end gap-0.5">
                             {aviso}
                             {etapa.map((a) => <BotaoIcone key={a.k} a={a} />)}
-                            {controlesCd.mostrarTroca && <BotaoIcone a={{ k: "trocar-cd", label: "Trocar CD", icon: ArrowLeftRight, onClick: () => setTrocarCd(l) }} />}
                             {(aviso || etapa.length > 0) && <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />}
                             <BotaoIcone a={{ k: "itens", label: "Ver itens", icon: List, onClick: () => setGavetaId(l.id) }} />
                             <BotaoIcone a={{ k: "imprimir", label: "Imprimir", icon: Printer, onClick: () => abrirImpressaoVD(l.id) }} />
@@ -578,6 +577,9 @@ export default function VendaDiretaGestao() {
             <>
               {avisoDe(gaveta, false)}
               {haveresGavetaQ.error && <p className="w-full text-sm text-destructive">{rawMessage(haveresGavetaQ.error)}</p>}
+              {janelaGaveta && !janelaGaveta.janela_aberta && (
+                <p className="w-full text-xs text-muted-foreground">Edição fechada: {janelaGaveta.motivo_bloqueio}</p>
+              )}
               {acoesEtapa(gaveta, true).map((a) => (
                 <Button key={a.k} size="sm" variant="outline" disabled={a.disabled} onClick={a.onClick}>
                   <a.icon className="mr-1 h-3.5 w-3.5" />{a.label}
@@ -612,7 +614,6 @@ export default function VendaDiretaGestao() {
       </AlertDialog>
 
       <RegistrarRetiradaDialog linha={retirada} onClose={fechar(setRetirada)} />
-      {trocarCd && <TrocarCdVDDialog pedido={trocarCd} onClose={() => setTrocarCd(null)} />}
       <RegistrarEntregaDialog linha={entrega} onClose={fechar(setEntrega)} />
       <RemontarPagamentoDialog
         linha={remontar}
@@ -631,7 +632,6 @@ export default function VendaDiretaGestao() {
       )}
       <ConfiguracoesVDDialog aberto={config} onClose={() => setConfig(false)} />
       <LinkCartaoDialog linha={linkCartao} onClose={fechar(setLinkCartao)} />
-      <TrocarMeioPagamentoDialog linha={trocarMeio} onClose={fechar(setTrocarMeio)} />
       {usarCredito && <UsarCreditoVD key={usarCredito.id}
         linha={(q.data ?? []).find((l) => l.id === usarCredito.id) ?? usarCredito}
         parceiroId={usarCredito.cliente_id} onClose={() => setUsarCredito(null)} />}

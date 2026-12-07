@@ -125229,6 +125229,34 @@ export type Database = {
           },
         ]
       }
+      vd_edicao_campo: {
+        Row: {
+          ativo: boolean
+          campo: string
+          permitido: boolean
+          regra_valor: string | null
+          rotulo: string
+          situacao_pagamento: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          campo: string
+          permitido?: boolean
+          regra_valor?: string | null
+          rotulo: string
+          situacao_pagamento: string
+        }
+        Update: {
+          ativo?: boolean
+          campo?: string
+          permitido?: boolean
+          regra_valor?: string | null
+          rotulo?: string
+          situacao_pagamento?: string
+        }
+        Relationships: []
+      }
       vd_etapa: {
         Row: {
           codigo: string
@@ -221271,6 +221299,10 @@ export type Database = {
         Args: { p_cliente: Json; p_entrega: Json; p_itens: Json }
         Returns: Json
       }
+      fn_vd_cancelar_descida_bling: {
+        Args: { p_motivo: string; p_pedido_id: string }
+        Returns: Json
+      }
       fn_vd_cliente_buscar: {
         Args: { p_termo: string }
         Returns: {
@@ -221346,6 +221378,14 @@ export type Database = {
           despacho_situacao: string
         }[]
       }
+      fn_vd_edicao_exigir_total: {
+        Args: {
+          p_situacao: string
+          p_total_antes: number
+          p_total_novo: number
+        }
+        Returns: undefined
+      }
       fn_vd_escolher_cd: {
         Args: {
           p_centro_codigo: string
@@ -221357,10 +221397,15 @@ export type Database = {
         }
         Returns: Json
       }
+      fn_vd_exigir_campo_editavel: {
+        Args: { p_campo: string; p_perm: Json }
+        Returns: undefined
+      }
       fn_vd_gravar_nsu_maquininha: {
         Args: { p_nsu: string; p_origem: string; p_pedido_id: string }
         Returns: Json
       }
+      fn_vd_janela_decidir: { Args: { p_fatos: Json }; Returns: Json }
       fn_vd_maquininha_avaliar: { Args: { p_pedido_id: string }; Returns: Json }
       fn_vd_maquininha_safrapay_lista: {
         Args: { p_pedido_id?: string }
@@ -221387,6 +221432,23 @@ export type Database = {
       fn_vd_meio_atual: { Args: { p_pedido_id: string }; Returns: string }
       fn_vd_modal_efetivo: { Args: { p_pedido_id: string }; Returns: string }
       fn_vd_nsu_normalizar: { Args: { p_nsu: string }; Returns: string }
+      fn_vd_permissoes_edicao: { Args: { p_pedido_id: string }; Returns: Json }
+      fn_vd_permissoes_edicao_lote: {
+        Args: { p_ids: string[] }
+        Returns: {
+          pedido_id: string
+          permissoes: Json
+        }[]
+      }
+      fn_vd_preco_sem_cobranca: {
+        Args: {
+          p_bonif?: Json
+          p_calc: Json
+          p_itens: Json
+          p_pagamento: string
+        }
+        Returns: Json
+      }
       fn_vd_separar_instrucao: {
         Args: { p_obs: string }
         Returns: {

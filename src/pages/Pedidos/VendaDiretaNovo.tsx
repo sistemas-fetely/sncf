@@ -47,6 +47,9 @@ import { ConfirmarPagamentoDialog } from "@/components/pedidos/dialogs/Confirmar
 import { meioVD, meioSelecionavelVD, ROTULO_MEIO_VD, rotuloPagamentoVD, type PagamentoVD } from "@/lib/pedidos/meioVD";
 import { abrirImpressaoVD } from "@/components/venda-direta/ImpressaoPedidoVD";
 import type { LinhaVD } from "@/components/venda-direta/AcoesVendaDireta";
+import { useJanelaEdicaoVD } from "@/components/venda-direta/useJanelaEdicaoVD";
+import { BlocosEdicaoVD } from "@/components/venda-direta/BlocosEdicaoVD";
+import { avisoTotalVD, campoVD, meioParaGravarVD } from "@/lib/pedidos/janelaEdicaoVD";
 
 const soDigitos = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
 
@@ -304,12 +307,13 @@ export default function VendaDiretaNovo() {
     setExpectativaCliente(d.expectativaCliente);
     setNsuMaquininha(d.nsuMaquininha ?? "");
   }, [edQ.data]);
-  const bloqueioEdicao: string | null = !edQ.data ? null
-    : edQ.data.cancelado_em ? "Pedido cancelado — não pode ser editado."
-    : edQ.data.linha.pagamento_confirmado_em ? "Pedido já tem pagamento registrado — não pode ser editado."
-    : edQ.data.estagio !== "aguardando_pagamento" ? "Pedido só pode ser editado enquanto aguarda pagamento."
-    : edQ.data.reembolsoAtivo ? "Pedido tem reembolso em andamento — não pode ser editado."
+  // VD-EDITAR-ATE-SEPARACAO: a janela (e o motivo) vem só do banco — fn_vd_permissoes_edicao.
+  const janelaQ = useJanelaEdicaoVD(edicao ? editId : null);
+  const janela = janelaQ.data ?? null;
+  const bloqueioEdicao: string | null = !edQ.data || !janela ? null
+    : !janela.janela_aberta ? (janela.motivo_bloqueio ?? "Pedido fora da janela de edição.")
     : null;
+  const meioLivre = !edicao || campoVD(janela, "meio_pagamento").pode;
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(termo.trim()), 300);
@@ -598,7 +602,7 @@ export default function VendaDiretaNovo() {
       const p_itens = itens.map((i) => ({ sku: i.sku, quantidade: i.quantidade, ...(socio && i.preco_promocional !== undefined ? { preco_promocional: i.preco_promocional } : {}) }));
       if (edicao) {
         const { data, error } = await (supabase as any).rpc("vd_editar_pedido", {
-          p_pedido_id: editId, p_itens, p_entrega, p_observacao: observacaoComInstrucaoExpedicao(observacao, instrucaoExpedicao), p_motivo: motivo.trim(), p_meio: pagamento,
+          p_pedido_id: editId, p_itens, p_entrega, p_observacao: observacaoComInstrucaoExpedicao(observacao, instrucaoExpedicao), p_motivo: motivo.trim(), p_meio: meioParaGravarVD(janela, pagamento, meioVD(edQ.data?.linha.pagamento)),
           p_data_expectativa_cliente: expectativaCliente || null, p_alterar_expectativa: (edQ.data?.expectativaCliente ?? "") !== expectativaCliente,
         });
         if (error) throw error;
@@ -687,8 +691,10 @@ export default function VendaDiretaNovo() {
   const totalMudou = edicao && Math.round(total * 100) !== Math.round(Number(edQ.data?.linha.valor_liquido ?? 0) * 100);
   const aPagarAntigo = Math.max(Number(edQ.data?.linha.valor_liquido ?? 0) - creditoEd, 0);
 
+  const avisoD1 = edicao ? avisoTotalVD(janela, Number(edQ.data?.linha.valor_liquido ?? 0), total) : null;
   const tentarSalvar = () => {
     if (criar.isPending) return;
+    if (avisoD1) { toast.error(avisoD1); return; }
     if (!pendencia) {
       setTentouSalvar(false);
       criar.mutate();
@@ -714,19 +720,20 @@ export default function VendaDiretaNovo() {
       titulo={tituloTela}
       breadcrumb={[{ label: "Operação" }, { label: tituloTela }]}
       icone={ShoppingBag}
-      estado={edicao ? "Edição antes do pagamento — o cliente não muda." : "Pedido B2C por telefone ou WhatsApp, fora do Shopify."}
+      estado={edicao ? "Edição até a separação — o cliente não muda." : "Pedido B2C por telefone ou WhatsApp, fora do Shopify."}
     />
     <AbasSiteSp />
     </>
   );
 
-  if (edicao && (edQ.isLoading || edQ.isError || bloqueioEdicao)) {
+  if (edicao && (edQ.isLoading || edQ.isError || janelaQ.isLoading || janelaQ.isError || bloqueioEdicao)) {
     return (
       <PageShell>
         {cabecalho}
         <Card><CardContent className="space-y-3 py-6">
-          {edQ.isLoading ? <Loader2 className="h-5 w-5 animate-spin" />
+          {edQ.isLoading || janelaQ.isLoading ? <Loader2 className="h-5 w-5 animate-spin" />
             : edQ.isError ? <p className="text-sm text-destructive">{rawMessage(edQ.error)}</p>
+            : janelaQ.isError ? <p className="text-sm text-destructive">{rawMessage(janelaQ.error)}</p>
             : <p className="text-sm text-warning">{bloqueioEdicao}</p>}
           <Button variant="outline" asChild><Link to="/pedidos/venda-direta">Voltar para a Gestão</Link></Button>
         </CardContent></Card>
@@ -843,6 +850,15 @@ export default function VendaDiretaNovo() {
   return (
     <PageShell>
       {cabecalho}
+      {edicao && janela && edQ.data && (
+        <BlocosEdicaoVD
+          janela={janela}
+          linhaMeio={edQ.data.linha}
+          pedidoCd={{ id: edQ.data.linha.id, id_externo: edQ.data.linha.id_externo, estagio: edQ.data.estagio, nf_numero: null,
+            cancelado_em: edQ.data.cancelado_em, modal: edQ.data.modo }}
+        />
+      )}
+      {avisoD1 && <p className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm font-medium text-destructive">{avisoD1}</p>}
 
       {/* Grade em 2 colunas a partir de lg: cliente/itens à esquerda, entrega/pagamento/observação à direita */}
       <div className="grid min-w-0 gap-4 lg:grid-cols-3">
@@ -1088,7 +1104,7 @@ export default function VendaDiretaNovo() {
               {haverCobreTudo && <p className="text-muted-foreground">Pedido coberto pelo crédito — sem cobrança</p>}
             </div>
           )}
-          <RadioGroup disabled={haverCobreTudo} value={pagamento} onValueChange={(v) => setPagamento(v as typeof pagamento)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <RadioGroup disabled={haverCobreTudo || !meioLivre} value={pagamento} onValueChange={(v) => setPagamento(v as typeof pagamento)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {!edicao && socioQ.data === true && <label className="flex items-start gap-2 text-sm"><RadioGroupItem value="conta_corrente_socio" /><span>Conta Corrente Sócio</span></label>}
             <label className="flex items-start gap-2 text-sm">
               <RadioGroupItem value="pix_safra" className="mt-0.5" />
