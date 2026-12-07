@@ -14,17 +14,33 @@ export function normalizarCodigo(v: unknown): string {
 export function vazio(v: unknown) { return v == null || (typeof v === "string" && !v.trim()); }
 export function slugCabecalhoCatalogo(v: unknown): string {
   const texto = String(v ?? '').trim();
-  const n = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s*[-–—]\s*/g, ' ').replace(/\s+/g, ' ');
   return slugPorRotulo(texto) ?? texto;
 }
 /** Catalog v2 columns the team created by label only (row 4, no slug in row 3); literal headers: "Nome Comercial - Meli.", "Agrupamento Meli", "Descrição Tecnica", "Descrição Comercial". */
 export function slugPorRotulo(v: unknown): string | null {
   const n = String(v ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s*[-–—]\s*/g, ' ').replace(/[.:]+$/, '').replace(/\s+/g, ' ').trim();
+  if (/^caracteres\s*[-–—]/i.test(String(v ?? '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) return `_${n.replace(/\W+/g, '_')}`;
+  if (/^nome cor (?:shopee|shoope)(?:\s*\([^)]*\))?$/.test(n)) return 'cor_shopee';
+  if (n === 'meta descricao') return 'meta_descricao';
   if (n.startsWith('nome comercial meli')) return 'nome_comercial_ml';
   if (n === 'agrupamento meli') return 'agrupamento_meli';
   if (n === 'descricao tecnica') return 'descricao_tecnica';
   if (n === 'descricao comercial') return 'descricao_produto';
   return null;
+}
+/** Resolve machine slugs and human labels without depending on column positions. */
+export function mapearCabecalhosCatalogo(slugsBrutos: unknown[], rotulos: unknown[][]): string[] {
+  const slugs = slugsBrutos.map(slugCabecalhoCatalogo);
+  const largura = Math.max(slugs.length, ...rotulos.map(r => r.length));
+  for (let c = 0; c < largura; c++) {
+    for (const linha of rotulos) {
+      const slug = slugPorRotulo(linha[c]);
+      if (!slug) continue;
+      slugs.forEach((s, i) => { if (i !== c && s === slug) slugs[i] = `_${slug}_anterior`; });
+      slugs[c] = slug;
+    }
+  }
+  return Array.from({ length: slugs.length }, (_, i) => slugs[i] ?? '');
 }
 /** Long texts keep their line breaks (only \r\n → \n and the outer trim). */
 export const CAMPOS_TEXTO_LONGO = new Set(['descricao_tecnica']);
@@ -45,6 +61,17 @@ export function analisarNomeMeli(base: unknown, planilha: unknown, sistema: unkn
   const n = Array.from(String(planilha ?? '').trim()).length;
   const celula = analisarCelula(base, planilha, sistema, 'text');
   return n > 60 ? { ...celula, tipo: 'erro' as const, erro: `Linha ${linha}: Nome comercial Meli tem ${n} caracteres (máximo 60); o valor não foi truncado.` } : celula;
+}
+/** Only cor_shopee treats a present blank cell as a request to clear the value. */
+export function analisarCorShopee(base: unknown, planilha: unknown, sistema: unknown, linha: number) {
+  const celula = analisarCelula(base, planilha, sistema, 'text');
+  const n = Array.from(String(planilha ?? '').trim()).length;
+  if (n > 30) return { ...celula, tipo: 'erro' as const, erro: `Linha ${linha}: Nome Cor - Shopee com ${n} caracteres (máx. 30)` };
+  if (celula.valor_planilha == null) {
+    const tipo = celula.valor_base == null ? null : celula.valor_sistema == null ? 'ja_igual' as const : celula.valor_sistema === celula.valor_base ? 'mudanca' as const : 'conflito' as const;
+    return { ...celula, tipo };
+  }
+  return celula;
 }
 export type ColunaProduto = { type?: string; format?: string };
 export function tiposColunasProduto(schema: { definitions?: Record<string, { properties?: Record<string, ColunaProduto> }> }): Record<string, string> {

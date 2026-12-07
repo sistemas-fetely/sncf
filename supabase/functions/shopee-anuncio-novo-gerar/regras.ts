@@ -18,6 +18,7 @@ export const CANAL_PRECO = 'ml_classico';
 export interface CategoriaShopee { categoria_id: number; categoria_path: string }
 export interface ProdutoShopee extends Omit<ProdutoTitulo, 'categoria_path'> {
   cod_cadastro: string; codigo_externo: string | null;
+  cor_shopee?: string | null;
   descricao_produto?: string | null; descricao_tecnica?: string | null; linha: string | null;
   largura_cm: number | null; altura_cm: number | null; profundidade_cm: number | null; peso_g: number | null; medida_ref: Medida | null;
   midias: Midia[]; fotos_produto_exclusivas?: string[];
@@ -48,13 +49,14 @@ export function montarShopee(produtos: ProdutoShopee[], chaves?: Set<string>): L
     const skuPai = primeiro.cod_cadastro;
     const titulo = (multi ? nomeSemCor({ ...primeiro, categoria_path: '' }) : primeiro.nome_operacional ?? '').trim();
     const variacoes = variacoesPorFamilia(membros.map(p => ({ sku: p.sku, aba: 'Modelo', categoria_path: chave, titulo: chave, cor_nome: p.cor_nome ?? null, estampa: p.estampa ?? null, cor_ajustada: p.cor ?? null })));
+    const opcoes = new Map(membros.map(p => [p.sku, p.cor_shopee?.trim() || variacoes.get(p.sku)?.valor?.trim() || null]));
     const fotos = new Map(membros.map(p => [p.sku, selecionarFotos(p).urls]));
     const precos = new Map(membros.map(p => [p.sku, precoShopee(p)]));
     const blFamilia: string[] = [], avFamilia: string[] = [];
     if (multi) {
       const vistas = new Set<string>();
       for (const p of membros) {
-        const o = variacoes.get(p.sku)?.valor?.trim() ?? '';
+        const o = opcoes.get(p.sku) ?? '';
         if (!o) blFamilia.push(`família ${skuPai}: cor vazia na variação ${p.cod_cadastro}`);
         else if (vistas.has(o.toLocaleLowerCase('pt-BR'))) blFamilia.push(`família ${skuPai}: duas variações com a cor "${o}"`);
         vistas.add(o.toLocaleLowerCase('pt-BR'));
@@ -68,13 +70,13 @@ export function montarShopee(produtos: ProdutoShopee[], chaves?: Set<string>): L
     for (const p of membros) {
       const bl: string[] = [], av = [...avFamilia];
       const fs = fotos.get(p.sku)!, { preco, origem } = precos.get(p.sku)!;
-      const opcao = multi ? variacoes.get(p.sku)?.valor?.trim() || null : null;
+      const opcao = multi ? opcoes.get(p.sku) ?? null : null;
       const desc = descricaoMl(p).texto;
       const emb = embalagem(p);
       if (!p.categoria) bl.push(`grupo sem categoria Shopee (${p.grupo ?? 'sem grupo'})`);
       if (!titulo) bl.push('título vazio');
       else if (tamanhoTitulo(titulo) > TITULO_MAX) bl.push(`nome com ${tamanhoTitulo(titulo)} caracteres (máx. ${TITULO_MAX})`);
-      if (opcao && tamanhoTitulo(opcao) > OPCAO_MAX) bl.push(`cor "${opcao}" com ${tamanhoTitulo(opcao)} caracteres (máx. ${OPCAO_MAX})`);
+      if (opcao && tamanhoTitulo(opcao) > OPCAO_MAX) bl.push(`cor "${opcao}" com ${tamanhoTitulo(opcao)} caracteres (máx. ${OPCAO_MAX}) — preencha 'Nome Cor - Shopee' na planilha do catálogo`);
       if (tamanhoTitulo(desc) < DESCRICAO_MIN) bl.push(`descrição com menos de ${DESCRICAO_MIN} caracteres`);
       else if (tamanhoTitulo(desc) > DESCRICAO_MAX) bl.push(`descrição com mais de ${DESCRICAO_MAX} caracteres`);
       if (preco == null) bl.push('sem preço (ML Clássico ou preço da loja Shopee)');

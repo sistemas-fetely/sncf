@@ -29,6 +29,29 @@ function prod(o: Partial<ProdutoShopee> & { sku: string; cod_cadastro: string })
 const rosa = prod({ sku: "PR.RS", cod_cadastro: "02001" });
 const ouro = prod({ sku: "PR.GD", cod_cadastro: "02002", cor: "Dourado", cor_nome: "Metalic Gold", nome_operacional: "Prato Festa, Metalic Gold, 20 cm (10un.)" });
 
+Deno.test('cor Shopee sobrepõe a cor longa real, sem abreviar a regra atual', () => {
+  const texture = prod({ sku: 'PR.TX', cod_cadastro: '02003', cor_nome: 'Texture Metallic Gradient Color', nome_operacional: 'Prato Festa, Texture Metallic Gradient Color, 20 cm (10un.)' });
+  const antes = montarShopee([rosa,texture]).find(l => l.sku === texture.sku)!;
+  assertEquals(antes.opcao,'Texture Metallic Gradient Color');
+  assert(antes.bloqueios.some(b => b.includes('31 caracteres') && b.includes("— preencha 'Nome Cor - Shopee' na planilha do catálogo")));
+  const depois = montarShopee([rosa,{ ...texture,cor_shopee:'Texture Metallic Gradient' }]).find(l => l.sku === texture.sku)!;
+  assertEquals(depois.opcao,'Texture Metallic Gradient');
+  assertEquals(depois.bloqueios,[]);
+  assertEquals(depois.valores.get('et_title_option_for_variation_1'),'Texture Metallic Gradient');
+  for (const cor_shopee of [null,'','  ']) assertEquals(montarShopee([rosa,{ ...texture,cor_shopee }]).find(l => l.sku === texture.sku)!.opcao,antes.opcao);
+});
+Deno.test('duplicidade usa o valor final da cor Shopee e bloqueia toda a família', () => {
+  const ls = montarShopee([rosa,{ ...ouro,cor_shopee:' rosa ' }]);
+  for (const l of ls) assert(l.bloqueios.some(b => b.includes('duas variações com a cor')));
+  assertEquals(montarShopee([{ ...rosa,cor_shopee:'Pink' },{ ...ouro,cor_shopee:'Gold' }]).map(l => l.bloqueios),[[],[]]);
+});
+Deno.test('limite 30 vale sobre a opção final; produto simples não ganha variação', () => {
+  const ls = montarShopee([rosa,{ ...ouro,cor_shopee:'x'.repeat(31) }]);
+  assert(ls.find(l => l.sku === ouro.sku)!.bloqueios.some(b => b.includes('31 caracteres') && b.includes('Nome Cor - Shopee')));
+  assertEquals(montarShopee([rosa,{ ...ouro,cor_shopee:'x'.repeat(30) }]).map(l => l.bloqueios),[[],[]]);
+  assertEquals(montarShopee([{ ...rosa,cor_shopee:'Pink' }])[0].opcao,null);
+});
+
 Deno.test("linha simples: sem campos de variação, título completo, Correios Ligado e fiscal vazio", () => {
   const [l] = montarShopee([rosa]);
   assertEquals(l.bloqueios, []);

@@ -12,7 +12,7 @@ import { camposDaLeitura, mapearLotes, ultimaLinhaComValor } from "../_shared/ca
 import { resolverLeituraConteudo } from "../_shared/catalogo-planilha/referencia.ts";
 import { ABA_CODIGOS, classificarPropostas, type Cartorio, type LinhaCatalogoNova, type LinhaCodigos } from "../_shared/catalogo-planilha/nascimento.ts";
 import { analisarCelulaLoja, type LojaDim } from "../_shared/catalogo-planilha/lojas.ts";
-import { analisarCelula, analisarNomeMeli, analisarAgrupamentoMeli, slugPorRotulo, CAMPOS_TEXTO_LONGO, TIPO_TEXTO_LONGO, TIPO_TEXTO_INTEGRAL, slugCabecalhoCatalogo, colunasNaoComparadas, linhaSoNascimento, donoCampo, normalizarCodigo, somenteLeitura, tiposColunasProduto, validarSlugs, vazio, type CampoCatalogo } from "../_shared/catalogo-planilha/comparacao.ts";
+import { analisarCelula, analisarCorShopee, analisarNomeMeli, analisarAgrupamentoMeli, mapearCabecalhosCatalogo, CAMPOS_TEXTO_LONGO, TIPO_TEXTO_LONGO, TIPO_TEXTO_INTEGRAL, colunasNaoComparadas, linhaSoNascimento, donoCampo, normalizarCodigo, somenteLeitura, tiposColunasProduto, validarSlugs, vazio, type CampoCatalogo } from "../_shared/catalogo-planilha/comparacao.ts";
 
 const Body = z.object({ acao: z.enum(["ler", "testar"]).default("ler"), reprocessar: z.boolean().default(false), arquivo_teste: z.string().regex(/^testes\/[\w./-]+\.xlsx$/).optional(), aba: z.string().min(1).max(100).optional(), cenario_teste: z.record(z.record(z.unknown())).optional() }).strict();
 const ERRO_INTERROMPIDA = "Leitura interrompida antes de concluir (limite do servidor). Rode de novo.";
@@ -132,19 +132,11 @@ Deno.serve(async req => {
     const cabecalho = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null, range: { s: { r: 2, c: area.s.c }, e: { r: 2, c: area.e.c } } })[0] ?? [];
     let ultimaColuna = cabecalho.length - 1;
     while (ultimaColuna >= 0 && String(cabecalho[ultimaColuna] ?? "").trim() === "") ultimaColuna--;
-    const slugs = cabecalho.slice(0, ultimaColuna + 1).map(slugCabecalhoCatalogo);
     // Human label may live in row 2 (legacy) or row 4 (v2), with machine slug in row 3.
     // Columns created by label only (v2: Nome Comercial - Meli., Agrupamento Meli, Descrição Tecnica, Descrição Comercial)
     // win over an older slug column of the same field, which is then read as ignored ("_" prefix).
-    for (let c = 0; c <= area.e.c - area.s.c; c++) {
-      for (const r of [1, 3]) {
-        const slug = slugPorRotulo(ws[XLSX.utils.encode_cell({ r, c: area.s.c + c })]?.v);
-        if (!slug) continue;
-        slugs.forEach((s, i) => { if (i !== c && s === slug) slugs[i] = `_${slug}_anterior`; });
-        slugs[c] = slug;
-      }
-    }
-    for (let c = 0; c < slugs.length; c++) slugs[c] ??= '';
+    const rotulos = [1, 3].map(r => Array.from({ length: area.e.c - area.s.c + 1 }, (_, c) => ws[XLSX.utils.encode_cell({ r, c: area.s.c + c })]?.v));
+    const slugs = mapearCabecalhosCatalogo(cabecalho.slice(0, ultimaColuna + 1), rotulos);
     const donos = slugs.map((_, c) => ws[XLSX.utils.encode_cell({r: 0, c: area.s.c + c})]?.v);
     // v2: the "Códigos e EAN" sheet owns the code↔EAN pair and the inner; without it the v1 behaviour stays intact.
     const wsCodigos = wb.Sheets[ABA_CODIGOS];
@@ -206,13 +198,14 @@ Deno.serve(async req => {
       if (!produto) { mudancas.push({ cod_cadastro: linha.cod || `(linha ${linha.linha})`, campo: "cod_cadastro", dono: "operacoes", tipo: "sem_cadastro", erro: "Código não existe no SNCF; encaminhar à Importação de PI." }); continue; }
       const fiscais: Record<string, unknown>[] = [];
       for (const campo of campos) {
-        if ((linhasCodigos && campo.campo === "inner_qtd") || somenteLeitura(campo.campo) || !campo.importavel_planilha || vazio(linha.valores[campo.campo])) continue;
+        if ((linhasCodigos && campo.campo === "inner_qtd") || somenteLeitura(campo.campo) || !campo.importavel_planilha || (campo.campo !== 'cor_shopee' && vazio(linha.valores[campo.campo]))) continue;
         const key = `${linha.cod}|${campo.campo}`;
         const fake = body.cenario_teste?.[key];
         const sistema = fake && "sistema" in fake ? fake.sistema : produto[campo.campo];
         const base = fake && "base" in fake ? fake.base : bases.has(key) ? bases.get(key) : sistema;
         const tipoColuna = campo.campo === 'descricao_produto' ? TIPO_TEXTO_INTEGRAL : CAMPOS_TEXTO_LONGO.has(campo.campo) ? TIPO_TEXTO_LONGO : tiposProduto[campo.campo] ?? "text";
         const celula = campo.campo === 'nome_comercial_ml' ? analisarNomeMeli(base, linha.valores[campo.campo], sistema, linha.linha)
+          : campo.campo === 'cor_shopee' ? analisarCorShopee(base, linha.valores[campo.campo], sistema, linha.linha)
           : campo.campo === 'agrupamento_meli' ? analisarAgrupamentoMeli(base, linha.valores[campo.campo], sistema, linha.linha)
           : analisarCelula(base, linha.valores[campo.campo], sistema, tipoColuna);
         if (celula.tipo === "erro") {

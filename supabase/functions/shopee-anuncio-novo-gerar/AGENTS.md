@@ -1,3 +1,4 @@
 - Shopee creation sheet is filled only here: `modelo.ts` maps columns by the row-1 technical key (never position), keeps rows 1–6 and every other ZIP part, writes data from row 7; `regras.ts` (tested) holds every line rule and blocks instead of inventing values.
 - Family, variation, photo, description and packaging rules are shared with the ML generator through `_shared/ml/*` (the ML function's files re-export them), so both marketplaces never diverge.
 - Category comes only from `shopee_categoria_map` by product group; phase gating only from `produto_fase_sncf_dim.shopee_anuncio`; "já gerado" comes from `shopee_anuncio_novo_geracao.itens[].sku_interno`.
+- Apply cor_shopee overrides only after the shared family variation resolver; check duplicates and length on the final option, because Shopee-specific labels must never change ML's variation rules.

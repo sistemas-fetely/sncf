@@ -3,7 +3,7 @@
 // (ativos, fora kits, fase com shopee_anuncio ativo/pausado) com bloqueios e "já gerado". acao=gerar: recalcula
 // tudo no servidor, recusa linha bloqueada, preenche a aba Modelo da linha 7 em diante (linhas 1–6 intactas) e
 // grava a trilha shopee_anuncio_novo_geracao (modelo_hash UNIQUE = cada modelo gera uma vez).
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { exigirAcao } from "../_shared/permissao-acao.ts";
@@ -23,28 +23,32 @@ function b64(u: Uint8Array) { let s = ""; for (let i = 0; i < u.length; i += 0x8
 function deB64(s: string) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
 async function sha256(u: Uint8Array) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(u).buffer))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
 
-// deno-lint-ignore no-explicit-any
-type Sb = any;
-async function todos<T>(q: () => Sb, ordem: string): Promise<T[]> {
+type Sb = SupabaseClient;
+type RespostaConsulta = { data: unknown[] | null; error: { message: string } | null };
+type Consulta = PromiseLike<RespostaConsulta> & {
+  order(coluna: string): Consulta;
+  range(de: number, ate: number): PromiseLike<RespostaConsulta>;
+};
+async function todos<T>(q: () => Consulta, ordem: string): Promise<T[]> {
   const out: T[] = [];
   for (let de = 0; ; de += 1000) {
     const { data, error } = await q().order(ordem).range(de, de + 999);
     if (error) throw new Error(error.message);
-    out.push(...(data ?? []));
+    out.push(...((data ?? []) as unknown as T[]));
     if (!data || data.length < 1000) return out;
   }
 }
-async function emBlocos<T>(chaves: string[], q: (b: string[]) => Sb, rotulo: string): Promise<T[]> {
+async function emBlocos<T>(chaves: string[], q: (b: string[]) => Consulta, rotulo: string): Promise<T[]> {
   const out: T[] = [];
   for (let i = 0; i < chaves.length; i += 200) {
     const { data, error } = await q(chaves.slice(i, i + 200));
     if (error) throw new Error(`${rotulo}: ${error.message}`);
-    out.push(...(data ?? []));
+    out.push(...((data ?? []) as unknown as T[]));
   }
   return out;
 }
 
-interface Base { sku: string; codigo_externo: string | null; cod_cadastro: string; grupo: string | null; nome_operacional: string | null; nome_comercial: string | null; nome_comercial_ml: string | null; agrupamento_meli: boolean | null; colecao: string | null; linha: string | null; cor: string | null; cor_nome: string | null; estampa: string | null; descricao_produto: string | null; descricao_tecnica: string | null; qtd_kit: number | null; tamanho_numero: string | null; largura_cm: number | null; altura_cm: number | null; profundidade_cm: number | null; peso_g: number | null; fase_sncf: string | null }
+interface Base { sku: string; codigo_externo: string | null; cod_cadastro: string; grupo: string | null; nome_operacional: string | null; nome_comercial: string | null; nome_comercial_ml: string | null; agrupamento_meli: boolean | null; colecao: string | null; linha: string | null; cor: string | null; cor_nome: string | null; cor_shopee: string | null; estampa: string | null; descricao_produto: string | null; descricao_tecnica: string | null; qtd_kit: number | null; tamanho_numero: string | null; largura_cm: number | null; altura_cm: number | null; profundidade_cm: number | null; peso_g: number | null; fase_sncf: string | null }
 
 async function carregar(sb: Sb) {
   const [categorias, fases, kits, refs, geracoes] = await Promise.all([
@@ -57,7 +61,7 @@ async function carregar(sb: Sb) {
   const fasesOk = fases.filter(f => f.shopee_anuncio === "ativo" || f.shopee_anuncio === "pausado");
   if (!fasesOk.length) return { produtos: [] as ProdutoShopee[], base: new Map<string, Base>(), jaGerado: new Map<string, string>() };
   const kit = new Set(kits.map(k => k.sku));
-  const bases = (await todos<Base>(() => sb.from("sncf_produtos").select("sku,codigo_externo,cod_cadastro,grupo,nome_operacional,nome_comercial,nome_comercial_ml,agrupamento_meli,colecao,linha,cor,cor_nome,estampa,descricao_produto,descricao_tecnica,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g,fase_sncf").eq("ativo", true).in("fase_sncf", fasesOk.map(f => f.slug)), "sku")).filter(p => !kit.has(p.sku) && p.cod_cadastro);
+  const bases = (await todos<Base>(() => sb.from("sncf_produtos").select("sku,codigo_externo,cod_cadastro,grupo,nome_operacional,nome_comercial,nome_comercial_ml,agrupamento_meli,colecao,linha,cor,cor_nome,cor_shopee,estampa,descricao_produto,descricao_tecnica,qtd_kit,tamanho_numero,largura_cm,altura_cm,profundidade_cm,peso_g,fase_sncf").eq("ativo", true).in("fase_sncf", fasesOk.map(f => f.slug)), "sku")).filter(p => !kit.has(p.sku) && p.cod_cadastro);
   const skus = bases.map(p => p.sku);
   const [precos, manuais, estoques, retidos, midias, pares] = await Promise.all([
     emBlocos<{ sku: string; canais: Record<string, number | null> | null }>(skus, b => sb.from("vw_preco_canal").select("sku,canais").in("sku", b), "vw_preco_canal"),

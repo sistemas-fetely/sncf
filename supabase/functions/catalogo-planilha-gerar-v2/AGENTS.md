@@ -1,0 +1,1 @@
+- Keep export columns and XLSX construction in tested modelo.ts; count columns use LEN of the preceding editable cell with cached numeric values, because tests must exercise the actual writer without invoking authentication or reading production data.

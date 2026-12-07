@@ -106309,6 +106309,7 @@ export type Database = {
           colecao: string | null
           cor: string | null
           cor_nome: string | null
+          cor_shopee: string | null
           curvavel_embalagem: boolean
           departamento: string | null
           descricao_colecao: string | null
@@ -106375,6 +106376,7 @@ export type Database = {
           colecao?: string | null
           cor?: string | null
           cor_nome?: string | null
+          cor_shopee?: string | null
           curvavel_embalagem?: boolean
           departamento?: string | null
           descricao_colecao?: string | null
@@ -106434,6 +106436,7 @@ export type Database = {
           colecao?: string | null
           cor?: string | null
           cor_nome?: string | null
+          cor_shopee?: string | null
           curvavel_embalagem?: boolean
           departamento?: string | null
           descricao_colecao?: string | null

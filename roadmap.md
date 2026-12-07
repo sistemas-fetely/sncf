@@ -393,3 +393,9 @@
 - [x] Gestão por sistema na tela Kits, seleção por célula, lote, progresso e invalidação.
 - [x] Agendar leitura diária Shopify sem modificar serviços externos.
 - [x] Testes, prévia sem gravação, typecheck/lint e verificação da tela; não publicar.
+
+# Catálogo v2 — Cor Shopee
+- [x] Campo local e aplicação de null por migração 0214, conferidos no banco e em teste PostgreSQL isolado.
+- [x] Leitura por cabeçalho, auxiliares ignoradas e exportação com fórmulas LEN na nova ordem; XLSX reaberto no teste.
+- [x] Opção Shopee final, validações e regressão ML; 83 testes Deno e 80 Vitest aprovados.
+- [x] Checagens e deploy das três edges; autenticação recusou sessões inválidas; sem publicação do front nem gravação externa. Planilha real do SharePoint não foi reprocessada.
