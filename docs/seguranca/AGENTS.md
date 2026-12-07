@@ -1,0 +1,1 @@
+- Security-map proposals are staged in `seguranca_mapa_proposta` (deduced from code by `docs/seguranca/analisa.py`); rows reach `leitura_tabela_tela`/`escrita_tabela_tela`/`storage_bucket_tela` only via the reviewed `docs/seguranca/fase1-ligar-financeiro.sql`, because any live-map row locks the table immediately.
