@@ -5,6 +5,7 @@ import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { Eye, EyeOff, Loader2, RefreshCw, CheckCircle2, XCircle, AlertCircle, Plug } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { formatError } from "@/lib/format-error";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,7 +80,7 @@ export function AbaBraspress() {
       toast.success("Credenciais salvas");
       qc.invalidateQueries({ queryKey: ["integracoes-config", "braspress"] });
     } catch (e: any) {
-      toast.error(e?.message ?? String(e));
+      toast.error(formatError(e));
     } finally { setSalvando(false); }
   };
 
@@ -90,7 +91,7 @@ export function AbaBraspress() {
       if (error) throw error;
       setTeste({ ok: !!data?.ok, mensagem: data?.mensagem ?? data?.erro ?? "sem resposta" });
     } catch (e: any) {
-      setTeste({ ok: false, mensagem: e?.message ?? String(e) });
+      setTeste({ ok: false, mensagem: formatError(e) });
     } finally { setTestando(false); }
   };
 
@@ -103,7 +104,7 @@ export function AbaBraspress() {
       else if (data?.ok) toast.success(`Sincronizado: ${data.atualizados ?? 0} atualizados, ${data.criados ?? 0} criados`);
       else toast.error(`Sincronização com ${data?.erros ?? "?"} erro(s)`);
     } catch (e: any) {
-      toast.error(e?.message ?? String(e));
+      toast.error(formatError(e));
     } finally {
       setSincronizando(false);
       qc.invalidateQueries({ queryKey: ["integracao-saude"] });
