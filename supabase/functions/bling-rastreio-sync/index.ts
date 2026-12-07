@@ -26,6 +26,7 @@ import {
   codigoHistorico,
   devolucaoSubstitutaElegivel,
   lerRastreiosNf,
+  selecionarNfTransferencia,
   type FonteEtiqueta,
 } from "./etiqueta.ts";
 
@@ -280,6 +281,37 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 2d. Fonte nf_transferencia: transferência interna (canal 'interno') em
+    //     transporte via Correios SEM pedido de venda no Bling (fora das fontes
+    //     de pedido_remessa). O rastreio vem da NF (transporte.volumes -> objeto).
+    let consultaInternos = supabase
+      .from("pedidos")
+      .select("id")
+      .eq("canal", "interno")
+      .eq("estagio", "em_transporte")
+      .in("transportadora_id", correiosIds);
+    if (pedidoIdFiltro) consultaInternos = consultaInternos.eq("id", pedidoIdFiltro);
+    const { data: internos, error: errInternos } = await consultaInternos;
+    if (errInternos) throw new Error(`erro ao buscar transferências sem venda: ${errInternos.message}`);
+    const pedidosComVenda = new Set(fontes.map((f) => f.pedido_id));
+    const idsInternosSemVenda = (internos ?? [])
+      .map((p: { id: string }) => String(p.id))
+      .filter((id: string) => !pedidosComVenda.has(id));
+    let nfTransferenciaPorPedido = new Map<string, string>();
+    if (idsInternosSemVenda.length > 0) {
+      const { data: nfsTrs, error: errNfsTrs } = await supabase
+        .from("nfs_emitidas")
+        .select("id, pedido_venda_id, bling_id, situacao, substituida_por_nf_id, anulada_por_devolucao_em, autorizada_em")
+        .in("pedido_venda_id", idsInternosSemVenda)
+        .eq("situacao", "autorizada")
+        .is("anulada_por_devolucao_em", null)
+        .is("substituida_por_nf_id", null)
+        .not("bling_id", "is", null);
+      if (errNfsTrs) throw new Error(`erro ao buscar NFs de transferência: ${errNfsTrs.message}`);
+      nfTransferenciaPorPedido = selecionarNfTransferencia(idsInternosSemVenda, pedidosComVenda, nfsTrs ?? []);
+    }
+    const candidatos_nf_transferencia = nfTransferenciaPorPedido.size;
+
     // Agrupa pedidos de venda por pedido. NF substituta tem prioridade exclusiva:
     // o id da venda original nunca é consultado para esse pedido.
     const porPedido = new Map<string, string[]>();
@@ -291,6 +323,9 @@ Deno.serve(async (req) => {
       porPedido.set(f.pedido_id, lista);
     }
     for (const pedidoId of nfSubstitutaPorPedido.keys()) {
+      if (!porPedido.has(pedidoId)) porPedido.set(pedidoId, []);
+    }
+    for (const pedidoId of nfTransferenciaPorPedido.keys()) {
       if (!porPedido.has(pedidoId)) porPedido.set(pedidoId, []);
     }
 
@@ -333,8 +368,9 @@ Deno.serve(async (req) => {
         if (errP) throw new Error(`erro ao checar CD dos pedidos: ${errP.message}`);
         for (const p of ps ?? []) {
           // A etiqueta da NF substituta pertence à própria NF; a exceção da Mesa
-          // SP vale somente para a busca antiga pelo pedido de venda.
-          if (!nfSubstitutaPorPedido.has(String(p.id)) && p.origem_centro_id && cdsSp.has(String(p.origem_centro_id)) && porPedido.delete(String(p.id))) {
+          // SP vale somente para a fonte venda (busca pelo pedido de venda);
+          // nf_substituta e nf_transferencia nunca são puladas.
+          if (!nfSubstitutaPorPedido.has(String(p.id)) && !nfTransferenciaPorPedido.has(String(p.id)) && p.origem_centro_id && cdsSp.has(String(p.origem_centro_id)) && porPedido.delete(String(p.id))) {
             pulado_mesa_sp++;
           }
         }
@@ -438,6 +474,7 @@ Deno.serve(async (req) => {
         JSON.stringify({
           ok: true,
           candidatos: pedidoIds.length,
+          candidatos_nf_transferencia,
           fora_da_janela,
           pulado_mesa_sp,
           processados: 0,
@@ -473,8 +510,11 @@ Deno.serve(async (req) => {
 
     for (const [pedidoId, blingIds] of pendentes) {
       const nfSubstituta = nfSubstitutaPorPedido.get(pedidoId);
+      const nfTransferencia = nfTransferenciaPorPedido.get(pedidoId);
       const fontesEtiqueta: FonteEtiqueta[] = nfSubstituta
         ? [{ tipo: "nf_substituta", id: nfSubstituta.blingId }]
+        : nfTransferencia
+        ? [{ tipo: "nf_transferencia", id: nfTransferencia }]
         : blingIds.map((id) => ({ tipo: "venda", id }));
 
       for (const fonte of fontesEtiqueta) {
@@ -482,13 +522,13 @@ Deno.serve(async (req) => {
         const base = {
           pedido_id: pedidoId,
           bling_pedido_id: fonte.tipo === "venda" ? blingId : null,
-          bling_nf_id: fonte.tipo === "nf_substituta" ? blingId : null,
+          bling_nf_id: fonte.tipo !== "venda" ? blingId : null,
         };
         const registrarResultado = (resultado: Resultado["resultado"], codigo: string | null, detalhe: string | null) => {
           resultados.push({ ...base, resultado, codigo, detalhe });
         };
 
-        if (fonte.tipo === "nf_substituta") {
+        if (fonte.tipo === "nf_substituta" || fonte.tipo === "nf_transferencia") {
           try {
             const rastreiosNf = await lerRastreiosNf(blingId, getBling);
             if (rastreiosNf.length === 0) {
@@ -509,7 +549,7 @@ Deno.serve(async (req) => {
                 p_pedido_id: pedidoId,
                 p_codigo_rastreio: codigo,
                 p_servico: rastreio.servico,
-                p_origem: "bling_etiqueta",
+                p_origem: fonte.tipo === "nf_transferencia" ? "bling_nf" : "bling_etiqueta",
               });
               if (errRpc) throw new Error(`fn_registrar_rastreio_pedido: ${errRpc.message}`);
               registrarResultado("registrado", codigo, rastreio.servico);
@@ -585,6 +625,7 @@ Deno.serve(async (req) => {
     const resumo = {
       ok: true,
       candidatos: pedidoIds.length,
+      candidatos_nf_transferencia,
       ja_resolvidos: jaResolvidos.size,
       fora_da_janela,
       pulado_mesa_sp,

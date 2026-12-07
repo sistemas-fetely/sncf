@@ -4,6 +4,7 @@ import {
   codigoHistorico,
   devolucaoSubstitutaElegivel,
   lerRastreiosNf,
+  selecionarNfTransferencia,
 } from "./etiqueta.ts";
 
 Deno.test("NF substituta lê a NF e seu objeto, nunca o pedido de venda antigo", async () => {
@@ -45,4 +46,20 @@ Deno.test("código histórico do SHP-1423 é bloqueado; código novo passa", () 
   const historicos = new Set(["AP595844710BR"]);
   assertEquals(codigoHistorico("AP595844710BR", historicos), true);
   assertEquals(codigoHistorico("AB123456789BR", historicos), false);
+});
+
+Deno.test("TRS sem pedido de venda usa a NF viva; com venda ou NF morta fica fora", () => {
+  const viva = { situacao: "autorizada", substituida_por_nf_id: null, anulada_por_devolucao_em: null };
+  const r = selecionarNfTransferencia(
+    ["trs66", "trs15", "trsSub", "trsSemBling"],
+    new Set(["trs15"]),
+    [
+      { ...viva, id: "n1", pedido_venda_id: "trs66", bling_id: 27575203770 },
+      { ...viva, id: "n2", pedido_venda_id: "trs15", bling_id: 1 },
+      { ...viva, id: "n3", pedido_venda_id: "trsSub", bling_id: 2, substituida_por_nf_id: "n9" },
+      { ...viva, id: "n4", pedido_venda_id: "trsSemBling", bling_id: null },
+      { ...viva, id: "n5", pedido_venda_id: "outro", bling_id: 3 },
+    ],
+  );
+  assertEquals([...r], [["trs66", "27575203770"]]);
 });

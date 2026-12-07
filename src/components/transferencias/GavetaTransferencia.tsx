@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { BotaoGuardado } from "@/components/acesso/BotaoGuardado";
 import { SeloEstagioTransferencia } from "@/components/transferencias/SeloEstagioTransferencia";
+import { RastreioTransferencia } from "@/components/transferencias/RastreioTransferencia";
 import { TimelineTransferencia } from "@/components/transferencias/TimelineTransferencia";
 import { destinoDetalheTransferencia } from "@/components/transferencias/painelRegras";
 import { MiniaturaProduto } from "@/components/estoque/MiniaturaProduto";
@@ -42,8 +43,15 @@ export function GavetaTransferencia({ pedidoId, onClose, onReceber, recebimento 
     queryFn: async () => {
       const { data: v, error: e1 } = await (supabase as any).from("v_transferencias_internas").select("*").eq("id", pedidoId).maybeSingle();
       if (e1) throw e1;
-      const { data: ped, error: e0 } = await (supabase as any).from("pedidos").select("observacao_pedido").eq("id", pedidoId).maybeSingle();
+      const { data: ped, error: e0 } = await (supabase as any).from("pedidos").select("observacao_pedido, transportadora_id").eq("id", pedidoId).maybeSingle();
       if (e0) throw e0;
+      let ehCorreios = false;
+      if (ped?.transportadora_id) {
+        const { data: tr, error: eT } = await (supabase as any).from("parceiros_comerciais")
+          .select("nome_fantasia, razao_social").eq("id", ped.transportadora_id).maybeSingle();
+        if (eT) throw eT;
+        ehCorreios = /correio/i.test(`${tr?.nome_fantasia ?? ""} ${tr?.razao_social ?? ""}`);
+      }
       const { data: nfs, error: e2 } = await (supabase as any).from("nfs_emitidas")
         .select("numero,serie,chave_acesso,data_emissao,situacao,pdf_url,xml_url,substituida_por_nf_id")
         .eq("pedido_venda_id", pedidoId).order("data_emissao", { ascending: false });
@@ -76,7 +84,7 @@ export function GavetaTransferencia({ pedidoId, onClose, onReceber, recebimento 
         if (e6) throw e6;
         caixas = xe?.quantidade_volumes != null ? Number(xe.quantidade_volumes) : null;
       }
-      return { v, rotulos, caixas, obs: ped?.observacao_pedido as string | null, nf, itens: itens.map((i) => ({ ...i, prod: prods.get(i.sku) ?? null })) };
+      return { v, ehCorreios, rotulos, caixas, obs: ped?.observacao_pedido as string | null, nf, itens: itens.map((i) => ({ ...i, prod: prods.get(i.sku) ?? null })) };
     },
   });
   const d = q.data;
@@ -126,6 +134,8 @@ export function GavetaTransferencia({ pedidoId, onClose, onReceber, recebimento 
                 {recebimento && <Campo rotulo="Recebido em">{fmtData(recebimento.data_recebimento)}</Campo>}
               </div>
             </section>
+
+            {pedidoId && <RastreioTransferencia pedidoId={pedidoId} ehCorreios={d.ehCorreios} />}
 
             <section className="space-y-2 rounded-md border p-3">
               <h4 className="text-sm font-medium">Nota fiscal</h4>
