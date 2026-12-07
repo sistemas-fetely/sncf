@@ -236,24 +236,22 @@ Deno.serve(async (req) => {
         }
 
         const sc = scPromise ? await scPromise : null;
-        const opcoes: unknown[] = [];
-        for (const { modo } of modosValidos) {
+        const opcoes = (await Promise.all(modosValidos.map(async ({ modo }) => {
           const postal = postalPorModo.get(modo);
           const cotacao = postal ? cotacoesCorreios.find((c) => c.codigo === postal.codigo_servico || c.modo === modo || c.servico_dim === postal.servico || c.servico === postal.rotulo) : null;
-          if (postal?.expresso && (!cotacao_id || cotacao?.preco == null || Number(cotacao.preco) <= 0 || cotacao.erro)) continue;
+          if (postal?.expresso && (!cotacao_id || cotacao?.preco == null || Number(cotacao.preco) <= 0 || cotacao.erro)) return null;
           const { data, error } = await supabase.rpc("fn_vd_calcular", {
             p_cliente: body.cliente ?? {},
             p_itens: itens,
             p_entrega: { modo, centro_codigo: centroOrigem, cotacao_id, endereco, beneficio: body.beneficio ?? null, transportadora_id: body.transportadora_id ?? null },
           });
-          if (error) { opcoes.push({ modo, ok: false, erro: error.message }); continue; }
+          if (error) return { modo, ok: false, erro: error.message };
           const d: any = data ?? {};
           const frete = d.endereco_entrega?.frete;
           if (postal?.expresso && (frete?.gratis === true || !(Number(d.frete_cobrado) > 0))) {
-            opcoes.push({ modo, ok: false, erro: "Serviço expresso exige frete cobrado, nunca grátis." });
-            continue;
+            return { modo, ok: false, erro: "Serviço expresso exige frete cobrado, nunca grátis." };
           }
-          opcoes.push({
+          return {
             modo, ok: true,
             valor_itens: d.valor_itens, desconto_pedido: d.desconto_pedido,
             frete_cobrado: d.frete_cobrado, valor_total: d.valor_total,
@@ -265,8 +263,8 @@ Deno.serve(async (req) => {
               "SITE-SP": cotacao?.data_prevista ?? frete?.data_prevista ?? null,
               "XPM-SC": sc.cotacoes.find((c) => c.codigo === postal.codigo_servico && !c.erro)?.data_prevista ?? null,
             } } : {}),
-          });
-        }
+          };
+        }))).filter((opcao) => opcao !== null);
         return jsonResponse(200, { ok: true, cotacao_id, valida_ate, correios_erro, opcoes,
           ...(sc ? { sc: { cobre: sc.cobre, erro: sc.erro } } : {}) });
       }

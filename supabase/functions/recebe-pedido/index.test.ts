@@ -95,11 +95,26 @@ for (const centro of ["SITE-SP", "FET-SP-SR"]) {
       expect(response.status).toBe(200);
       const data = await response.json();
       expect(data.opcoes.map((o: { modo: string }) => o.modo)).toEqual(cep ? ["retirada", "sedex", "pac", "frete_fetely"] : ["retirada"]);
-      expect(calls.every(c => c.name === "fn_vd_calcular" && (c.args.p_entrega as Row).centro_codigo === centro)).toBe(true);
+      expect(calls.filter(c => c.name === "fn_vd_calcular").every(c => (c.args.p_entrega as Row).centro_codigo === centro)).toBe(true);
       expect(quotes.length).toBe(cep ? 1 : 0);
     });
   }
 }
+
+test("modalidades calculam em paralelo sem mudar a ordem das opções", async () => {
+  let ativas = 0;
+  let maximo = 0;
+  const { invoke } = await handlerFor({ rpc: async () => {
+    ativas += 1;
+    maximo = Math.max(maximo, ativas);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    ativas -= 1;
+    return { data: { valor_itens: 15, frete_cobrado: 0, valor_total: 15 }, error: null };
+  } });
+  const data = await (await invoke({ tipo: "balcao_calcular", endereco: { cep: "01139000" }, itens: [{ sku: "CL-EH-SAC-15-HAL", quantidade: 1 }] })).json();
+  expect(maximo).toBeGreaterThan(1);
+  expect(data.opcoes.map((o: Row) => o.modo)).toEqual(["retirada", "sedex", "pac", "frete_fetely"]);
+});
 
 test("EVENTO-SP oferece só balcao com ou sem CEP e nunca cota Correios", async () => {
   for (const cep of ["01139000", ""]) {
@@ -284,7 +299,7 @@ test("Balcão SP oferece expressos cotados na ordem da dimensão e devolve data 
   expect(data.opcoes.filter((o: Row) => services.some(s => s.modo === o.modo)).every((o: Row) => o.data_prevista === "2026-12-02")).toBe(true);
   expect(data.opcoes.filter((o: Row) => ["sedex_hoje", "sedex10", "sedex12"].includes(String(o.modo))).map((o: Row) => [o.frete_cobrado, o.gratis])).toEqual([[38, false], [38, false], [38, false]]);
   expect(quotes[0].servicos).toEqual(["03204", "03158", "03140", "03220", "03298"]);
-  expect(calls).toHaveLength(7);
+  expect(calls.filter(c => c.name === "fn_vd_calcular")).toHaveLength(7);
 });
 
 test("balcao_calcular não devolve sedex_hoje quando oferece_venda=false nem pede sua cotação", async () => {
@@ -306,7 +321,7 @@ for (const modo of ["sedex_hoje", "sedex10", "sedex12"]) {
       const { invoke, calls } = await handlerFor({ internal: async () => Response.json({ ok: true, cotacao_id: "cotacao", cotacoes: [{ modo, ...cotacao }] }) });
       const data = await (await invoke({ tipo: "balcao_calcular", endereco: { cep: "01310100" } })).json();
       expect(data.opcoes.some((o: Row) => o.modo === modo)).toBe(false);
-      expect(calls.some(c => (c.args.p_entrega as Row).modo === modo)).toBe(false);
+      expect(calls.some(c => c.name === "fn_vd_calcular" && (c.args.p_entrega as Row).modo === modo)).toBe(false);
     }
   });
   test(`${modo} nunca é oferecido grátis`, async () => {
