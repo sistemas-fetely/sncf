@@ -6,6 +6,7 @@ import { z } from 'npm:zod@3';
 import { BlingHttpError, ensureFreshToken, makeBlingClient } from '../_shared/bling/bling-client.ts';
 import { exigirAcao } from '../_shared/permissao-acao.ts';
 import { documentosAbertosBling } from './documentos.ts';
+import { clienteComLimite, eLimiteBling } from './limite.ts';
 import { avaliarDuplicado, documentoApontaParaCard, norm, planejarProduto, type CardBase, type DocumentoRef, type PlanoProduto, type ProdutoBase } from './regras.ts';
 
 const schema = z.object({
@@ -16,7 +17,7 @@ const schema = z.object({
   if (!v.dry_run && !v.cards?.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Confirme os cards mostrados na prévia.' });
 });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-const msg = (e: unknown) => e instanceof BlingHttpError ? `Bling ${e.status}: ${e.corpo.slice(0, 400)}` : e instanceof Error ? e.message : String(e);
+const msg = (e: unknown) => eLimiteBling(e) ? 'Limite do Bling — tente de novo.' : e instanceof BlingHttpError ? `Bling ${e.status}: ${e.corpo.slice(0, 400)}` : e instanceof Error ? e.message : String(e);
 
 // deno-lint-ignore no-explicit-any
 async function todas(query: (de: number) => any) {
@@ -73,22 +74,16 @@ Deno.serve(async (req) => {
       return planejarProduto(produto, cards, canonicoPorSku.get(norm(produto.codigo_externo)) ?? null);
     });
     const duplicados = planos.flatMap((p) => p.duplicados);
-    if (!duplicados.length) return json({ ok: true, dry_run: dryRun, resumo: { produtos: cods.length, cards: 0, inativaria: 0, inativados: 0, bloqueados: 0, ja_inativos: 0, erros: 0 }, itens: planos.map((p) => ({ cod_cadastro: p.produto.cod_cadastro, sku: p.produto.sku, nome_comercial: p.produto.nome_comercial, oficial: p.oficial, duplicados: [] })) });
+    if (!duplicados.length) return json({ ok: true, dry_run: dryRun, resumo: { produtos: cods.length, cards: 0, inativaria: 0, inativados: 0, bloqueados: 0, ja_inativos: 0, erros: 0 }, itens: planos.map((p) => ({ cod_cadastro: p.produto.cod_cadastro, sku: p.produto.sku, nome_comercial: p.produto.nome_comercial, oficial: p.oficial, duplicados: [], motivo: p.oficial ? 'Nenhum outro card ativo no espelho do Bling para este produto; a contagem de duplicados está desatualizada.' : 'Nenhum card ativo encontrado no espelho do Bling.' })) });
 
     const { data: situacoes, error: es } = await sb.from('bling_situacoes').select('bling_situacao_id,nome').eq('modulo_nome', 'Vendas').eq('ativo', true);
     if (es) throw new Error(`ler situações do Bling: ${es.message}`);
 
     const { data: cfg, error: eCfg } = await sb.from('integracoes_config').select('*').eq('sistema', 'bling').maybeSingle();
     if (eCfg || !cfg?.access_token) throw new Error(`Config Bling: ${eCfg?.message ?? 'Bling não conectado'}`);
-    const client = makeBlingClient(sb, cfg, await ensureFreshToken(sb, cfg));
-    let ultima = 0;
-    const ritmo = async () => {
-      const espera = 350 - (Date.now() - ultima);
-      if (espera > 0) await new Promise((resolve) => setTimeout(resolve, espera));
-      ultima = Date.now();
-    };
+    const client = clienteComLimite(makeBlingClient(sb, cfg, await ensureFreshToken(sb, cfg)));
     // Falha nesta leitura aborta a chamada inteira antes de qualquer PUT.
-    const docsBling = await documentosAbertosBling(client, duplicados, situacoes ?? [], ritmo);
+    const docsBling = await documentosAbertosBling(client, duplicados, situacoes ?? []);
 
     // deno-lint-ignore no-explicit-any
     const sincronizarEspelho = async (plano: PlanoProduto, card: CardBase, atual: any) => {
@@ -111,7 +106,6 @@ Deno.serve(async (req) => {
       let falhaOficial: string | null = null;
       if (oficial) {
         try {
-          await ritmo();
           const atualOficial = (await client.get(`/produtos/${encodeURIComponent(String(oficial.bling_id))}`))?.data;
           if (!atualOficial?.id || String(atualOficial.id) !== String(oficial.bling_id)) throw new Error('O card oficial não pôde ser confirmado no Bling.');
           oficial = { ...oficial, codigo: String(atualOficial.codigo ?? oficial.codigo ?? ''), nome: String(atualOficial.nome ?? oficial.nome ?? '') };
@@ -126,7 +120,6 @@ Deno.serve(async (req) => {
           continue;
         }
         try {
-          await ritmo();
           const atual = (await client.get(`/produtos/${encodeURIComponent(String(card.bling_id))}`))?.data;
           if (!atual?.id || String(atual.id) !== String(card.bling_id)) throw new Error('GET /produtos devolveu card ausente ou divergente.');
           if (norm(atual.codigo) !== norm(card.codigo)) throw new Error(`O código mudou no Bling (${String(atual.codigo ?? '')}); refaça a prévia antes de inativar.`);
@@ -144,8 +137,7 @@ Deno.serve(async (req) => {
           } else if (!selecionados.has(String(card.bling_id))) {
             base.resultado = 'fora_da_confirmacao';
           } else {
-            await ritmo();
-            await client.put(`/produtos/${encodeURIComponent(String(card.bling_id))}`, { ...atual, situacao: 'I' }, { retry: false });
+              await client.put(`/produtos/${encodeURIComponent(String(card.bling_id))}`, { ...atual, situacao: 'I' });
             base.resultado = 'inativado';
             try {
               await sincronizarEspelho(plano, card, atual);

@@ -1772,6 +1772,13 @@
       "when": 1796721130827,
       "tag": "0252_shopify_sku_loja_conciliacao",
       "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1796725126769,
+      "tag": "0253_bling_n_cards_so_ativos",
+      "breakpoints": true
     }
   ]
 }

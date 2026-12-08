@@ -40,6 +40,7 @@ type ItemResultado = {
   nome_comercial: string | null;
   oficial: CardResumo | null;
   duplicados: CardResultado[];
+  motivo?: string;
 };
 type Resposta = {
   ok: boolean;
@@ -73,6 +74,8 @@ async function chamar(cods: string[], dryRun: boolean, cards?: string[]): Promis
   return r.data as Resposta;
 }
 
+export const motivoLegivel = (m: string) => /\b429\b|TOO_MANY_REQUESTS/i.test(m) ? 'Limite do Bling — tente de novo.' : m;
+
 function Cartao({ card, oficial = false }: { card: CardResumo | CardResultado; oficial?: boolean }) {
   const resultado = 'resultado' in card ? card.resultado : null;
   const liberado = resultado === 'inativaria';
@@ -84,7 +87,7 @@ function Cartao({ card, oficial = false }: { card: CardResumo | CardResultado; o
       {'saldo' in card && card.saldo !== null && <span className="text-muted-foreground">Saldo {card.saldo}</span>}
     </div>
     <p className="break-words">{card.nome || 'Sem nome no espelho'}</p>
-    {'motivos' in card && !!card.motivos.length && <ul className="space-y-1 text-destructive">{card.motivos.map((m, i) => <li key={i} className="break-words">{m}</li>)}</ul>}
+    {'motivos' in card && !!card.motivos.length && <ul className="space-y-1 text-destructive">{card.motivos.map((m, i) => <li key={i} className="break-words">{motivoLegivel(m)}</li>)}</ul>}
   </div>;
 }
 
@@ -168,7 +171,7 @@ export function CardsDuplicadosBling({ filtrar }: { filtrar: (p: CardDuplicadoLi
           {resposta.itens.map((item) => <section key={item.cod_cadastro} className="space-y-2"><div><CodProduto chave={item.sku} /><span className="ml-2 text-sm font-medium">{item.nome_comercial ?? item.sku}</span></div>
             {item.oficial ? <Cartao card={item.oficial} oficial /> : <Alert variant="destructive"><AlertDescription>Sem card oficial ativo; nenhum duplicado será inativado.</AlertDescription></Alert>}
             {item.duplicados.map((card) => <Cartao key={card.bling_id} card={card} />)}
-            {!item.duplicados.length && <p className="text-xs text-muted-foreground">Nenhum card duplicado ativo.</p>}
+            {!item.duplicados.length && <p className="text-xs text-muted-foreground">{item.motivo ?? 'Nenhum card duplicado ativo.'}</p>}
           </section>)}
         </div></ScrollArea>}
         {resposta && <p className="shrink-0 text-xs text-muted-foreground" role="status">{resultado ? `${resposta.resumo.inativados} inativados · ${resposta.resumo.bloqueados} bloqueados · ${resposta.resumo.erros} erros` : `${resposta.resumo.inativaria} cards liberados · ${resposta.resumo.bloqueados} bloqueados`}</p>}

@@ -55,3 +55,11 @@ describe('inativação de cards duplicados', () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith('bling-produto-inativar-duplicado', { body: { cods: ['01853', '01854'], dry_run: true } });
   });
 });
+
+import { motivoLegivel } from '@/components/acervo/CardsDuplicadosBling';
+describe('motivoLegivel', () => {
+  it('traduz o 429 do Bling', () => {
+    expect(motivoLegivel('Bling 429: {"error":{"type":"TOO_MANY_REQUESTS"}}')).toBe('Limite do Bling — tente de novo.');
+    expect(motivoLegivel('Saldo no Bling: 3 (exige zero).')).toBe('Saldo no Bling: 3 (exige zero).');
+  });
+});
