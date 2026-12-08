@@ -8,6 +8,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import * as XLSX from "npm:xlsx@0.18.5";
+import { conferirImportacao } from "./conferencia.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -208,7 +209,7 @@ function lerTabela(rows: Row[], aba: string): Det[] {
   const nh = heads.map(norm);
   const idx = (...alvos: string[]) => { for (const a of alvos) { const k = nh.findIndex((x) => x === a); if (k >= 0) return k; } for (const a of alvos) { const k = nh.findIndex((x) => x.includes(a)); if (k >= 0) return k; } return -1; };
   const c: Record<string, number> = {};
-  if (aba === "exp") Object.assign(c, { data: idx("cadastrada em"), pedido_ref: idx("pedido de venda"), nf: idx("nota fiscal"), sku: idx("codigo produto depositante"), qtde: idx("qtde. atendida"), valor: idx("valor total da nf") });
+  if (aba === "exp") Object.assign(c, { data: idx("cadastrada em"), pedido_ref: idx("pedido de venda"), nf: idx("nota fiscal"), sku: idx("codigo produto depositante"), qtde: idx("qtde. atendida", "qtdeunidade", "qtde sku"), valor: idx("valor total da nf") });
   else if (aba === "rec") Object.assign(c, { data: idx("data da conferencia"), nf: idx("nota fiscal"), sku: idx("codigo do produto"), qtde: idx("quantidade") });
   else if (aba === "vest") Object.assign(c, { data: idx("data"), valor: idx("valor") });
   else if (aba === "desc") Object.assign(c, { data: idx("data"), nf: idx("nota fiscal", "nf") });
@@ -465,9 +466,12 @@ Deno.serve(async (req) => {
     const { error: sx } = await sb.from("xpm_fatura").update({ status: "substituida" }).eq("competencia", competencia).lt("versao", versao).neq("status", "substituida");
     if (sx) throw new Error(`Marcar substituída: ${sx.message}`);
 
+    const conferencia = await conferirImportacao(resumo.simulado,
+      () => sb.rpc("fn_xpm_fatura_conferir", { p_fatura_id: faturaId }), avisos);
+
     const porAba: Record<string, number> = {};
     for (const d of detalhe) porAba[d.aba] = (porAba[d.aba] ?? 0) + 1;
-    return json({ fatura_id: faturaId, competencia, versao, linhas: linhas.length, detalhe_por_aba: porAba, avisos });
+    return json({ fatura_id: faturaId, competencia, versao, linhas: linhas.length, detalhe_por_aba: porAba, avisos, conferencia });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("importar-fatura-xpm:", msg);

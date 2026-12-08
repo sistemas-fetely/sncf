@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Upload, Loader2, FileSpreadsheet, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useProjecaoVsReal, ResumoProjecao, StatusConferencia } from "./ConferenciaFaturaXpm";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -26,7 +27,7 @@ export type Fatura = {
 type LinhaF = {
   id: string; servico_chave: string; descricao_original: string | null; uom_original: string | null;
   qtde_cobrada: number | null; preco_cobrado: number | null; valor_cobrado: number; qtde_medida: number | null;
-  divergencia_qtde: number | null; divergencia_valor: number | null; status: string; nota: string | null; ordem: number | null;
+  fonte_medida: string | null; divergencia_qtde: number | null; divergencia_valor: number | null; status: string; nota: string | null; ordem: number | null;
 };
 type Dim = { chave: string; processo: string; descricao: string; ordem: number };
 type Conf = {
@@ -191,6 +192,7 @@ function ComparativoServicos({ dims }: { dims: Map<string, Dim> | undefined }) {
 export function FaturaCompletaSheet({ faturaId, open, onOpenChange }: { faturaId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const fat = useFaturaXpm(open ? faturaId : null);
   const sel = fat.data;
+  const foto = useProjecaoVsReal(open ? sel?.competencia : undefined);
   const dims = useQuery({
     queryKey: ["xpm-servico-dim"],
     enabled: open,
@@ -259,6 +261,8 @@ export function FaturaCompletaSheet({ faturaId, open, onOpenChange }: { faturaId
               <CardValor titulo="NFS-e" valor={sel.nfs_numero ?? "—"} />
             </div>
 
+            {foto.error && <div className="text-sm text-destructive">{foto.error.message}</div>}
+            <div className="flex flex-wrap items-center gap-2"><ResumoProjecao foto={foto.data} /></div>
             <Card>
               <CardHeader className="py-3"><CardTitle className="text-sm">Linhas da fatura</CardTitle></CardHeader>
               <CardContent className="p-0 overflow-x-auto">
@@ -285,7 +289,7 @@ export function FaturaCompletaSheet({ faturaId, open, onOpenChange }: { faturaId
                             <TableCell className="text-right whitespace-nowrap font-medium">{brl(l.valor_cobrado)}</TableCell>
                             <TableCell className="text-right whitespace-nowrap">{l.qtde_medida == null ? "" : numBR(l.qtde_medida)}</TableCell>
                             <TableCell className="text-right whitespace-nowrap">{l.divergencia_valor == null ? "" : brl(l.divergencia_valor)}</TableCell>
-                            <TableCell><Badge variant="outline">{l.status}</Badge></TableCell>
+                            <TableCell><StatusConferencia linha={l} /></TableCell>
                             <TableCell className="max-w-[16rem] truncate text-xs" title={l.nota ?? ""}>{l.nota}</TableCell>
                           </TableRow>
                         );

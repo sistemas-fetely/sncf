@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { FaturaCompletaSheet, ImportarFaturaBotao, useFaturaXpm } from "./components/FaturaXpm";
+import { useProjecaoVsReal, ResumoProjecao, ProjecaoNatureza, StatusConferencia } from "./components/ConferenciaFaturaXpm";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
@@ -332,6 +333,7 @@ function DetalheFaturaReal({ mes, desconto }: { mes: string; desconto: number | 
       return (data ?? []) as LinhaNat[];
     },
   });
+  const foto = useProjecaoVsReal(mes.slice(0, 10));
   const primeira = q.data?.[0];
   const fat = useFaturaXpm(primeira?.fatura_id);
   if (q.isLoading) return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
@@ -344,9 +346,11 @@ function DetalheFaturaReal({ mes, desconto }: { mes: string; desconto: number | 
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">versão {p.versao ?? "—"} · {p.fatura_status ?? "—"}</Badge>
         <Badge variant="secondary">A faturar {brl2(p.valor_faturar)}</Badge>
+        <ResumoProjecao foto={foto.data} />
         {desconto != null && Number(desconto) !== 0 && <Chip>desconto {brl2(desconto)}</Chip>}
         <button className="text-xs underline text-primary" onClick={(e) => { e.stopPropagation(); setVerCompleta(true); }}>ver fatura completa</button>
       </div>
+      {foto.error && <Erro e={foto.error} />}
       {fat.error && <Erro e={fat.error} />}
       {fat.data?.observacao && (
         <div className="flex gap-2 rounded-md border border-warning/40 px-2 py-1.5 text-warning">
@@ -354,11 +358,11 @@ function DetalheFaturaReal({ mes, desconto }: { mes: string; desconto: number | 
         </div>
       )}
       <div className="grid gap-3 lg:grid-cols-3">
-        <BlocoNatureza titulo="Mensal" linhas={de("mensal")} cor={corDaSerie("mensal")} />
-        <BlocoNatureza titulo="Entrada" linhas={de("entrada")} cor={corDaSerie("entrada")} chips={[
+        <BlocoNatureza projecao={<ProjecaoNatureza foto={foto.data} natureza="mensal" />} titulo="Mensal" linhas={de("mensal")} cor={corDaSerie("mensal")} />
+        <BlocoNatureza projecao={<ProjecaoNatureza foto={foto.data} natureza="entrada" />} titulo="Entrada" linhas={de("entrada")} cor={corDaSerie("entrada")} chips={[
           `${num(p.unidades_recebidas)} unidades recebidas · ${num(p.nfs_recebidas)} NFs · ${num(p.volumes_descarga)} volumes`,
         ]} />
-        <BlocoNatureza titulo="Venda" linhas={de("venda")} cor={corDaSerie("venda")} destaque chips={[
+        <BlocoNatureza projecao={<ProjecaoNatureza foto={foto.data} natureza="venda" />} titulo="Venda" linhas={de("venda")} cor={corDaSerie("venda")} destaque chips={[
           `${num(p.pedidos_expedidos)} pedidos (${num(p.pedidos_b2c)} B2C · ${num(p.pedidos_b2b)} B2B) · ${num(p.unidades_expedidas)} unidades (${num(p.unidades_b2c)} B2C · ${num(p.unidades_b2b)} B2B) · ${num(p.caixas_expedicao)} caixas`,
           `${brl2(p.custo_venda_por_pedido)} por pedido · ${brl2(p.custo_venda_por_unidade)} por unidade`,
         ]} />
@@ -368,7 +372,7 @@ function DetalheFaturaReal({ mes, desconto }: { mes: string; desconto: number | 
   );
 }
 
-function BlocoNatureza({ titulo, linhas, chips, destaque, cor }: { titulo: string; linhas: LinhaNat[]; chips?: string[]; destaque?: boolean; cor: string }) {
+function BlocoNatureza({ titulo, linhas, chips, destaque, cor, projecao }: { projecao?: React.ReactNode; titulo: string; linhas: LinhaNat[]; chips?: string[]; destaque?: boolean; cor: string }) {
   const visiveis = linhas.filter((l) => Number(l.valor_cobrado ?? 0) !== 0);
   const subtotal = linhas.reduce((a, l) => a + Number(l.valor_cobrado ?? 0), 0);
   return (
@@ -379,11 +383,11 @@ function BlocoNatureza({ titulo, linhas, chips, destaque, cor }: { titulo: strin
         <span className="flex items-center gap-1.5 font-semibold"><span className={cn("h-2 w-2 shrink-0 rounded-full", cor)} />{titulo}</span>
         <span className="text-base font-bold tabular-nums whitespace-nowrap">{brl2(subtotal)}</span>
       </div>
+      {projecao}
       {chips?.length ? <div className="flex flex-wrap gap-1">{chips.map((c) => <Chip key={c}>{c}</Chip>)}</div> : null}
       {visiveis.length === 0 ? <div className="text-muted-foreground">Sem cobrança.</div> : (
         <ul className="divide-y">
           {visiveis.map((l, i) => {
-            const div = Number(l.divergencia_valor ?? 0) !== 0 || Number(l.divergencia_qtde ?? 0) !== 0;
             return (
               <li key={i} className="py-1">
                 <div className="flex justify-between gap-2">
@@ -394,16 +398,7 @@ function BlocoNatureza({ titulo, linhas, chips, destaque, cor }: { titulo: strin
                 </div>
                 <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
                   <span>{num(l.qtde_cobrada, 2)} {l.uom ?? ""} × {brl2(l.preco_cobrado)}</span>
-                  {div && (
-                    <UiTooltip>
-                      <TooltipTrigger asChild>
-                        <Badge variant="destructive" className="px-1 py-0 text-[10px]">
-                          divergente {l.divergencia_qtde != null ? `${num(l.divergencia_qtde, 2)} un` : ""}{l.divergencia_valor != null ? ` · ${brl2(l.divergencia_valor)}` : ""}
-                        </Badge>
-                      </TooltipTrigger>
-                      <TooltipContent>Medido SNCF {num(l.qtde_medida, 2)} · fonte: {l.fonte_medida ?? "—"}{l.nota ? ` · ${l.nota}` : ""}</TooltipContent>
-                    </UiTooltip>
-                  )}
+                  <StatusConferencia linha={l} />
                 </div>
               </li>
             );

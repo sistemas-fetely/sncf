@@ -135074,6 +135074,46 @@ export type Database = {
         }
         Relationships: []
       }
+      xpm_projecao_foto: {
+        Row: {
+          competencia: string
+          competencia_base: string | null
+          detalhe: Json | null
+          entrada: number | null
+          mensal: number | null
+          nota: string | null
+          origem: string
+          tirada_em: string
+          total: number | null
+          venda: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          competencia: string
+          competencia_base?: string | null
+          detalhe?: Json | null
+          entrada?: number | null
+          mensal?: number | null
+          nota?: string | null
+          origem?: string
+          tirada_em?: string
+          total?: number | null
+          venda?: number | null
+        }
+        Update: {
+          competencia?: string
+          competencia_base?: string | null
+          detalhe?: Json | null
+          entrada?: number | null
+          mensal?: number | null
+          nota?: string | null
+          origem?: string
+          tirada_em?: string
+          total?: number | null
+          venda?: number | null
+        }
+        Relationships: []
+      }
       xpm_projecao_param: {
         Row: {
           chave: string
@@ -216729,6 +216769,29 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      vw_xpm_projecao_vs_real: {
+        Row: {
+          competencia: string | null
+          competencia_base: string | null
+          dif_entrada: number | null
+          dif_mensal: number | null
+          dif_total: number | null
+          dif_total_pct: number | null
+          dif_venda: number | null
+          foto_origem: string | null
+          proj_entrada: number | null
+          proj_mensal: number | null
+          proj_total: number | null
+          proj_venda: number | null
+          real_entrada: number | null
+          real_mensal: number | null
+          real_total: number | null
+          real_venda: number | null
+          tirada_em: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       vw_xpm_reemissao_diaria: {
         Row: {
           dia: string | null
@@ -223531,6 +223594,10 @@ export type Database = {
         Returns: number
       }
       fn_xpm_previa_estoque: { Args: { p_pedido_id: string }; Returns: Json }
+      fn_xpm_projecao_congelar: {
+        Args: { p_competencia: string; p_origem?: string }
+        Returns: boolean
+      }
       fn_xpm_proximo_codigo_expedicao: {
         Args: { p_pedido_id: string }
         Returns: string
