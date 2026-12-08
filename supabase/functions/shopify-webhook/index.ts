@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { mapaSkuPorCodigo } from "../_shared/produto-codigo.ts";
+import { normalizarVariantesShopify } from "../_shared/shopify-variante.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -196,19 +197,22 @@ async function processarProduto(supabase: any, p: any, topic: string, eventId: s
   // Webhook do Shopify traz no máximo 100 variantes. Produto com mais: MESCLA com o espelho
   // (gravado completo pelo shopify-catalogo-pull) em vez de truncar — senão estoque e
   // conciliação perdem as variantes acima da 100ª. Variante apagada além da 100ª sai no pull noturno.
-  let variantesFinal: unknown = p.variants;
-  if (Array.isArray(p.variants) && p.variants.length >= 100) {
+  const variantesRecebidas = Array.isArray(p.variants)
+    ? await normalizarVariantesShopify(supabase, p.variants)
+    : p.variants;
+  let variantesFinal: unknown = variantesRecebidas;
+  if (Array.isArray(variantesRecebidas) && variantesRecebidas.length >= 100) {
     const { data: atual, error: aErr } = await supabase
       .from("shopify_produtos").select("variants").eq("shopify_id", shopify_id).maybeSingle();
     if (aErr) {
       await registrarLog(supabase, { topic, etapa: "erro_merge_variantes", detalhe: { shopify_id, msg: aErr.message } });
       return jsonResponse(500, { error: aErr.message, topic, shopify_id });
     }
-    const vistos = new Set(p.variants.map((v: any) => String(v?.id)));
+    const vistos = new Set(variantesRecebidas.map((v) => String(v?.id)));
     const resto = Array.isArray(atual?.variants)
       ? (atual!.variants as any[]).filter((v: any) => !vistos.has(String(v?.id)))
       : [];
-    variantesFinal = [...p.variants, ...resto];
+    variantesFinal = [...variantesRecebidas, ...resto];
   }
   const row = {
     shopify_id,
@@ -516,9 +520,10 @@ async function processarOrder(supabase: any, order: any, topic: string, utf8ok: 
         itensFinal.push(it);
         continue;
       }
-      const idx = vistos.get(lid);
+      const lineItemId = Number(lid);
+      const idx = vistos.get(lineItemId);
       if (idx === undefined) {
-        vistos.set(lid, itensFinal.length);
+        vistos.set(lineItemId, itensFinal.length);
         itensFinal.push(it);
       } else {
         itensFinal[idx] = it;

@@ -1,4 +1,5 @@
 import { BlingHttpError, type BlingClient } from "../_shared/bling/bling-client.ts";
+import { exigirCodigoExterno } from "../_shared/produto-codigo.ts";
 
 export const CNPJ_MATRIZ = "63591078000148";
 const digitos = (v: unknown) => String(v ?? "").replace(/\D/g, "");
@@ -21,7 +22,7 @@ export function montarPayload(d: {
       throw new Error(`SKU ${i.sku} com cadastro incompleto — confira codigo_externo, NCM, origem fiscal e custo.`);
     }
     if (!Number.isFinite(i.recebido) || i.recebido <= 0) throw new Error(`Contagem inválida: ${i.sku}`);
-    return { codigo: p.codigo_externo.trim(), descricao: p.nome_operacional || p.nome_completo || i.sku, unidade: "UN", quantidade: i.recebido, valor: custo, tipo: "P", classificacaoFiscal: p.ncm, origem: Number(p.origem_fisc) };
+    return { codigo: exigirCodigoExterno(i.sku, p.codigo_externo), descricao: p.nome_operacional || p.nome_completo || i.sku, unidade: "UN", quantidade: i.recebido, valor: custo, tipo: "P", classificacaoFiscal: p.ncm, origem: Number(p.origem_fisc) };
   });
   if (!itens.length) throw new Error("Nenhuma peça recebida — não há NF de retorno a gerar.");
   return { tipo: 0, finalidade: 1, contato: d.contato, naturezaOperacao: { id: d.naturezaId }, itens,

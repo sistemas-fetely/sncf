@@ -6,6 +6,7 @@ test('prévia preserva o formato, estoque virtual, fiscal/unidade e IDs de compo
  const p=planejarKit(fonte,null,piloto);expect(p.bloqueios).toEqual([]);expect(p.payload).toMatchObject({codigo:fonte.sku,nome:fonte.nome,preco:67.9,formato:'E',unidade:'',tributacao:{origem:0,ncm:''},estrutura:{tipoEstoque:'V',componentes:[{produto:{id:10},quantidade:2}]}});expect(p.payload.id).toBeUndefined();
 });
 test('componente sem ID e preço nulo bloqueiam criação, sem inventar ID/preço',()=>{expect(planejarKit({...fonte,preco:null,componentes:[{sku:'SEM',quantidade:1,bling_id:null}]},null,piloto).bloqueios).toEqual(['Kit sem preço válido.','Componente sem ID no Bling ou quantidade inválida: SEM']);});
+test('kit sem código externo próprio é recusado',()=>{expect(()=>planejarKit({...fonte,sku:''},null,piloto)).toThrow('sem codigo_externo');});
 test('aplicar só muda células selecionadas e não reenvia campos fiscais',()=>{
  const p=planejarKit(fonte,{...piloto,nome:'antigo',preco:10,situacao:'A'},piloto);expect(patchKit(p,['preco'])).toEqual({preco:67.9});expect(patchKit(p,['ativo'])).toEqual({});expect(()=>patchKit(p,['tributacao'])).toThrow('Selecione');
 });

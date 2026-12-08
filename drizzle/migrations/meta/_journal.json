@@ -1758,6 +1758,20 @@
       "when": 1796719364667,
       "tag": "0250_foto_propria_externa_depois_da_copia",
       "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1796721090083,
+      "tag": "0251_bling_codigo_externo_fail_loud",
+      "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1796721130827,
+      "tag": "0252_shopify_sku_loja_conciliacao",
+      "breakpoints": true
     }
   ]
 }

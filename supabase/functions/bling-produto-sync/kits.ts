@@ -1,4 +1,5 @@
 import { resolverProduto, codigosBling } from './resolver.ts';
+import { exigirCodigoExterno } from '../_shared/produto-codigo.ts';
 
 export const CAMPOS_KIT = ['nome', 'preco', 'ativo', 'composicao'] as const;
 export type CampoKit = typeof CAMPOS_KIT[number];
@@ -21,7 +22,8 @@ export function planejarKit(f: KitFonte, atual: Detalhe | null, piloto: Detalhe)
   // Só campos reais do piloto; identidade, estoque total e dados de fornecedor não são copiados.
   const payload: Detalhe = {};
   for (const campo of ['tipo', 'formato', 'tipoProducao', 'unidade', 'tributacao', 'categoria', 'condicao']) if (piloto[campo] !== undefined) payload[campo] = structuredClone(piloto[campo]);
-  Object.assign(payload, { codigo: f.sku, nome: f.nome, preco: Number(f.preco), situacao: f.ativo ? 'A' : 'I', estrutura });
+  // Kit nasce no Shopify com este código externo próprio; não é um item convertido de sncf_produtos.
+  Object.assign(payload, { codigo: exigirCodigoExterno(f.sku, f.sku), nome: f.nome, preco: Number(f.preco), situacao: f.ativo ? 'A' : 'I', estrutura });
   const difs = CAMPOS_KIT.flatMap(campo => {
     const de = !atual ? null : campo === 'ativo' ? atual.situacao === 'A' : campo === 'composicao' ? composicaoNormalizada(atual.estrutura?.componentes ?? []) : campo === 'preco' ? Number(atual.preco) : atual.nome;
     const para = campo === 'ativo' ? f.ativo : campo === 'composicao' ? composicaoNormalizada(estrutura.componentes) : campo === 'preco' ? Number(f.preco) : f.nome;

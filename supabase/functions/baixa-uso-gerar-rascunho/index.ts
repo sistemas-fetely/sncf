@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { BlingHttpError, ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
 import { digitos, semZeros } from "../_shared/bling/conferir-nfe-retorno.ts";
+import { exigirCodigoExterno } from "../_shared/produto-codigo.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const mensagem = (e: unknown) => e instanceof Error ? e.message : (e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e));
@@ -102,13 +103,13 @@ serve(async (req) => {
       const p = porSku.get(i.sku);
       if (!p) semCadastro.push(i.sku);
       // SKU É SÓ INTERNO: o código na NF do Bling é o codigo_externo.
-      const codExt = String(p?.codigo_externo ?? "").trim();
+      const codExt = p?.codigo_externo ? exigirCodigoExterno(i.sku, p.codigo_externo) : "";
       if (p && !codExt) semCodExt.push(i.sku);
       const valor = i.custo_unitario ?? p?.preco_custo ?? null;
       if (valor == null) semCusto.push(i.sku);
       if (p && !p.ncm) semNcm.push(i.sku);
       if (p && (p.origem_fisc == null || p.origem_fisc === "")) semOrigem.push(i.sku);
-      return { codigo: codExt || i.sku, descricao: p?.nome_operacional || p?.nome_completo || i.sku, unidade: "UN", quantidade: Number(i.quantidade), valor: Number(valor ?? 0), tipo: "P", classificacaoFiscal: p?.ncm ?? null, origem: Number(p?.origem_fisc ?? 0) };
+      return { codigo: codExt, descricao: p?.nome_operacional || p?.nome_completo || i.sku, unidade: "UN", quantidade: Number(i.quantidade), valor: Number(valor ?? 0), tipo: "P", classificacaoFiscal: p?.ncm ?? null, origem: Number(p?.origem_fisc ?? 0) };
     });
     const problemas = [
       semCadastro.length && `sem cadastro: ${semCadastro.join(", ")}`,
@@ -150,7 +151,7 @@ serve(async (req) => {
       const { data: usados, error: uErr } = await db.from("baixa_uso").select(cols.join(","));
       if (uErr) throw uErr;
       const numerosUsados = new Set<string>();
-      for (const u of (usados ?? []) as Array<Record<string, string | null>>) for (const c of cols) if (u[c]) numerosUsados.add(semZeros(u[c]));
+      for (const u of (usados ?? []) as unknown as Array<Record<string, string | null>>) for (const c of cols) if (u[c]) numerosUsados.add(semZeros(u[c]));
       const candidatas: Array<{ id: number; numero: string }> = [];
       for (let pagina = 1; pagina <= 50; pagina++) {
         const res = await bling.get(`/nfe?tipo=${ehRetorno ? 0 : 1}&situacao=1&pagina=${pagina}&limite=100`);

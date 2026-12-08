@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { ensureFreshToken, makeBlingClient } from "../_shared/bling/bling-client.ts";
+import { exigirCodigoExterno, mapaCodigoExterno } from "../_shared/produto-codigo.ts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const mensagem = (e: unknown) => e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
@@ -75,10 +76,8 @@ serve(async (req) => {
     if (Math.abs(valorNf - valorRet) > 0.02) return recusar(`${nome} tem valor ${brl(valorNf)}, o retorno da NF ${retorno.nf_origem_numero} é ${brl(valorRet)}.`);
     const soma = (arr: Array<{ codigo: string; quantidade: number }>) => arr.reduce((m, i) => m.set(i.codigo, (m.get(i.codigo) ?? 0) + Number(i.quantidade)), new Map<string, number>());
     const qNf = soma((nf.itens ?? []).map((i: { codigo: string; quantidade: number }) => ({ codigo: String(i.codigo ?? "").trim(), quantidade: i.quantidade })));
-    const { data: prodsExt, error: extErro } = await db.from("sncf_produtos").select("sku,codigo_externo").in("sku", [...new Set(itens.map((i: any) => i.sku))]);
-    if (extErro) throw new Error(`ler código de cadastro: ${extErro.message}`);
-    const codExt = new Map<string, string>((prodsExt ?? []).filter((p: any) => p.codigo_externo).map((p: any) => [p.sku, String(p.codigo_externo).trim()]));
-    const qRet = soma(itens.map((i) => ({ codigo: codExt.get(i.sku) ?? String(i.sku).trim(), quantidade: Number(i.quantidade) })));
+    const codExt = await mapaCodigoExterno(db, itens.map((i) => i.sku));
+    const qRet = soma(itens.map((i) => ({ codigo: exigirCodigoExterno(i.sku, codExt.get(i.sku)), quantidade: Number(i.quantidade) })));
     for (const [cod, q] of qRet) {
       const qn = qNf.get(cod);
       if (qn === undefined) return recusar(`${nome} não tem o item ${cod}, que o retorno espera com ${q}.`);

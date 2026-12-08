@@ -400,3 +400,9 @@
 - [x] Leitura por cabeçalho, auxiliares ignoradas e exportação com fórmulas LEN na nova ordem; XLSX reaberto no teste.
 - [x] Opção Shopee final, validações e regressão ML; 83 testes Deno e 80 Vitest aprovados.
 - [x] Checagens e deploy das três edges; autenticação recusou sessões inválidas; sem publicação do front nem gravação externa. Planilha real do SharePoint não foi reprocessada.
+
+## Rastreio de códigos Bling e conciliação Shopify — 08/12/2026
+- [x] Envios auditados; fallbacks de SKU removidos, helper fiscal fail-loud e guarda estática/comportamental adicionados.
+- [x] Lote Jingle Pop ligado à NF 001207/TRS-0063; do segundo lote, 01865/01866 ligados à NF refeita 000258/COR-SHP-1744; demais origens não afirmadas sem prova. Nenhum card ou API externa alterado.
+- [x] Shopify casa SKU interno/código externo, guarda sku_loja no pull/webhook e não acusa SKU quando o código cru está vazio; preço, barras e peso testados.
+- [x] Testes e tipos aprovados, nove edges implantadas, migrations 0251/0252 aplicadas e build OK; front não publicado.

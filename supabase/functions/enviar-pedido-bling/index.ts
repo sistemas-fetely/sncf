@@ -19,6 +19,7 @@ import {
 } from "../_shared/bling/card-canonico.ts";
 import { resolverProdutoBling } from "../_shared/bling/resolver-produto.ts";
 import { reenviarVerificado } from "../_shared/bling/reenvio-verificado.ts";
+import { exigirCodigoExterno, mapaCodigoExterno } from "../_shared/produto-codigo.ts";
 
 
 const corsHeaders = {
@@ -1303,12 +1304,7 @@ if (itensSemProdutoBling.length > 0) {
     // ja e Math.max(0, ...)); se a aritmetica produzir algo que o Bling nao aceita, quem
     // recusa e o Bling, e isso cai em bling_envios_log.
 
-    const codExt = new Map<string, string>();
-    if (skusComCodigo.length > 0) {
-      const { data: prodsExt, error: extErro } = await supabase.from("sncf_produtos").select("sku, codigo_externo").in("sku", skusComCodigo);
-      if (extErro) throw new Error(`ler código de cadastro: ${extErro.message}`);
-      for (const p of prodsExt ?? []) if (p.codigo_externo) codExt.set(p.sku, String(p.codigo_externo).trim());
-    }
+    const codExt = await mapaCodigoExterno(supabase, skusComCodigo);
     const rawItens = itens.length > 0
       ? itens.map((it: any) => {
           const blingProdId = it.sku ? cacheMap[it.sku] : null;
@@ -1322,7 +1318,7 @@ if (itensSemProdutoBling.length > 0) {
           // na NF. Parar de enviar descricao so depois do saneamento do cadastro no Bling.
           return {
             descricao: stripQtdSuffix(it.descricao),
-            ...(it.sku ? { codigo: codExt.get(String(it.sku)) ?? String(it.sku).trim() } : {}),
+            codigo: exigirCodigoExterno(String(it.sku ?? ""), codExt.get(String(it.sku ?? ""))),
             ...(blingProdId ? { produto: { id: blingProdId } } : {}),
             unidade: "UN",
             quantidade: qty,

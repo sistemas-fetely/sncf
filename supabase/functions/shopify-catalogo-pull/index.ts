@@ -458,6 +458,7 @@ query($cursor: String, $pageSize: Int!) {
           return {
             id: vid,
             sku: skuInterno(v),
+            sku_loja: v?.sku == null ? null : String(v.sku).trim() || null,
             barcode: v?.barcode ?? null,
             price: v?.price ?? null,
             compare_at_price: v?.compareAtPrice ?? null,
@@ -509,6 +510,7 @@ query($cursor: String, $pageSize: Int!) {
             variants: variantNodes.map((v: any) => ({
               id: v?.id ? Number(extrairIdNumerico(v.id)) : null,
               sku: skuInterno(v),
+              sku_loja: v?.sku == null ? null : String(v.sku).trim() || null,
               barcode: v?.barcode ?? null,
               price: v?.price ?? null,
               title: v?.title ?? null,

@@ -34,7 +34,7 @@ import {
   escolherCandidatoApi,
 } from "../_shared/bling/card-canonico.ts";
 import { resolverProdutoBling } from "../_shared/bling/resolver-produto.ts";
-import { mapaCodigoExterno } from "../_shared/produto-codigo.ts";
+import { exigirCodigoExterno, mapaCodigoExterno } from "../_shared/produto-codigo.ts";
 
 
 const corsHeaders = {
@@ -1097,7 +1097,7 @@ Deno.serve(async (req) => {
             }
           }
           const blingItensVd = itensVd.map((it, i) => ({
-            codigo: codExtVd.get(it.sku)!,
+            codigo: exigirCodigoExterno(it.sku, codExtVd.get(it.sku)),
             descricao: it.nome || it.sku,
             produto: { id: mapaVd[it.sku] },
             unidade: "UN",
@@ -1758,7 +1758,7 @@ Deno.serve(async (req) => {
         }
 
         const blingItens = linhas.map((l) => ({
-          codigo: codExt.get(l.sku)!,
+          codigo: exigirCodigoExterno(l.sku, codExt.get(l.sku)),
           descricao: l.nome || l.sku,
           produto: { id: mapaProduto[l.sku] },
           unidade: "UN",
