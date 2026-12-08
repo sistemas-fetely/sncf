@@ -1,1 +1,2 @@
 - Security-map proposals are staged in `seguranca_mapa_proposta` (deduced from code by `docs/seguranca/analisa.py`); rows reach `leitura_tabela_tela`/`escrita_tabela_tela`/`storage_bucket_tela` only via the reviewed `docs/seguranca/fase1-ligar-financeiro.sql`, because any live-map row locks the table immediately.
+- Personal-data research uses the same analyzer with SEG_AREA/SEG_WORK, reviewed call-path overrides and live invoker dependencies; its staging SQL must touch only seguranca_mapa_proposta, because proposals never authorize activation.

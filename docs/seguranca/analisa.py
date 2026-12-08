@@ -1,9 +1,14 @@
 import re, os, json, collections, sys
 ROOT='/dev-server/src'
+AREA=os.environ.get('SEG_AREA','pagamentos_financeiro')
+WORK=os.environ.get('SEG_WORK','/tmp/seg')
 TABS=set("""conta_cliente_alocacao contas_pagar_documentos contas_pagar_historico contas_pagar_itens evento_titulo extrato_importacoes fatura_cartao_lancamentos fatura_frete_lancamentos faturas_cartao faturas_frete importacao_fonte_conta planilha_fatura_vinculo regras_classificacao_extrato regras_pagamento_pedido regua_cobranca_acoes_log remessas_safra safra_motivos_rejeicao safra_ocorrencias_retorno safrapay_link_pagamento safrapay_liquidacao safrapay_venda shopify_pagamento_ref titulo_instrumento_log titulo_movimentacao_rateio xpm_cobranca xpm_fatura xpm_fatura_detalhe xpm_fatura_linha""".split())
 BUCKETS=set("comprovantes-pagamento financeiro-docs faturas-cartao faturas-frete xpm-faturas ofx-stage pacotes-contador contabil comissao-documento-fiscal consignado-acertos documentos-despesa comprovantes-reembolso".split())
+if AREA=='dados_pessoais':
+  TABS=set('ged_documentos ged_pastas shopify_pedidos shopify_eventos_raw shopify_webhook_log tiktok_pedido wns_pedidos wns_linhas'.split())
+  BUCKETS=set('ged contratos documentos'.split())
 VM={}
-for l in open('/tmp/seg/views.tsv'):
+for l in open(WORK+'/views.tsv'):
   v,_,b=l.rstrip('\n').split('\t'); VM.setdefault(v,set()).add(b)
 files={}
 for d,_,fs in os.walk(ROOT):
@@ -32,7 +37,7 @@ for m in re.finditer(r'''import\s*\{([^}]+)\}\s*from\s+["']([^"']+)["']''',app):
     n=n.strip().split(' as ')[-1].strip()
     if n: ident.setdefault(n,resolve(APP,m.group(2)))
 # routes: tokenise <Route ...> tags
-nav=[l.rstrip('\n').split('\t') for l in open('/tmp/seg/nav.tsv')]
+nav=[l.rstrip('\n').split('\t') for l in open(WORK+'/nav.tsv')]
 def slug_de(path):
   pth=re.sub(r':\w+','X',path); best=None
   for rota,slug,st,lab in nav:
@@ -107,8 +112,21 @@ for p,t in files.items():
         uses.append(('bucket',m.group(2),vs or {'ler'},p.replace('/dev-server/',''),lineno(t,u.start()),p))
 for p,t in files.items():
   for m in re.finditer(r'fn_contas_pagar_rotina',t):
+    if AREA!='pagamentos_financeiro': continue
     if 'integrations/supabase' in p: continue
     uses.append(('tabela','faturas_cartao',{'ler'},p.replace('/dev-server/','')+'#via rpc fn_contas_pagar_rotina (SECURITY INVOKER)',lineno(t,m.start()),p)); break
+if AREA=='dados_pessoais':
+  # fn_lista is SECURITY INVOKER in the inspected database. Nested selects
+  # also require SELECT on the embedded base relation.
+  for p,t in files.items():
+    if '/integrations/supabase/' in p: continue
+    for m in re.finditer(r'''relacao\s*:\s*["'](\w+)["']''',t):
+      for b in VM.get(m.group(1),set()):
+        uses.append(('tabela',b,{'ler'},p.replace('/dev-server/','')+'#via fn_lista → '+m.group(1),lineno(t,m.start()),p))
+    for m in re.finditer(r'ged_pastas!inner',t):
+      uses.append(('tabela','ged_pastas',{'ler'},p.replace('/dev-server/','')+'#embedded select ged_pastas!inner',lineno(t,m.start()),p))
+    for m in re.finditer(r'''\.rpc\(["']fn_b2c_fila_sinal["']''',t):
+      uses.append(('tabela','shopify_pedidos',{'ler'},p.replace('/dev-server/','')+'#via fn_b2c_fila_sinal SECURITY INVOKER',lineno(t,m.start()),p))
 rows=[]
 for tipo,obj,verbs,rel,ln,p in uses:
   rts,glob=routes_for(p)
@@ -118,5 +136,5 @@ for tipo,obj,verbs,rel,ln,p in uses:
     telas.setdefault(s[1] if s and s[1] else None,[]).append((r,s[2] if s else None))
   for v in sorted(verbs):
     rows.append(dict(tipo=tipo,objeto=obj,acao=v,arquivo=(rel.split('#')[0]+f':{ln}'+(' ('+rel.split('#')[1]+')' if '#' in rel else '')),telas={k:[x[0] for x in vv] for k,vv in telas.items()},glob=glob and not rts))
-json.dump(rows,open('/tmp/seg/usos.json','w'),indent=1,ensure_ascii=False)
+json.dump(rows,open(WORK+'/usos.json','w'),indent=1,ensure_ascii=False)
 print(len(uses),len(rows))
