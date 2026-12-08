@@ -8924,6 +8924,25 @@ export type Database = {
         }
         Relationships: []
       }
+      backup_ged_pastas_area_20261207: {
+        Row: {
+          area_id: string | null
+          feito_em: string | null
+          id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          area_id?: string | null
+          feito_em?: string | null
+          id?: string | null
+        }
+        Update: {
+          area_id?: string | null
+          feito_em?: string | null
+          id?: string | null
+        }
+        Relationships: []
+      }
       backup_mig_flavio_20261104: {
         Row: {
           chave: string | null
@@ -219001,6 +219020,8 @@ export type Database = {
         Args: { p_pedido_id: string }
         Returns: Json
       }
+      fn_ged_arquivo_permitido: { Args: { p_name: string }; Returns: boolean }
+      fn_ged_pasta_colaborador: { Args: { p_pasta: string }; Returns: boolean }
       fn_gerar_cprs_de_contrato: {
         Args: { p_contrato_id: string }
         Returns: number
@@ -221501,6 +221522,7 @@ export type Database = {
           tipo: string
         }[]
       }
+      fn_ve_tela: { Args: { p_slug: string }; Returns: boolean }
       fn_vencimento_efetivo: { Args: { p_venc: string }; Returns: string }
       fn_venda_anular: {
         Args: {

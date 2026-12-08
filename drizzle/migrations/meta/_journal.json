@@ -1723,6 +1723,13 @@
       "when": 1796694262555,
       "tag": "0245_seguranca_fase2_ligar_dados_pessoais",
       "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1796695860772,
+      "tag": "0246_seguranca_ged_por_tipo",
+      "breakpoints": true
     }
   ]
 }
