@@ -52,6 +52,7 @@ import { useCatalogoLeitura } from "@/hooks/useCatalogoLeitura";
 import { contadoresConciliacao, resolverAbaConciliacao } from "@/lib/acervo/abasConciliacao";
 import { estadoLeituraCatalogo } from "@/lib/acervo/estadoLeituraCatalogo";
 import { DivergenciasGrade, buscarCelulasDivergencia } from "@/components/acervo/DivergenciasGrade";
+import { CardsDuplicadosBling, buscarCardsDuplicadosBling, type CardDuplicadoLinha } from "@/components/acervo/CardsDuplicadosBling";
 import { regraCelula, type CelulaDivergencia } from "@/lib/acervo/divergenciasGrade";
 import { chaveSistema, resolverSistemaConciliacao } from "@/lib/acervo/sistemaConciliacao";
 import { ControleDivergenciasMl } from "@/components/acervo/ControleDivergenciasMl";
@@ -359,8 +360,16 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
   // Fase é escolha do usuário: o que o filtro Fase esconde aparece como "+N em outras fases".
   const blingSemFase = useMemo(() => (celulasBling.data ?? []).filter(filtrarCelula("bling", "fase")),
     [celulasBling.data, linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
-  const blingForaFase = blingSemFase.length - blingRecorte.length;
-  const blingProdutos = useMemo(() => new Set(blingRecorte.map(c => c.sku)).size, [blingRecorte]);
+  const cardsDuplicadosBling = useQuery({ queryKey: ["bling-cards-duplicados"], queryFn: buscarCardsDuplicadosBling, enabled: modo === "divergencias" });
+  const filtrarCardDuplicado = (p: CardDuplicadoLinha, ignorar?: Grupo) => {
+    const info = linhas.find(l => l.sku === p.sku && l.regra === "bling_dois_cards_ativos") ?? linhas.find(l => l.sku === p.sku);
+    return aplica({ ...(info ?? {} as FilaLinha), ...p, regra: "bling_dois_cards_ativos", regra_nome: "Card duplicado no Bling", onde_resolver: "Bling" }, ignorar);
+  };
+  const cardsDuplicadosRecorte = useMemo(() => (cardsDuplicadosBling.data ?? []).filter(p => filtrarCardDuplicado(p)), [cardsDuplicadosBling.data, linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cardsDuplicadosSemFase = useMemo(() => (cardsDuplicadosBling.data ?? []).filter(p => filtrarCardDuplicado(p, "fase")), [cardsDuplicadosBling.data, linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const blingForaFase = blingSemFase.length + cardsDuplicadosSemFase.length - blingRecorte.length - cardsDuplicadosRecorte.length;
+  const blingProdutos = useMemo(() => new Set([...blingRecorte.map(c => c.sku), ...cardsDuplicadosRecorte.map(c => c.sku)]).size, [blingRecorte, cardsDuplicadosRecorte]);
+  const blingDivergencias = blingRecorte.length + cardsDuplicadosRecorte.length;
   const cards = useMemo(() => {
     const base = linhas.filter(l => aplica(l, "onde"));
     const contagem = contarPorCanal(base);
@@ -377,7 +386,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
     };
     const dim = canaisDaSuperficie(sistemasDim.data ?? [], regrasSup.data ?? []).sort((a, b) => (a.ordem ?? 9999) - (b.ordem ?? 9999));
     const dimSlugs = new Set(dim.map(d => d.slug));
-    const medirCanal = (onde: string) => onde === "Bling" ? { ...medir(onde), n: blingProdutos, divergencias: blingRecorte.length, quebra: blingForaFase > 0 ? `+${blingForaFase} em outras fases` : "" } : medir(onde);
+    const medirCanal = (onde: string) => onde === "Bling" ? { ...medir(onde), n: blingProdutos, divergencias: blingDivergencias, quebra: [cardsDuplicadosRecorte.length ? `${cardsDuplicadosRecorte.length} card duplicado` : "", blingForaFase > 0 ? `+${blingForaFase} em outras fases` : ""].filter(Boolean).join(" · ") } : medir(onde);
     const principais = dim.map(d => ({ onde: d.slug, label: d.nome, cor: d.cor ?? null, ...medirCanal(d.slug) }));
     const vistos = new Set(linhas.map(l => l.onde_resolver ?? "__sem__"));
     const fallback = [...vistos].filter(k => !dimSlugs.has(k))
@@ -385,7 +394,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
       .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label, "pt-BR"));
     return [...principais, ...fallback];
   // aplica depende dos parâmetros da URL
-  }, [linhas, sp, sistemasDim.data, regrasSup.data, blingProdutos, blingRecorte, blingForaFase]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linhas, sp, sistemasDim.data, regrasSup.data, blingProdutos, blingDivergencias, cardsDuplicadosRecorte, blingForaFase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canalSel = resolverSistemaConciliacao(sp.get("sistema"), cards, lista("onde").length === 1 ? lista("onde")[0] : null);
   useEffect(() => {
@@ -505,7 +514,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
   // Com card: só a ação daquele canal (VoltarFase em SNCF ou sem card). Sem card: ações com ao menos 1 produto pendente.
   const mostrarAcao = (canal: string, n: number) => canalSel ? canalSel === canal : n > 0;
   const estado = <>
-    {carregando ? "Carregando divergências…" : `${produtos + blingProdutos} produto(s) · ${recorte.length + blingRecorte.length} divergência(s)`}
+    {carregando ? "Carregando divergências…" : `${produtos + blingProdutos} produto(s) · ${recorte.length + blingDivergencias} divergência(s)`}
     {canalSel === "Bling" && blingForaFase > 0 && <span> · +{blingForaFase} em outras fases</span>}
     {" · "}
     <Link to="/vendas/produto/estoque/nomes-bling" className="underline-offset-2 hover:underline hover:text-foreground">Histórico de nomes no Bling</Link>
@@ -634,6 +643,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
       temFiltros={!!busca.trim() || semProduto || ['camada', 'regra', 'colecao'].some(k => !!sp.get(k)) || (!!sp.get('fase') && sp.get('fase') !== 'ativo')}
       filtrar={filtrarCelula(sistema)}
       instrucao={c => linhas.find(l => l.regra === regraCelula(sistema, c.campo))?.o_que_fazer ?? null} />)}
+    {canalSel === "Bling" && <CardsDuplicadosBling filtrar={p => filtrarCardDuplicado(p)} />}
     {canalSel === "Mercado Livre" && <DivergenciasMlGrade />}
     {canalSel === "XPM" && <XpmSaudeCadastro />}
     {!['Bling', 'Shopify', 'Mercado Livre'].includes(canalSel) && (carregando ? <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}</div>
