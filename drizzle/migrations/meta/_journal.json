@@ -1793,6 +1793,13 @@
       "when": 1796725526028,
       "tag": "0255_bling_card_fora_codigo_link",
       "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1796767085850,
+      "tag": "0256_xpm_fatura_recebimento_sem_aba_sem_medida",
+      "breakpoints": true
     }
   ]
 }
