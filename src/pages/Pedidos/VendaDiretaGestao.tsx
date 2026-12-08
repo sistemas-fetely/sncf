@@ -70,7 +70,7 @@ import { useCancelamentosComNfSP } from "@/components/venda-direta/CancelamentoC
 import { ClienteVDSheet } from "@/components/venda-direta/ClienteVDSheet";
 import { GavetaPedidoVD, useProdutosPorSku } from "@/components/venda-direta/GavetaPedidoVD";
 import { TrocarCdVDDialog } from "@/components/venda-direta/TrocarCdVDDialog";
-import { BotaoTrocaCd } from "@/components/pedidos/BotaoTrocaCd";
+import { BotaoTrocaCd, motivoInicialTrocaCd } from "@/components/pedidos/BotaoTrocaCd";
 import { DEVOLUCAO_ATIVA, QK_VD_DEVOLUCOES, useDevolucoesVD } from "@/components/venda-direta/DevolucaoVendaDireta";
 
 // `situacao` segue alimentando só as AÇÕES; exibição (fase/etapa/rótulo/quem age) vem da view + dimensões.
@@ -540,6 +540,7 @@ export default function VendaDiretaGestao() {
                             {aviso}
                             {etapa.map((a) => <BotaoIcone key={a.k} a={a} />)}
                             {(aviso || etapa.length > 0) && <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />}
+                            {podeEditar && <BotaoTrocaCd variante="icone" pedidoId={l.id} motivoInicial={motivoInicialTrocaCd(l)} onTrocar={() => setTrocaCd(l)} />}
                             <BotaoIcone a={{ k: "itens", label: "Ver itens", icon: List, onClick: () => setGavetaId(l.id) }} />
                             <BotaoIcone a={{ k: "imprimir", label: "Imprimir", icon: Printer, onClick: () => abrirImpressaoVD(l.id) }} />
                             {podeCancelar(l) && <BotaoIcone a={{ k: "cancel", label: rotuloCancelar(l), icon: l.pagamento_confirmado_em || l.nf_numero ? RotateCcw : Ban, onClick: () => tentarCancelar(l), destrutiva: true }} />}
