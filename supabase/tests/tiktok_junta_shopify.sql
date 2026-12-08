@@ -37,5 +37,10 @@ BEGIN
   SELECT count(*) INTO n FROM vw_gestao_marketplace WHERE id_externo = 'TIK-0003' AND shopify_order_name = '#1951';
   IF n <> 1 THEN RAISE EXCEPTION 'FALHOU: TIK-0003 sem nº Shopify #1951'; END IF;
 
+  -- Gestão B2C: espelho TikTok sem SHP vivo fica fora; #1964 (SHP vivo) e B2C comum ficam
+  IF EXISTS (SELECT 1 FROM vw_gestao_b2c WHERE order_name IN ('#1951','#1952','#1953','#1954','#1955','#1968','#T9001')) THEN RAISE EXCEPTION 'FALHOU: espelho TikTok na Gestão B2C'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM vw_gestao_b2c WHERE order_name = '#1964') THEN RAISE EXCEPTION 'FALHOU: SHP-1964 sumiu da Gestão B2C'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM vw_gestao_b2c WHERE order_name = '#T9002') THEN RAISE EXCEPTION 'FALHOU: B2C comum sumiu da Gestão B2C'; END IF;
+
   RAISE EXCEPTION 'TESTE_OK_ROLLBACK';
 END $t$;

@@ -11776,6 +11776,22 @@ export type Database = {
         }
         Relationships: []
       }
+      backup_vw_reposicao_sp_20261208: {
+        Row: {
+          def: string | null
+          em: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          def?: string | null
+          em?: string | null
+        }
+        Update: {
+          def?: string | null
+          em?: string | null
+        }
+        Relationships: []
+      }
       baixa_automatica_log: {
         Row: {
           conta_pagar_receber_id: string
@@ -101852,6 +101868,95 @@ export type Database = {
           valor_total?: number
         }
         Relationships: []
+      }
+      reposicao_colecao_regra: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          centro_id: string
+          classe: string | null
+          colecao: string
+          criado_em: string
+          criado_por: string | null
+          id: string
+          minimo: number
+          motivo: string | null
+          teto: number
+          teto_mais_inner: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          centro_id: string
+          classe?: string | null
+          colecao: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: string
+          minimo: number
+          motivo?: string | null
+          teto: number
+          teto_mais_inner?: boolean
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          centro_id?: string
+          classe?: string | null
+          colecao?: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: string
+          minimo?: number
+          motivo?: string | null
+          teto?: number
+          teto_mais_inner?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reposicao_colecao_regra_centro_id_fkey"
+            columns: ["centro_id"]
+            isOneToOne: false
+            referencedRelation: "centro_distribuicao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reposicao_colecao_regra_centro_id_fkey"
+            columns: ["centro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_consignado_estoque_parceiro"
+            referencedColumns: ["centro_id"]
+          },
+          {
+            foreignKeyName: "reposicao_colecao_regra_centro_id_fkey"
+            columns: ["centro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fato_devolucao"
+            referencedColumns: ["estabelecimento_id"]
+          },
+          {
+            foreignKeyName: "reposicao_colecao_regra_centro_id_fkey"
+            columns: ["centro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_fato_faturamento"
+            referencedColumns: ["estabelecimento_id"]
+          },
+          {
+            foreignKeyName: "reposicao_colecao_regra_centro_id_fkey"
+            columns: ["centro_id"]
+            isOneToOne: false
+            referencedRelation: "vw_nf_fetely_orfa"
+            referencedColumns: ["origem_centro_id"]
+          },
+          {
+            foreignKeyName: "reposicao_colecao_regra_classe_fkey"
+            columns: ["classe"]
+            isOneToOne: false
+            referencedRelation: "reposicao_regua"
+            referencedColumns: ["classe"]
+          },
+        ]
       }
       reposicao_parametro_centro: {
         Row: {
@@ -204400,6 +204505,9 @@ export type Database = {
           classe: string | null
           classe_rotulo: string | null
           cod_cadastro: string | null
+          colecao: string | null
+          colecao_minimo: number | null
+          colecao_teto: number | null
           disp_origem: number | null
           disp_sp: number | null
           disp_sr: number | null
@@ -204414,6 +204522,9 @@ export type Database = {
           nome_comercial: string | null
           posicao: number | null
           qtd_sugerida: number | null
+          regra_colecao: boolean | null
+          regra_colecao_classe: string | null
+          regra_colecao_motivo: string | null
           regua_minimo: number | null
           regua_teto: number | null
           ritmo: string | null
@@ -204428,6 +204539,13 @@ export type Database = {
         ComputedFields: never
         Relationships: [
           {
+            foreignKeyName: "fk_produto_colecao"
+            columns: ["colecao"]
+            isOneToOne: false
+            referencedRelation: "produto_colecao_cad_dim"
+            referencedColumns: ["rotulo"]
+          },
+          {
             foreignKeyName: "fk_produto_fase"
             columns: ["fase"]
             isOneToOne: false
@@ -204440,6 +204558,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "produto_tipo_dim"
             referencedColumns: ["rotulo"]
+          },
+          {
+            foreignKeyName: "reposicao_colecao_regra_classe_fkey"
+            columns: ["regra_colecao_classe"]
+            isOneToOne: false
+            referencedRelation: "reposicao_regua"
+            referencedColumns: ["classe"]
           },
         ]
       }
@@ -225265,6 +225390,21 @@ export type Database = {
           p_valor: number
         }
         Returns: Json
+      }
+      reposicao_colecao_regra_remover: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      reposicao_colecao_regra_salvar: {
+        Args: {
+          p_classe: string
+          p_colecao: string
+          p_minimo: number
+          p_motivo?: string
+          p_teto: number
+          p_teto_mais_inner?: boolean
+        }
+        Returns: string
       }
       reposicao_excecao_definir: {
         Args: {
