@@ -1,5 +1,5 @@
 export type FiltrosMarketplace = { marketplace: string; estagio: string; semTransportadora?: boolean; semCusto?: boolean; comAlerta?: boolean; busca: string };
-export type PedidoFiltro = { marketplace_codigo: string; estagio: string | null; transportadora_id: string | null; custo_transporte: number | null; id_externo: string; cliente_nome: string | null; numero_marketplace: string | null; alerta?: string | null };
+export type PedidoFiltro = { marketplace_codigo: string; estagio: string | null; transportadora_id: string | null; custo_transporte: number | null; id_externo: string; cliente_nome: string | null; numero_marketplace: string | null; shopify_order_name?: string | null; alerta?: string | null };
 
 export function filtrarPedidos<T extends PedidoFiltro>(pedidos: T[], filtros: FiltrosMarketplace): T[] {
   const busca = filtros.busca.trim().toLocaleLowerCase('pt-BR');
@@ -10,7 +10,7 @@ export function filtrarPedidos<T extends PedidoFiltro>(pedidos: T[], filtros: Fi
     (!filtros.comAlerta || temAlertaMarketplace(p)) &&
     (!filtros.semTransportadora || !p.transportadora_id) &&
     (!filtros.semCusto || p.custo_transporte == null || Number(p.custo_transporte) === 0) &&
-    (!busca || [p.id_externo, p.cliente_nome, p.numero_marketplace].some(v => v?.toLocaleLowerCase('pt-BR').includes(busca)))
+    (!busca || [p.id_externo, p.cliente_nome, p.numero_marketplace, p.shopify_order_name, p.shopify_order_name?.replace('#', '')].some(v => v?.toLocaleLowerCase('pt-BR').includes(busca)))
   );
 }
 

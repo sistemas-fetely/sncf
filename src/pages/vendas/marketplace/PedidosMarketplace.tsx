@@ -27,7 +27,7 @@ import { usePreferenciaTela } from '@/hooks/usePreferenciaTela';
 import { formatBRL } from '@/lib/format-currency';
 import { fmtDataHora } from '@/lib/data';
 import { formatError } from '@/lib/format-error';
-import { useMarketplace, useCadastroMarketplace, useAgendarMarketplace } from './useMarketplace';
+import { useMarketplace, useCadastroMarketplace, useAgendarMarketplace, useTikTokSemBling } from './useMarketplace';
 import { filtrarPedidos, normalizarEstagioMarketplace, podeAgendarMarketplace, temAlertaMarketplace, ordenarFasesMarketplace } from './regras';
 import { AgendarMarketplaceDialog } from './AgendarMarketplaceDialog';
 import { MarketplaceDrawer } from './MarketplaceDrawer';
@@ -55,6 +55,7 @@ function PedidosLista() {
     try { await agendamentoMutation.mutateAsync({ pedidoId, data: null }); toast.success('Agendamento removido.'); }
     catch (e) { toast.error(formatError(e)); }
   };
+  const tiktokSemBling = useTikTokSemBling();
   const agendar = usePermissaoAcaoOuSuperAdmin('acao.marketplace_agendar_pedido');
   const [pedidoAgendar, setPedidoAgendar] = useState<string | null>(null);
   const [estado, setEstado] = useEstadoTela({ busca: '', marketplace: 'todos', estagio: 'todos', comAlerta: false, ordem: '', pagina: 1, detalhe: '' }, { replaceKeys: ['busca'] });
@@ -118,7 +119,7 @@ function PedidosLista() {
           carregando={pedidos.isPending || cadastro.isPending} erro={erro ? formatError(erro) : null} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Input className="w-[240px]" aria-label="Buscar pedidos marketplace" placeholder="Buscar por pedido, cliente ou nº marketplace…" value={estado.busca} onChange={e => setEstado({ busca: e.target.value, pagina: 1 })} />
+        <Input className="w-[240px]" aria-label="Buscar pedidos marketplace" placeholder="Buscar por pedido, cliente, nº marketplace ou Shopify…" value={estado.busca} onChange={e => setEstado({ busca: e.target.value, pagina: 1 })} />
         <Select value={estado.marketplace} onValueChange={marketplace => setEstado({ marketplace, pagina: 1 })}>
           <SelectTrigger className="w-[190px]" aria-label="Marketplace"><SelectValue placeholder="Marketplace" /></SelectTrigger>
           <SelectContent><SelectItem value="todos">Marketplace: todos</SelectItem>{cadastro.data?.lojas.map(l => <SelectItem key={l.codigo} value={l.codigo}>{l.nome}</SelectItem>)}</SelectContent>
@@ -129,6 +130,8 @@ function PedidosLista() {
         </Select>
         <span className="text-xs text-muted-foreground">{filtrados.length} pedido{filtrados.length !== 1 ? 's' : ''} · {emAndamento.length} em andamento ({formatBRL(emAndamento.reduce((v, p) => v + Number(p.valor_liquido ?? 0), 0))})</span>
       </div>
+      {tiktokSemBling.data?.map(a => <div key={a.shopify_id} role="alert" className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-strong"><AlertTriangle className="h-4 w-4 shrink-0" />{a.alerta}</div>)}
+      {tiktokSemBling.error ? <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">Não foi possível conferir pedidos TikTok da Shopify sem pedido no Bling: {formatError(tiktokSemBling.error)}</div> : null}
       {erro ? <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{formatError(erro)} <Button variant="outline" size="sm" onClick={() => { void pedidos.refetch(); void cadastro.refetch(); if (recebiveis.error) void recebiveis.refetch(); }}>Tentar novamente</Button></div> : null}
       <Card><CardContent className="p-0"><TooltipProvider><Table containerClassName="overflow-x-auto lg:overflow-visible" className="w-full min-w-[960px] table-fixed lg:min-w-0">
         <colgroup><col className="w-[15%]" /><col className="w-[5%]" /><col className="w-[10%]" /><col className="w-[12%]" /><col className="w-[8%]" /><col className="w-[8%]" /><col className="w-[12%]" /><col className="w-[7%]" /><col className="w-[12%]" /><col className="w-[8%]" /><col className="w-[3%]" /></colgroup>
@@ -138,7 +141,7 @@ function PedidosLista() {
         </TableRow></TableHeader><TableBody>
           {pedidos.isPending || cadastro.isPending ? <TableRow><TableCell colSpan={11} className="py-8 text-center"><Skeleton className="mx-auto h-4 w-32" /></TableCell></TableRow> : visiveis.map(p => <TableRow key={p.pedido_id} data-foco-id={p.pedido_id} tabIndex={0} aria-label={`Abrir ${p.id_externo}`} className="cursor-pointer transition-colors duration-700" onClick={() => setEstado({ detalhe: p.pedido_id })} onKeyDown={e => { if (e.key === 'Enter') setEstado({ detalhe: p.pedido_id }); }}>
             <TableCell className="px-2"><div className="flex flex-wrap items-center gap-1"><span className="font-mono text-xs">{p.id_externo}</span><Selo estado="info">{p.marketplace_nome}</Selo></div></TableCell>
-            <TableCell className="px-2 font-mono text-xs">{p.bling_numero ? `#${p.bling_numero}` : '—'}</TableCell>
+            <TableCell className="px-2 font-mono text-xs"><div>{p.bling_numero ? `#${p.bling_numero}` : '—'}</div>{p.shopify_order_name && <div className="text-[10px] text-muted-foreground" title="Pedido na Shopify">Shopify {p.shopify_order_name}</div>}</TableCell>
             <TableCell className="px-2 text-xs"><div>{fmtDataHora(p.data_pedido)}</div><div className="text-muted-foreground">{p.horas_no_estagio == null ? '—' : `há ${Number((Number(p.horas_no_estagio) / 24).toFixed(1))} d`}</div></TableCell>
             <TableCell className="px-2 text-xs"><div className="truncate" title={p.cliente_nome ?? ''}>{p.cliente_nome ?? '—'}</div><div className="truncate text-muted-foreground">{[p.cidade, p.uf].filter(Boolean).join('/') || '—'}</div></TableCell>
             <TableCell className="break-words px-2 text-xs">{p.cd_nome ?? '—'}</TableCell>

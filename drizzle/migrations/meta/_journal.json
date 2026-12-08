@@ -1814,6 +1814,13 @@
       "when": 1796767449564,
       "tag": "0258_mesa_produto_conciliacao_join_unico",
       "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1796770317268,
+      "tag": "0259_tiktok_junta_shopify",
+      "breakpoints": true
     }
   ]
 }

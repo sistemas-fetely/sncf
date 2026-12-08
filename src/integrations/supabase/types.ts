@@ -41580,7 +41580,28 @@ export type Database = {
             foreignKeyName: "devolucao_shopify_pedido_id_fkey"
             columns: ["shopify_pedido_id"]
             isOneToOne: false
+            referencedRelation: "vw_gestao_marketplace"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "devolucao_shopify_pedido_id_fkey"
+            columns: ["shopify_pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_marketplace_tiktok_sem_bling"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "devolucao_shopify_pedido_id_fkey"
+            columns: ["shopify_pedido_id"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_pedidos_rastreio"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "devolucao_shopify_pedido_id_fkey"
+            columns: ["shopify_pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_shopify_tiktok_espelho"
             referencedColumns: ["shopify_id"]
           },
           {
@@ -43690,7 +43711,28 @@ export type Database = {
             foreignKeyName: "documentos_venda_ref_shopify_id_fkey"
             columns: ["ref_shopify_id"]
             isOneToOne: true
+            referencedRelation: "vw_gestao_marketplace"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "documentos_venda_ref_shopify_id_fkey"
+            columns: ["ref_shopify_id"]
+            isOneToOne: true
+            referencedRelation: "vw_marketplace_tiktok_sem_bling"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "documentos_venda_ref_shopify_id_fkey"
+            columns: ["ref_shopify_id"]
+            isOneToOne: true
             referencedRelation: "vw_shopify_pedidos_rastreio"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "documentos_venda_ref_shopify_id_fkey"
+            columns: ["ref_shopify_id"]
+            isOneToOne: true
+            referencedRelation: "vw_shopify_tiktok_espelho"
             referencedColumns: ["shopify_id"]
           },
         ]
@@ -105721,7 +105763,28 @@ export type Database = {
             foreignKeyName: "shopify_itens_pedido_id_fkey"
             columns: ["pedido_id"]
             isOneToOne: false
+            referencedRelation: "vw_gestao_marketplace"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "shopify_itens_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_marketplace_tiktok_sem_bling"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "shopify_itens_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_pedidos_rastreio"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "shopify_itens_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_shopify_tiktok_espelho"
             referencedColumns: ["shopify_id"]
           },
         ]
@@ -105993,7 +106056,28 @@ export type Database = {
             foreignKeyName: "shopify_pedido_cliente_shopify_id_fkey"
             columns: ["shopify_id"]
             isOneToOne: true
+            referencedRelation: "vw_gestao_marketplace"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "shopify_pedido_cliente_shopify_id_fkey"
+            columns: ["shopify_id"]
+            isOneToOne: true
+            referencedRelation: "vw_marketplace_tiktok_sem_bling"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "shopify_pedido_cliente_shopify_id_fkey"
+            columns: ["shopify_id"]
+            isOneToOne: true
             referencedRelation: "vw_shopify_pedidos_rastreio"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "shopify_pedido_cliente_shopify_id_fkey"
+            columns: ["shopify_id"]
+            isOneToOne: true
+            referencedRelation: "vw_shopify_tiktok_espelho"
             referencedColumns: ["shopify_id"]
           },
         ]
@@ -154481,7 +154565,28 @@ export type Database = {
             foreignKeyName: "devolucao_shopify_pedido_id_fkey"
             columns: ["shopify_pedido_id"]
             isOneToOne: false
+            referencedRelation: "vw_gestao_marketplace"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "devolucao_shopify_pedido_id_fkey"
+            columns: ["shopify_pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_marketplace_tiktok_sem_bling"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "devolucao_shopify_pedido_id_fkey"
+            columns: ["shopify_pedido_id"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_pedidos_rastreio"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "devolucao_shopify_pedido_id_fkey"
+            columns: ["shopify_pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_shopify_tiktok_espelho"
             referencedColumns: ["shopify_id"]
           },
           {
@@ -157395,7 +157500,28 @@ export type Database = {
             foreignKeyName: "devolucao_shopify_pedido_id_fkey"
             columns: ["shopify_pedido_id"]
             isOneToOne: false
+            referencedRelation: "vw_gestao_marketplace"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "devolucao_shopify_pedido_id_fkey"
+            columns: ["shopify_pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_marketplace_tiktok_sem_bling"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "devolucao_shopify_pedido_id_fkey"
+            columns: ["shopify_pedido_id"]
+            isOneToOne: false
             referencedRelation: "vw_shopify_pedidos_rastreio"
+            referencedColumns: ["shopify_id"]
+          },
+          {
+            foreignKeyName: "devolucao_shopify_pedido_id_fkey"
+            columns: ["shopify_pedido_id"]
+            isOneToOne: false
+            referencedRelation: "vw_shopify_tiktok_espelho"
             referencedColumns: ["shopify_id"]
           },
           {
@@ -172648,6 +172774,8 @@ export type Database = {
           rastreio_status: string | null
           recebido_em: string | null
           servico_marketplace: string | null
+          shopify_id: string | null
+          shopify_order_name: string | null
           subetapa: string | null
           transportadora_id: string | null
           transportadora_nome: string | null
@@ -176324,6 +176452,31 @@ export type Database = {
             referencedColumns: ["codigo"]
           },
         ]
+      }
+      vw_marketplace_tiktok_sem_bling: {
+        Row: {
+          alerta: string | null
+          created_at_shopify: string | null
+          order_name: string | null
+          shopify_id: string | null
+          tiktok_order_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alerta?: never
+          created_at_shopify?: string | null
+          order_name?: string | null
+          shopify_id?: string | null
+          tiktok_order_id?: never
+        }
+        Update: {
+          alerta?: never
+          created_at_shopify?: string | null
+          order_name?: string | null
+          shopify_id?: string | null
+          tiktok_order_id?: never
+        }
+        Relationships: []
       }
       vw_mesa_classificacao_grupo: {
         Row: {
@@ -206506,6 +206659,34 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      vw_shopify_tiktok_espelho: {
+        Row: {
+          cancelled_at: string | null
+          created_at_shopify: string | null
+          financial_status: string | null
+          order_name: string | null
+          shopify_id: string | null
+          tiktok_order_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cancelled_at?: string | null
+          created_at_shopify?: string | null
+          financial_status?: string | null
+          order_name?: string | null
+          shopify_id?: string | null
+          tiktok_order_id?: never
+        }
+        Update: {
+          cancelled_at?: string | null
+          created_at_shopify?: string | null
+          financial_status?: string | null
+          order_name?: string | null
+          shopify_id?: string | null
+          tiktok_order_id?: never
+        }
+        Relationships: []
+      }
       vw_shopify_variante: {
         Row: {
           barcode_shopify: string | null
@@ -222873,9 +223054,21 @@ export type Database = {
         Returns: number
       }
       fn_shopify_endereco_parse: { Args: { p_addr: Json }; Returns: Json }
+      fn_shopify_espelho_tiktok: {
+        Args: { p_shopify_id: string }
+        Returns: boolean
+      }
       fn_shopify_estoque_liberar: {
         Args: { p_skus: string[] }
         Returns: number
+      }
+      fn_shopify_pedido_eh_tiktok: {
+        Args: { p_payment_method_raw: string; p_tags: string }
+        Returns: boolean
+      }
+      fn_shopify_pedido_tiktok_order_id: {
+        Args: { p_tags: string }
+        Returns: string
       }
       fn_simular_portao: {
         Args: { p_fonte?: string; p_rota: string; p_user_id: string }

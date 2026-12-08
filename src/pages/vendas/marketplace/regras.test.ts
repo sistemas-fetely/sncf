@@ -7,6 +7,11 @@ const pedidos = [
   { id_externo: 'SPE-0001', marketplace_codigo: 'SPE', estagio: 'entregue', transportadora_id: 'portador', custo_transporte: 20, cliente_nome: 'João', numero_marketplace: '789' },
 ];
 describe('Marketplace transporte', () => {
+  it('busca acha o pedido pelo nº da Shopify, com ou sem #', () => {
+    const lista = [{ ...pedidos[0], shopify_order_name: '#1951' }, pedidos[1]];
+    expect(filtrarPedidos(lista, { ...filtros, busca: '1951' }).map(p => p.id_externo)).toEqual(['TIK-0001']);
+    expect(filtrarPedidos(lista, { ...filtros, busca: '#1951' }).map(p => p.id_externo)).toEqual(['TIK-0001']);
+  });
   it('ordena espera pela ordem 45 da view entre separação e trânsito', () => {
     expect(ordenarFasesMarketplace([{ codigo: 'agendado', ordem: 15 }, { codigo: 'em_transporte', ordem: 50 }, { codigo: 'em_separacao', ordem: 40 }], [{ estagio: 'agendado', estagio_ordem: 45 }]).map(f => f.codigo)).toEqual(['em_separacao', 'agendado', 'em_transporte']);
   });

@@ -21,6 +21,7 @@ export type PedidoMarketplace = {
   devolucao_numero: string | null; devolucao_status: string | null; cancelado_em: string | null;
   entregue_em: string | null; liquido_estimado: number | null; eh_desvio: boolean | null; agendado_para: string | null;
   estagio_pedido: string | null; liberado_para_postar: boolean | null; agendamento_liberado_em: string | null;
+  shopify_order_name: string | null; shopify_id: string | null;
 };
 export type Portador = { id: string; nome: string };
 export type Loja = { codigo: string; nome: string; centro_codigo: string | null; parceiro_id: string | null; portador_nome: string | null };
@@ -38,6 +39,15 @@ async function lerTudo<T>(tabela: string, colunas = '*', ordenar = 'pedido_id'):
 
 export function useMarketplace() {
   return useQuery({ queryKey: ['marketplace', 'pedidos'], queryFn: () => lerTudo<PedidoMarketplace>('vw_gestao_marketplace', '*', 'pedido_id') });
+}
+export type TikTokSemBling = { shopify_id: string; order_name: string; tiktok_order_id: string | null; alerta: string };
+/** Pedido TikTok pago na Shopify há +30 min sem TIK no Bling (integração TikTok→Bling caiu). */
+export function useTikTokSemBling() {
+  return useQuery({ queryKey: ['marketplace', 'tiktok-sem-bling'], queryFn: async () => {
+    const { data, error } = await db.from('vw_marketplace_tiktok_sem_bling').select('shopify_id,order_name,tiktok_order_id,alerta').order('created_at_shopify');
+    if (error) throw error;
+    return (data ?? []) as TikTokSemBling[];
+  } });
 }
 export function useAgendarMarketplace() {
   const qc = useQueryClient();

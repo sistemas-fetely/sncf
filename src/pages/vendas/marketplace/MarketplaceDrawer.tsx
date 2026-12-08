@@ -67,7 +67,7 @@ export function MarketplaceDrawer({ pedido: p, recebivel, onClose, onTransporte,
   const custoTransp = p.custo_transporte ?? (p.transportes ?? []).reduce((s, t) => s + Number(t.valor ?? 0), 0);
 
   return <PedidoCanalDrawer open onOpenChange={v => { if (!v) onClose(); }}
-    titulo={<>{p.id_externo} <Selo estado="info">{p.marketplace_nome}</Selo></>}
+    titulo={<>{p.id_externo} <Selo estado="info">{p.marketplace_nome}</Selo>{p.bling_numero && <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">Bling #{p.bling_numero}</span>}{p.shopify_order_name && <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">Shopify {p.shopify_order_name}</span>}</>}
     descricao={[p.cliente_nome, p.data_pedido ? formatDateBR(p.data_pedido) : null].filter(Boolean).join(' · ')}
   >
     <div className="space-y-1 rounded-md border border-info/30 bg-info/10 p-3">
@@ -109,9 +109,10 @@ export function MarketplaceDrawer({ pedido: p, recebivel, onClose, onTransporte,
     <DevolucaoTikTok pedidoId={p.pedido_id} ir={ir} />
     {p.devolucao_numero && <Bloco titulo="Devolução"><Linha label="Número" valor={p.devolucao_numero} /><Linha label="Status" valor={p.devolucao_status} /><Button variant="link" className="px-0" onClick={() => ir('/devolucoes?canal=b2c')}>Devoluções e Correções</Button></Bloco>}
 
-    <Dobra aberto={false} resumo={['Referências', p.numero_marketplace && `${p.marketplace_codigo?.toUpperCase() ?? p.marketplace_nome} ${p.numero_marketplace}`, p.bling_numero && `Bling ${p.bling_numero}`].filter(Boolean).join(' · ')}>
+    <Dobra aberto={false} resumo={['Referências', p.numero_marketplace && `${p.marketplace_codigo?.toUpperCase() ?? p.marketplace_nome} ${p.numero_marketplace}`, p.bling_numero && `Bling ${p.bling_numero}`, p.shopify_order_name && `Shopify ${p.shopify_order_name}`].filter(Boolean).join(' · ')}>
       <Linha label="Nº marketplace" valor={p.numero_marketplace} />
       <Linha label="Pedido Bling" valor={p.bling_numero} />
+      <Linha label="Pedido Shopify" valor={p.shopify_order_name} />
       <Linha label="Data" valor={p.data_pedido ? formatDateBR(p.data_pedido) : null} />
     </Dobra>
 
