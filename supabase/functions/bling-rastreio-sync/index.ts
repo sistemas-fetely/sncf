@@ -1,3 +1,4 @@
+import { filtrarPedidosRastreio } from "../_shared/pedido-tiktok.ts";
 // bling-rastreio-sync: busca o codigo de rastreio SRO dos pedidos em transporte
 // via Correios, lendo a etiqueta PDF gerada na integracao de logistica do Bling.
 // Fontes: B2B e transferências internas (canal 'interno') (pedido_remessa.bling_pedido_id)
@@ -329,6 +330,42 @@ Deno.serve(async (req) => {
       if (!porPedido.has(pedidoId)) porPedido.set(pedidoId, []);
     }
 
+    // TikTok via Shopify: nenhuma fonte (venda, NF substituta ou TRS) lê etiqueta.
+    const pulados_tiktok: { pedido_id: string; motivo: string }[] = [];
+    if (porPedido.size > 0) {
+      const { data: internos, error: eInternos } = await supabase.from("pedidos")
+        .select("id, id_externo").in("id", [...porPedido.keys()]);
+      if (eInternos) throw new Error(`ler identidade dos pedidos: ${eInternos.message}`);
+      const porNome = new Map<string, string>();
+      for (const p of internos ?? []) {
+        if (String(p.id_externo ?? "").startsWith("SHP-")) {
+          const nome = String(p.id_externo).slice(4);
+          porNome.set(nome, p.id);
+          porNome.set(`#${nome}`, p.id);
+        }
+      }
+      const porShopify = new Map<string, string>();
+      for (const f of filaB2c ?? []) {
+        const id = f.pedido_id || porNome.get(String(f.order_name ?? ""));
+        if (id && f.shopify_pedido_id) porShopify.set(String(f.shopify_pedido_id), id);
+      }
+      const espelhos: { shopify_id: string; order_name: string; wns_pedido_id: string | null; payment_method_raw: string | null; tags: unknown }[] = [];
+      for (const [campo, valores] of [["order_name", [...porNome.keys()]], ["shopify_id", [...porShopify.keys()]], ["wns_pedido_id", [...porPedido.keys()]]] as const) {
+        if (!valores.length) continue;
+        const { data, error } = await supabase.from("shopify_pedidos")
+          .select("shopify_id, order_name, wns_pedido_id, payment_method_raw, tags").in(campo, valores);
+        if (error) throw new Error(`ler origem TikTok: ${error.message}`);
+        espelhos.push(...(data ?? []));
+      }
+      filtrarPedidosRastreio(espelhos, (p, motivo) => {
+        const id = p.wns_pedido_id || porShopify.get(String(p.shopify_id)) || porNome.get(p.order_name);
+        if (id && porPedido.delete(id)) {
+          pulados_tiktok.push({ pedido_id: id, motivo });
+          console.log("[bling-rastreio-sync]", id, motivo);
+        }
+      });
+    }
+
     // 3. Só rastreio vigente resolve o pedido; o histórico não impede buscar o reenvio.
     const pedidoIds = [...porPedido.keys()];
     let jaResolvidos = new Set<string>();
@@ -477,6 +514,7 @@ Deno.serve(async (req) => {
           candidatos_nf_transferencia,
           fora_da_janela,
           pulado_mesa_sp,
+          pulados_tiktok,
           processados: 0,
           resultados: [],
         }),
@@ -629,6 +667,7 @@ Deno.serve(async (req) => {
       ja_resolvidos: jaResolvidos.size,
       fora_da_janela,
       pulado_mesa_sp,
+      pulados_tiktok,
       processados: pendentes.length,
       registrados: resultados.filter((r) => r.resultado === "registrado").length,
       sem_etiqueta: resultados.filter((r) => r.resultado === "sem_etiqueta").length,

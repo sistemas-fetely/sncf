@@ -49,6 +49,8 @@
 // events. O desenho fica aberto — funcao separada, disparada por evento de
 // rastreio, chamando `fulfillmentEventCreate`. Nada disso e feito aqui.
 
+import { filtrarPedidosRastreio } from "../_shared/pedido-tiktok.ts";
+
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { makeShopifyAdmin, gidPedido } from "../_shared/shopify/admin-client.ts";
 
@@ -250,9 +252,27 @@ Deno.serve(async (req) => {
     ja_existiam: 0,
     erros: 0,
     dry,
+    pulados_tiktok: [] as { shopify_pedido_id: string; motivo: string }[],
     avisos_reenvio: [] as Record<string, unknown>[],
     detalhes: [] as Detalhe[],
   };
+
+  const semTikTok = <T extends {
+    shopify_id: unknown;
+    payment_method_raw?: string | null;
+    tags?: unknown;
+    order_name?: string | null;
+    created_at_shopify?: string | null;
+    wns_pedido_id?: string | null;
+    fulfillment_status?: string | null;
+  }>(pedidos: T[]) =>
+    filtrarPedidosRastreio(pedidos, (p, motivo) => {
+      const shopify_pedido_id = String(p.shopify_id);
+      if (!resultado.pulados_tiktok.some((r) => r.shopify_pedido_id === shopify_pedido_id)) {
+        resultado.pulados_tiktok.push({ shopify_pedido_id, motivo });
+        console.log("[shopify-fulfillment-push]", shopify_pedido_id, motivo);
+      }
+    });
 
   try {
     // ── 1. Pedidos da loja que ainda nao estao fulfillados ──────────────────
@@ -260,7 +280,7 @@ Deno.serve(async (req) => {
     // decisao final e sempre da API do Shopify, mais abaixo.
     const { data: pedidosLoja, error: ePed } = await supabase
       .from("shopify_pedidos")
-      .select("shopify_id, order_name, fulfillment_status, cancelled_at, created_at_shopify")
+      .select("shopify_id, order_name, fulfillment_status, cancelled_at, created_at_shopify, payment_method_raw, tags")
       .is("cancelled_at", null)
       .or("fulfillment_status.is.null,fulfillment_status.neq.fulfilled")
       .order("created_at_shopify", { ascending: false })
@@ -273,7 +293,7 @@ Deno.serve(async (req) => {
     // Mapa proprio da data de criacao no Shopify: so a fonte 3c le (janela da
     // Admin API). Correios e mesa_sp seguem sem olhar para ela.
     const criadoEmShopify = new Map<string, string | null>();
-    for (const p of pedidosLoja ?? []) {
+    for (const p of semTikTok(pedidosLoja ?? [])) {
       const loja = String(p.shopify_id);
       abertos.set(loja, p.order_name ?? null);
       criadoEmShopify.set(loja, p.created_at_shopify ?? null);
@@ -285,14 +305,14 @@ Deno.serve(async (req) => {
       const desde = new Date(Date.now() - 30 * 86400000).toISOString();
       const { data: pedFul, error: eFul } = await supabase
         .from("shopify_pedidos")
-        .select("shopify_id, order_name, created_at_shopify")
+        .select("shopify_id, order_name, created_at_shopify, payment_method_raw, tags")
         .is("cancelled_at", null)
         .eq("fulfillment_status", "fulfilled")
         .gte("created_at_shopify", desde)
         .order("created_at_shopify", { ascending: false })
         .limit(200);
       if (eFul) throw new Error(`ler shopify_pedidos fulfillados: ${eFul.message}`);
-      for (const p of pedFul ?? []) {
+      for (const p of semTikTok(pedFul ?? [])) {
         const loja = String(p.shopify_id);
         if (abertos.has(loja)) continue;
         abertos.set(loja, p.order_name ?? null);
@@ -336,12 +356,12 @@ Deno.serve(async (req) => {
       if (porShopify.size > 0) {
         const { data: spR, error: eSpR } = await supabase
           .from("shopify_pedidos")
-          .select("shopify_id, order_name, fulfillment_status, created_at_shopify, wns_pedido_id")
+          .select("shopify_id, order_name, fulfillment_status, created_at_shopify, wns_pedido_id, payment_method_raw, tags")
           .is("cancelled_at", null)
           .in("shopify_id", [...porShopify.keys()]);
         if (eSpR) throw new Error(`ler shopify_pedidos (reenvio): ${eSpR.message}`);
         const agora = Date.now();
-        for (const p of spR ?? []) {
+        for (const p of semTikTok(spR ?? [])) {
           const loja = String(p.shopify_id);
           const dv = porShopify.get(loja);
           if (!dv) continue;
