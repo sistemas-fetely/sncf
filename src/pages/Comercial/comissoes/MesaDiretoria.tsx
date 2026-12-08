@@ -72,6 +72,7 @@ export function MesaDiretoria() {
       if (r.ok !== true) { setErro(r.erro ?? `O banco não confirmou a decisão: ${JSON.stringify(data)}`); return; }
       toast.success(r.nota ?? (dec.tipo === "aprovar" ? "Comissão aprovada." : "Comissão recusada."));
       await Promise.all([
+        qc.invalidateQueries({ queryKey: ["comissao-validacao"] }),
         qc.invalidateQueries({ queryKey: ["comissao-aguardando-diretoria"] }),
         qc.invalidateQueries({ queryKey: ["comissao-a-apurar"] }),
         qc.invalidateQueries({ queryKey: ["comissao-posicao"] }),

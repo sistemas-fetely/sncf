@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, Loader2, Play } from "lucide-react";
 import { fmtBRL, fmtPct, isBloqueada, motivoBloqueio } from "./fmt";
+import { MesaValidacao } from "./MesaValidacao";
 import { MesaDiretoria } from "./MesaDiretoria";
 
 interface Candidata {
@@ -101,6 +102,7 @@ export function AbaApurar() {
           `${bloq} nota(s) bloqueada(s): ${bloqueios.map((b) => `${b.nf} (${b.motivo})`).join(", ")}`,
         );
       }
+      await qc.invalidateQueries({ queryKey: ["comissao-validacao"] });
       await qc.invalidateQueries({ queryKey: ["comissao-a-apurar"] });
       await qc.invalidateQueries({ queryKey: ["comissao-posicao"] });
       await qc.invalidateQueries({ queryKey: ["comissao-extrato"] });
@@ -113,6 +115,7 @@ export function AbaApurar() {
 
   return (
     <div className="space-y-4">
+    <MesaValidacao />
     <MesaDiretoria />
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-3">

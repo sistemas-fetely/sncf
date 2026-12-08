@@ -194,7 +194,7 @@ export function AbaApuradas() {
                       </TableCell>
                       <TableCell>
                         <Badge variant={vencidas > 0 ? "destructive" : "secondary"}>
-                          {p.status ?? "—"}
+                          {p.status === "aguardando_validacao" ? "Aguardando validação" : p.status ?? "—"}
                         </Badge>
                       </TableCell>
                     </TableRow>
