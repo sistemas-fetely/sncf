@@ -45,6 +45,7 @@ import { EstacaoDocumentos } from "./expedicao-sp/EstacaoDocumentos";
 import { EstacaoSeparacao } from "./expedicao-sp/EstacaoSeparacao";
 import { AguardandoItemMesa, SeloItensFaltantes } from "./expedicao-sp/AguardandoItemMesa";
 import { FaixaInstrucaoExpedicao, SeloInstrucaoExpedicao } from "./expedicao-sp/FaixaInstrucaoExpedicao";
+import { FaixaTrocaCdPausa } from "@/components/pedidos/TrocaCdAvisos";
 import { bloqueiaAvancoInstrucao } from "@/lib/pedidos/instrucaoExpedicao";
 import { TrilhaPedido } from "./expedicao-sp/TrilhaPedido";
 import { ConfirmacaoMovimentoMesa, MoverPedidoMesa } from "./expedicao-sp/MoverPedidoMesa";
@@ -562,6 +563,7 @@ export default function ExpedicaoSp() {
             <>
               {selecionadoInterno && <TimelineTransferencia pedidoId={selecionado.id} />}
               {!selecionadoInterno && <FaixaInstrucaoExpedicao pedido={selecionado} />}
+              <FaixaTrocaCdPausa nivel={selecionado.atencao_nivel} motivo={selecionado.atencao_motivo} />
               <Card>
                 <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
                     <div className="min-w-0 space-y-1">
@@ -1116,6 +1118,7 @@ function QuadroBancada({
                     <span className={cn("block", p.estourou_limite ? "text-warning-strong" : "text-muted-foreground")}>
                       {ehTransferenciaMesa(p.canal) ? `${p.etapa_rotulo ?? p.etapa} · ` : ""}{tempoParado(p.minutos_parado)}
                     </span>
+                    <FaixaTrocaCdPausa nivel={p.atencao_nivel} motivo={p.atencao_motivo} className="mt-1" />
                   </button>
   );
   if (colunas.length === 0) return null;

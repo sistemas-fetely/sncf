@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { CodProduto } from "@/components/produto/CodProduto";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SeloConfirmacaoAutomatica, usePixSafrapay } from "@/components/venda-direta/PixSafrapay";
 import { rotuloFormaPagamento } from "@/components/venda-direta/LinkCartao";
@@ -10,7 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { TrilhaDevolucao, type DevolucaoVD } from "./DevolucaoVendaDireta";
 import { SecaoCancelamentoNf, type CancelamentoNfSP } from "./CancelamentoComNfVD";
-import { QK_VD_GAVETA } from "./queryKeys";
+import { QK_VD_GAVETA, invalidarVendaDireta } from "./queryKeys";
+import { TrocaCdAndamentoPainel } from "@/components/pedidos/TrocaCdAndamentoPainel";
 import { naoMapeada, type ClassificacaoVD, type Marcos } from "./FunilVD";
 import { cn } from "@/lib/utils";
 import { EnderecoEntregaBloco } from "@/components/pedidos/EnderecoEntregaBloco";
@@ -148,6 +149,7 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
   classificacao?: ClassificacaoVD | null;
 }) {
   const { podeEditar } = usePermissoesTela("tela.venda_direta_gestao");
+  const qc = useQueryClient();
   const id = linha?.id;
   const itensQ = useQuery({
     queryKey: [...QK_VD_GAVETA, "itens", id],
@@ -207,6 +209,7 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
         </SheetHeader>
         {l && (
           <div className="flex-1 space-y-5 overflow-y-auto p-4">
+            <TrocaCdAndamentoPainel pedidoId={l.id} onMudou={() => invalidarVendaDireta(qc)} />
             <ExpectativaClienteVD key={`exp-${l.id}`} pedidoId={l.id} data={l.data_expectativa_cliente} estagio={l.estagio}
               cancelado={!!l.cancelado_em} podeEditar={podeEditar} despacho={l} />
             {classificacao && <LinhaDoTempo c={classificacao} />}

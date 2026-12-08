@@ -3,87 +3,81 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { rawMessage } from "@/lib/format-error";
-import { formatBRL } from "@/lib/format-currency";
+import { formatError, rawMessage } from "@/lib/format-error";
 import { invalidarPedido } from "@/lib/pedidos/invalidarPedido";
+import { mensagemResultadoTrocaCd, type ResultadoTrocaCd } from "@/lib/pedidos/trocaCd";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { ParceiroBusca, buscarParceiros } from "@/components/parceiros/ParceiroBusca";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AvisoPosDescidaTrocaCd } from "@/components/pedidos/TrocaCdAvisos";
+import { useTrocaCdEstado } from "@/components/pedidos/useTrocaCdEstado";
 import { invalidarVendaDireta } from "./queryKeys";
 import { argsTrocaCdVD, exigeTransportadoraVD, podeConfirmarTrocaCdVD, type PedidoTrocaCdVD } from "./trocarCdVD";
-
-interface Resultado {
-  ok: boolean; erro?: string; de: string; para: string;
-  frete_estimado?: number | null; prazo_dias?: number | null;
-  bling_cancelado?: string | number | null;
-  vai_para_xpm?: boolean;
-  sem_saldo_destino?: { sku: string; quantidade: number; saldo: number }[];
-}
 
 export function TrocarCdVDDialog({ pedido, onClose }: { pedido: PedidoTrocaCdVD; onClose: () => void }) {
   const qc = useQueryClient();
   const [centro, setCentro] = useState("");
   const [transportadora, setTransportadora] = useState("");
   const [motivo, setMotivo] = useState("");
+  const estadoQ = useTrocaCdEstado(pedido.id);
   const opcoes = useQuery({
     queryKey: ["vd-trocar-cd-opcoes"],
     queryFn: async () => {
-      const [cds, canais, braspress] = await Promise.all([
-        supabase.from("centro_distribuicao").select("codigo, rotulo_curto").eq("ativo", true).eq("vende", true).order("rotulo_curto"),
-        supabase.from("centro_canal").select("centro_codigo").eq("canal", "B2C").eq("habilitado", true),
-        buscarParceiros({ q: "braspress", tipo: "transportadora", com_bling: true, limite: 1 }),
-      ]);
-      if (cds.error) throw cds.error;
-      if (canais.error) throw canais.error;
-      const habilitados = new Set(canais.data.map((c) => c.centro_codigo));
-      return { cds: cds.data.filter((c) => habilitados.has(c.codigo)), braspressId: braspress[0]?.id ?? "" };
+      const braspress = await buscarParceiros({ q: "braspress", tipo: "transportadora", com_bling: true, limite: 1 });
+      return { braspressId: braspress[0]?.id ?? "" };
     },
   });
+
   useEffect(() => {
-    if (!opcoes.data) return;
-    setCentro(opcoes.data.cds.find((c) => c.codigo === "XPM-SC")?.codigo ?? "");
-    setTransportadora(opcoes.data.braspressId);
+    const destinos = estadoQ.data?.destinos ?? [];
+    if (!destinos.length) return;
+    setCentro((atual) => destinos.some((c) => c.codigo === atual) ? atual : destinos.find((c) => c.codigo === "XPM-SC")?.codigo ?? destinos[0].codigo);
+  }, [estadoQ.data]);
+  useEffect(() => {
+    if (opcoes.data) setTransportadora((atual) => atual || opcoes.data.braspressId);
   }, [opcoes.data]);
+  useEffect(() => { if (estadoQ.error) toast.error(formatError(estadoQ.error)); }, [estadoQ.error]);
   useEffect(() => { if (opcoes.error) toast.error(rawMessage(opcoes.error)); }, [opcoes.error]);
+
   const trocar = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.rpc("vd_trocar_cd" as never, argsTrocaCdVD(pedido.id, centro, motivo, transportadora) as never);
+      const { data, error } = await supabase.rpc("fn_pedido_trocar_cd" as never, argsTrocaCdVD(pedido.id, centro, motivo, transportadora) as never);
       if (error) throw error;
-      const resultado = data as unknown as Resultado | null;
-      if (!resultado?.ok) throw new Error(resultado?.erro ?? "Não foi possível trocar o CD.");
-      return resultado;
+      const resultado = data as unknown as ResultadoTrocaCd | null;
+      if (resultado?.ok === false) throw new Error(resultado.erro ?? "Não foi possível trocar o CD.");
+      const mensagem = mensagemResultadoTrocaCd(resultado ?? {}, centro);
+      if (!mensagem) throw new Error("A troca de CD retornou um resultado não reconhecido.");
+      return { resultado: resultado ?? {}, mensagem };
     },
-    onSuccess: async (r) => {
-      const linhas: string[] = [];
-      if (r.frete_estimado != null) linhas.push(`Frete estimado ${formatBRL(r.frete_estimado)}${r.prazo_dias != null ? ` · ${r.prazo_dias} dias` : ""}`);
-      if (r.vai_para_xpm) linhas.push("Vai para a XPM separar. A NF sai depois do Conferido, com os volumes reais.");
-      else if (r.bling_cancelado) linhas.push(`Pedido Bling nº ${r.bling_cancelado} cancelado, desce de novo na loja nova`);
-      toast.success(`CD trocado: ${r.de} → ${r.para}`, { description: linhas.join("\n") || undefined, duration: 10000 });
-      if (r.sem_saldo_destino?.length) toast.warning("CD de destino sem saldo para alguns itens", {
-        description: r.sem_saldo_destino.map((i) => `${i.sku} · quantidade ${i.quantidade} · saldo ${i.saldo}`).join("\n"), duration: 15000,
-      });
+    onSuccess: async ({ mensagem }) => {
+      toast.success(mensagem, { duration: 10000 });
       await Promise.all([invalidarVendaDireta(qc), invalidarPedido(qc, pedido.id), qc.invalidateQueries({ queryKey: ["vd-gestao-cd-pedido"] })]);
       onClose();
     },
-    onError: (erro) => toast.error(rawMessage(erro)),
+    onError: (erro) => toast.error(formatError(erro)),
   });
+
   const obrigatoria = exigeTransportadoraVD(pedido.modal);
-  const habilitado = opcoes.isSuccess && podeConfirmarTrocaCdVD(centro, motivo, pedido.modal, transportadora) && !trocar.isPending;
+  const habilitado = estadoQ.isSuccess && estadoQ.data.pode && opcoes.isSuccess && podeConfirmarTrocaCdVD(centro, motivo, pedido.modal, transportadora) && !trocar.isPending;
+  const carregando = estadoQ.isPending || opcoes.isPending;
+  const erro = estadoQ.error ?? opcoes.error;
+
   return <Dialog open onOpenChange={(aberto) => { if (!aberto && !trocar.isPending) onClose(); }}>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[480px]">
-      <DialogHeader><DialogTitle>Trocar CD — {pedido.id_externo}</DialogTitle><DialogDescription>Centro de saída do pedido</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>Trocar CD — {pedido.id_externo}</DialogTitle><DialogDescription>CD atual: {estadoQ.data?.cd_atual ?? "carregando…"}</DialogDescription></DialogHeader>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (habilitado) trocar.mutate(); }}>
-        {opcoes.isLoading && <Loader2 className="h-5 w-5 animate-spin" aria-label="Carregando opções" />}
-        {opcoes.isError && <div className="space-y-2"><p className="text-sm text-destructive">{rawMessage(opcoes.error)}</p><Button type="button" variant="outline" onClick={() => void opcoes.refetch()}>Tentar novamente</Button></div>}
+        {carregando && <Loader2 className="h-5 w-5 animate-spin" aria-label="Carregando opções" />}
+        {erro && <div className="space-y-2"><p className="text-sm text-destructive">{formatError(erro)}</p><Button type="button" variant="outline" onClick={() => { void estadoQ.refetch(); void opcoes.refetch(); }}>Tentar novamente</Button></div>}
+        <AvisoPosDescidaTrocaCd estado={estadoQ.data} />
         <div className="space-y-1"><Label htmlFor="vd-troca-cd">Sai de *</Label>
-          <Select value={centro} onValueChange={setCentro} disabled={!opcoes.isSuccess || trocar.isPending}>
+          <Select value={centro} onValueChange={setCentro} disabled={!estadoQ.isSuccess || trocar.isPending}>
             <SelectTrigger id="vd-troca-cd"><SelectValue placeholder="Selecione o CD" /></SelectTrigger>
-            <SelectContent>{opcoes.data?.cds.map((c) => <SelectItem key={c.codigo} value={c.codigo}>{c.rotulo_curto ?? c.codigo}</SelectItem>)}</SelectContent>
+            <SelectContent>{estadoQ.data?.destinos.map((c) => <SelectItem key={c.codigo} value={c.codigo}>{c.rotulo || c.codigo}</SelectItem>)}</SelectContent>
           </Select>
-          {opcoes.isSuccess && !opcoes.data.cds.length && <p className="text-sm text-muted-foreground">Nenhum CD de venda habilitado para B2C.</p>}
+          {estadoQ.isSuccess && !estadoQ.data.destinos.length && <p className="text-sm text-muted-foreground">Nenhum CD de destino disponível.</p>}
         </div>
         <div className="space-y-1"><Label htmlFor="vd-troca-transportadora">Transportadora{obrigatoria ? " *" : ""}</Label>
           <ParceiroBusca id="vd-troca-transportadora" tipo="transportadora" comBling permitirLimpar value={transportadora || null}

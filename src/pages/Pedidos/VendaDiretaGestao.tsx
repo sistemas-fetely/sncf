@@ -69,6 +69,8 @@ import { DeclararCancelamentoDialog } from "@/components/devolucao/DeclararCance
 import { useCancelamentosComNfSP } from "@/components/venda-direta/CancelamentoComNfVD";
 import { ClienteVDSheet } from "@/components/venda-direta/ClienteVDSheet";
 import { GavetaPedidoVD, useProdutosPorSku } from "@/components/venda-direta/GavetaPedidoVD";
+import { TrocarCdVDDialog } from "@/components/venda-direta/TrocarCdVDDialog";
+import { BotaoTrocaCd } from "@/components/pedidos/BotaoTrocaCd";
 import { DEVOLUCAO_ATIVA, QK_VD_DEVOLUCOES, useDevolucoesVD } from "@/components/venda-direta/DevolucaoVendaDireta";
 
 // `situacao` segue alimentando só as AÇÕES; exibição (fase/etapa/rótulo/quem age) vem da view + dimensões.
@@ -211,6 +213,7 @@ export default function VendaDiretaGestao() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [clienteSheet, setClienteSheet] = useState<{ parceiroId: string; pedidoId: string; filaId?: string; filaErro: string | null } | null>(null);
   const [gavetaId, setGavetaIdState] = useState<string | null>(() => searchParams.get("pedido"));
+  const [trocaCd, setTrocaCd] = useState<Linha | null>(null);
   // ?pedido={id} abre a gaveta; fechar remove o parâmetro.
   const setGavetaId = (id: string | null) => {
     setGavetaIdState(id);
@@ -576,6 +579,7 @@ export default function VendaDiretaGestao() {
           acoes={gaveta && (
             <>
               {avisoDe(gaveta, false)}
+              {podeEditar && <BotaoTrocaCd pedidoId={gaveta.id} onTrocar={() => setTrocaCd(gaveta)} />}
               {haveresGavetaQ.error && <p className="w-full text-sm text-destructive">{rawMessage(haveresGavetaQ.error)}</p>}
               {janelaGaveta && !janelaGaveta.janela_aberta && (
                 <p className="w-full text-xs text-muted-foreground">Edição fechada: {janelaGaveta.motivo_bloqueio}</p>
@@ -598,6 +602,7 @@ export default function VendaDiretaGestao() {
           cancelamentoNf={gaveta ? cancelNfPorPedido?.get(gaveta.id) ?? null : null}
           classificacao={gaveta}
         />
+        {trocaCd && <TrocarCdVDDialog pedido={trocaCd} onClose={() => setTrocaCd(null)} />}
       </TooltipProvider>
 
       <AlertDialog open={!!confirmaPausado} onOpenChange={(v) => !v && setConfirmaPausado(null)}>

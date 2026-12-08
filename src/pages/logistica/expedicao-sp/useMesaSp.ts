@@ -95,6 +95,13 @@ export function usePedidosMesaSp() {
         )
         .order("recebido_em", { ascending: true });
       if (error) throw new Error(`ler quadro da mesa: ${mensagemErro(error)}`);
+      const ids = (data ?? []).map((p) => p.pedido_id);
+      const atencaoPorPedido = new Map<string, { atencao_nivel: string | null; atencao_motivo: string | null }>();
+      if (ids.length) {
+        const { data: atencao, error: erroAtencao } = await supabaseMesa.from("pedidos").select("id, atencao_nivel, atencao_motivo").in("id", ids);
+        if (erroAtencao) throw new Error(`ler atenção dos pedidos da mesa: ${mensagemErro(erroAtencao)}`);
+        for (const p of atencao ?? []) atencaoPorPedido.set(p.id, p);
+      }
       const internos = (data ?? []).filter((p) => ehTransferenciaMesa(p.canal)).map((p) => p.pedido_id);
       const destinos = new Map<string, { destino_interno: string | null; destino_centro_id: string | null }>();
       if (internos.length) {
@@ -106,6 +113,7 @@ export function usePedidosMesaSp() {
       return ((data ?? []) as (Omit<PedidoMesa, "id"> & { pedido_id: string })[]).map(({ pedido_id, ...p }) => ({
         ...p,
         id: pedido_id,
+        ...atencaoPorPedido.get(pedido_id),
         ...destinos.get(pedido_id),
         data_expectativa_cliente: expectativas.get(pedido_id) ?? null,
         ...(ehTransferenciaMesa(p.canal) ? { instrucao_expedicao: null, instrucao_expedicao_lida_em: null, instrucao_pendente: false } : {}),

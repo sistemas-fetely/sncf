@@ -159,6 +159,9 @@ export interface PedidoMesa {
   servico_correios: string | null;
   frete_cliente_valor: number | null;
   frete_gratis: boolean | null;
+  /** Pausa operacional; a troca de CD usa uma faixa âmbar com este motivo. */
+  atencao_nivel?: string | null;
+  atencao_motivo?: string | null;
 }
 
 /** Linha ativa de `mesa_sp_etapa`. */

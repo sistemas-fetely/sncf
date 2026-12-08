@@ -32,7 +32,11 @@ import {
 } from "@/components/vendas/EscolhaCdB2c";
 import { CdCoberturaTag } from "@/components/estoque/CdCoberturaTag";
 import { cn } from "@/lib/utils";
-import { divergeDaSugestao, podeTrocarCd, trocaCdValida } from "@/lib/b2c-cd";
+import { divergeDaSugestao, trocaCdValida } from "@/lib/b2c-cd";
+import { BotaoTrocaCd } from "@/components/pedidos/BotaoTrocaCd";
+import { AvisoPosDescidaTrocaCd } from "@/components/pedidos/TrocaCdAvisos";
+import { useTrocaCdEstado } from "@/components/pedidos/useTrocaCdEstado";
+import { mensagemResultadoTrocaCd, type ResultadoTrocaCd } from "@/lib/pedidos/trocaCd";
 import { useOciosidade } from "@/hooks/useOciosidade";
 import { PedidoB2cDrawer } from "@/components/vendas/PedidoB2cDrawer";
 import { EncerrarCasoB2c } from "@/components/vendas/EncerrarCasoB2c";
@@ -53,6 +57,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useListaPaginada, useDebounceValor, numeroAgregado, gruposAgregado, type ParamsLista, type FiltroLista } from "@/lib/lista/useListaPaginada";
 import { formatError } from "@/lib/format-error";
+import { invalidarPedido } from "@/lib/pedidos/invalidarPedido";
 import { usePermissaoAcaoOuSuperAdmin } from "@/hooks/usePermissaoAcao";
 import { fmtDataHora } from "@/lib/data";
 import { formatBRL } from "@/lib/format-currency";
@@ -326,6 +331,7 @@ export default function ShopifyB2c() {
   const [novoCd, setNovoCd] = useState("");
   const [motivoTrocaCd, setMotivoTrocaCd] = useState("");
   const [trocandoCd, setTrocandoCd] = useState(false);
+  const estadoTrocaCdQ = useTrocaCdEstado(trocaCd?.pedido_id, !!trocaCd);
   const [reprocesso, setReprocesso] = useState<PedidoB2cRow[] | null>(null);
   const [motivoReprocesso, setMotivoReprocesso] = useState("");
   const [reprocessando, setReprocessando] = useState(false);
@@ -723,28 +729,31 @@ export default function ShopifyB2c() {
 
   async function confirmarTrocaCd() {
     const pedido = trocaCd;
-    if (!pedido?.shopify_id || !trocaCdValida(pedido.cd_escolhido_codigo, novoCd, motivoTrocaCd) || trocandoCd) return;
+    const estado = estadoTrocaCdQ.data;
+    if (!pedido?.pedido_id || !estado?.pode || !trocaCdValida(estado.cd_atual, novoCd, motivoTrocaCd) || trocandoCd) return;
     setTrocandoCd(true);
     try {
-      const { data, error } = await supabase.rpc("fn_b2c_trocar_cd", {
-        p_shopify_id: pedido.shopify_id,
+      const { data, error } = await supabase.rpc("fn_pedido_trocar_cd" as never, {
+        p_pedido_id: pedido.pedido_id,
         p_centro_codigo: novoCd,
         p_motivo: motivoTrocaCd.trim(),
-      });
-      if (error) throw new Error(error.message);
-      const r = data as { ok?: boolean; trocado_de?: string; centro?: string; itens_sem_saldo?: number; skus_sem_saldo?: string[]; erro?: string; mensagem?: string } | null;
-      if (!r || r.ok === false) throw new Error(r?.erro ?? r?.mensagem ?? "A troca de CD não foi confirmada.");
-      toast.success(`CD trocado de ${r.trocado_de} para ${r.centro}`);
-      if (Number(r.itens_sem_saldo ?? 0) > 0) {
-        const centro = centros.find((c) => c.codigo === novoCd);
-        toast.warning(`Enviado para ${centro ? nomeCurtoCd(centro) : novoCd} sem saldo de ${r.itens_sem_saldo} item(ns)`, {
-          description: (r.skus_sem_saldo ?? []).join(", "),
-        });
-      }
+        p_parametros: {},
+      } as never);
+      if (error) throw error;
+      const resultado = data as unknown as ResultadoTrocaCd | null;
+      if (resultado?.ok === false) throw new Error(resultado.erro ?? "A troca de CD não foi confirmada.");
+      const mensagem = mensagemResultadoTrocaCd(resultado ?? {}, novoCd);
+      if (!mensagem) throw new Error("A troca de CD retornou um resultado não reconhecido.");
+      toast.success(mensagem);
+      if (resultado?.status === "em_andamento") setSelecionado(pedido);
       setTrocaCd(null);
       setNovoCd("");
       setMotivoTrocaCd("");
-      await qc.invalidateQueries({}, { throwOnError: true });
+      await Promise.all([
+        invalidarPedido(qc, pedido.pedido_id),
+        qc.invalidateQueries({ queryKey: ["lista", "vw_gestao_b2c_pedido"] }, { throwOnError: true }),
+        qc.invalidateQueries({ queryKey: ["b2c-pipeline"] }, { throwOnError: true }),
+      ]);
     } catch (e) {
       toast.error(formatError(e));
     } finally {
@@ -1410,17 +1419,13 @@ export default function ShopifyB2c() {
                                     </span>
                                   );
                                 })()}
-                                {podeTrocarCd(p.fila_status, p.cd_escolhido_codigo) && p.shopify_id && (
-                                  <Button
-                                    size="sm" variant="outline" className="mt-1 h-7 px-2 text-xs"
+                                {p.pedido_id && (
+                                  <BotaoTrocaCd
+                                    pedidoId={p.pedido_id}
+                                    className="mt-1 h-7 px-2 text-xs"
                                     disabled={gravandoCd || trocandoCd}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setNovoCd(""); setMotivoTrocaCd(""); setTrocaCd(p);
-                                    }}
-                                  >
-                                    <RotateCcw className="mr-1 h-3 w-3" />Trocar CD
-                                  </Button>
+                                    onTrocar={() => { setNovoCd(""); setMotivoTrocaCd(""); setTrocaCd(p); }}
+                                  />
                                 )}
                                 {p.bloqueio_motivo && !alertaSuprimidoPorFila(p) && (
                                   (() => {
@@ -1663,21 +1668,30 @@ export default function ShopifyB2c() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Trocar CD — {trocaCd?.order_name}</DialogTitle>
-            <DialogDescription>CD atual: {trocaCd?.cd_escolhido_nome ?? trocaCd?.cd_escolhido_codigo}</DialogDescription>
+            <DialogDescription>CD atual: {estadoTrocaCdQ.data?.cd_atual ?? trocaCd?.cd_escolhido_nome ?? trocaCd?.cd_escolhido_codigo}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            {estadoTrocaCdQ.isPending && <Loader2 className="h-5 w-5 animate-spin" aria-label="Carregando estado da troca" />}
+            {estadoTrocaCdQ.isError && (
+              <div className="space-y-2" role="alert">
+                <p className="text-sm text-destructive">{formatError(estadoTrocaCdQ.error)}</p>
+                <Button type="button" size="sm" variant="outline" onClick={() => void estadoTrocaCdQ.refetch()}>Tentar novamente</Button>
+              </div>
+            )}
+            <AvisoPosDescidaTrocaCd estado={estadoTrocaCdQ.data} />
             <div className="space-y-1.5">
               <Label htmlFor="novo-cd-b2c">CD</Label>
-              <Select value={novoCd} onValueChange={setNovoCd} disabled={trocandoCd}>
+              <Select value={novoCd} onValueChange={setNovoCd} disabled={trocandoCd || !estadoTrocaCdQ.isSuccess}>
                 <SelectTrigger id="novo-cd-b2c"><SelectValue placeholder="Selecione o CD" /></SelectTrigger>
                 <SelectContent>
-                  {centros.filter((c) => c.codigo !== trocaCd?.cd_escolhido_codigo).map((c) => (
+                  {(estadoTrocaCdQ.data?.destinos ?? []).map((c) => (
                     <SelectItem key={c.codigo} value={c.codigo}>
-                      <span className="flex items-center gap-2">{nomeCurtoCd(c)}<CdCoberturaTag cobertura={coberturaTroca.porCodigo.get(c.codigo)} /></span>
+                      <span className="flex items-center gap-2">{c.rotulo || c.codigo}<CdCoberturaTag cobertura={coberturaTroca.porCodigo.get(c.codigo)} /></span>
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {estadoTrocaCdQ.isSuccess && !estadoTrocaCdQ.data.destinos.length && <p className="text-sm text-muted-foreground">Nenhum CD de destino disponível.</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="motivo-troca-cd-b2c">Motivo (obrigatório)</Label>
@@ -1686,7 +1700,7 @@ export default function ShopifyB2c() {
           </div>
           <DialogFooter>
             <Button variant="outline" disabled={trocandoCd} onClick={() => { setTrocaCd(null); setNovoCd(""); setMotivoTrocaCd(""); }}>Cancelar</Button>
-            <Button disabled={trocandoCd || !trocaCdValida(trocaCd?.cd_escolhido_codigo ?? null, novoCd, motivoTrocaCd)} onClick={() => void confirmarTrocaCd()}>
+            <Button disabled={trocandoCd || !estadoTrocaCdQ.data?.pode || !trocaCdValida(estadoTrocaCdQ.data.cd_atual, novoCd, motivoTrocaCd)} onClick={() => void confirmarTrocaCd()}>
               {trocandoCd && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Confirmar
             </Button>
           </DialogFooter>
@@ -1756,6 +1770,8 @@ export default function ShopifyB2c() {
         pedido={selecionado}
         open={selecionado !== null}
         onOpenChange={(o) => !o && setSelecionado(null)}
+        onTrocarCd={(pedido) => { setNovoCd(""); setMotivoTrocaCd(""); setTrocaCd(pedido); }}
+        onMudou={() => qc.invalidateQueries({}, { throwOnError: true })}
       />
     </PageShell>
   );

@@ -14,6 +14,8 @@ import { formatBRL, formatDateBR } from "@/lib/format-currency";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { EnderecoEntregaBloco } from "@/components/pedidos/EnderecoEntregaBloco";
+import { BotaoTrocaCd } from "@/components/pedidos/BotaoTrocaCd";
+import { TrocaCdAndamentoPainel } from "@/components/pedidos/TrocaCdAndamentoPainel";
 
 function useEnderecoEntrega(pedidoId: string | null | undefined, ativo: boolean) {
   return useQuery({
@@ -36,9 +38,11 @@ interface Props {
   pedido: PedidoB2cRow | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onTrocarCd: (pedido: PedidoB2cRow) => void;
+  onMudou: () => void | Promise<void>;
 }
 
-export function PedidoB2cDrawer({ pedido, open, onOpenChange }: Props) {
+export function PedidoB2cDrawer({ pedido, open, onOpenChange, onTrocarCd, onMudou }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
   const { data: itens, isLoading } = useItensB2c(open ? pedido?.shopify_id ?? null : null);
@@ -79,7 +83,8 @@ export function PedidoB2cDrawer({ pedido, open, onOpenChange }: Props) {
       descricao={<>{txt(pedido?.cliente)} · {formatDateBR(pedido?.data_pedido)} · {pedido?.estagio_rotulo ?? "—"}</>}
       cabecalho={<>
           {pedido && (
-            <div className="pt-2">
+            <div className="flex flex-wrap gap-2 pt-2">
+              <BotaoTrocaCd pedidoId={pedido.pedido_id} onTrocar={() => onTrocarCd(pedido)} />
               <EncerrarCasoB2c pedido={pedido} variante="botao" onFeito={() => onOpenChange(false)} />
             </div>
           )}
@@ -97,6 +102,7 @@ export function PedidoB2cDrawer({ pedido, open, onOpenChange }: Props) {
           )}
       </>}
     >
+          {pedido?.pedido_id && <TrocaCdAndamentoPainel pedidoId={pedido.pedido_id} onMudou={onMudou} />}
           {/* Pedido */}
           <Bloco titulo="Pedido">
             <div className="rounded-md border border-border">

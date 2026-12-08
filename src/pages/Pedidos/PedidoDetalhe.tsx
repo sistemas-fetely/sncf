@@ -15,6 +15,8 @@ import { invalidarPedido } from "@/lib/pedidos/invalidarPedido";
 import { temCondicaoPendente } from "@/lib/pedidos/condicaoPendente";
 import { CondicaoPendenteCard } from "@/components/pedidos/CondicaoPendenteCard";
 import { FaixaMesaSp } from "@/components/pedidos/FaixaMesaSp";
+import { FaixaTrocaCdPausa } from "@/components/pedidos/TrocaCdAvisos";
+import { ehTrocaCdEmAndamento } from "@/lib/pedidos/trocaCd";
 import { InstrucaoExpedicaoBloco } from "@/components/pedidos/InstrucaoExpedicaoBloco";
 import { prefixarProximaAcao } from "@/lib/pedidos/donoProximaAcao";
 import { usePermissaoAcaoOuSuperAdmin } from "@/hooks/usePermissaoAcao";
@@ -1778,8 +1780,10 @@ export default function PedidoDetalhe() {
 
 
 
-      {/* Banner atenção — pausa (vermelho) ou aviso (âmbar) */}
-      {(pedido as any).atencao_nivel && (
+      {/* Troca de CD mantém a pausa visível em âmbar, sem criar uma segunda faixa. */}
+      {ehTrocaCdEmAndamento((pedido as any).atencao_nivel, (pedido as any).atencao_motivo) ? (
+        <FaixaTrocaCdPausa nivel={(pedido as any).atencao_nivel} motivo={(pedido as any).atencao_motivo} className="mx-6 mb-3 p-3 text-sm" />
+      ) : (pedido as any).atencao_nivel ? (
         <div className={cn(
           "mx-6 mb-3 flex items-start gap-3 rounded-lg border p-3",
           (pedido as any).atencao_nivel === 'pausa'
@@ -1816,7 +1820,7 @@ export default function PedidoDetalhe() {
             </Button>
           )}
         </div>
-      )}
+      ) : null}
 
       {adiantadoVivo > 0.01 && (
         <div className="mx-6 mb-3 flex items-start gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-success">
