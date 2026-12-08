@@ -52,6 +52,7 @@ import { useCatalogoLeitura } from "@/hooks/useCatalogoLeitura";
 import { contadoresConciliacao, resolverAbaConciliacao } from "@/lib/acervo/abasConciliacao";
 import { estadoLeituraCatalogo } from "@/lib/acervo/estadoLeituraCatalogo";
 import { DivergenciasGrade, buscarCelulasDivergencia } from "@/components/acervo/DivergenciasGrade";
+import { ResumoCardsForaCodigo } from "@/components/acervo/ResumoCardsForaCodigo";
 import { CardsDuplicadosBling, buscarCardsDuplicadosBling, type CardDuplicadoLinha } from "@/components/acervo/CardsDuplicadosBling";
 import { regraCelula, type CelulaDivergencia } from "@/lib/acervo/divergenciasGrade";
 import { chaveSistema, resolverSistemaConciliacao } from "@/lib/acervo/sistemaConciliacao";
@@ -644,6 +645,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
       temFiltros={!!busca.trim() || semProduto || ['camada', 'regra', 'colecao'].some(k => !!sp.get(k)) || (!!sp.get('fase') && sp.get('fase') !== 'ativo')}
       filtrar={filtrarCelula(sistema)}
       instrucao={c => linhas.find(l => l.regra === regraCelula(sistema, c.campo))?.o_que_fazer ?? null} />)}
+    {canalSel === "Bling" && <ResumoCardsForaCodigo />}
     {canalSel === "Bling" && <CardsDuplicadosBling filtrar={p => filtrarCardDuplicado(p, "fase")} />}
     {canalSel === "Mercado Livre" && <DivergenciasMlGrade />}
     {canalSel === "XPM" && <XpmSaudeCadastro />}

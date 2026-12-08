@@ -1779,6 +1779,20 @@
       "when": 1796725126769,
       "tag": "0253_bling_n_cards_so_ativos",
       "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1796725460800,
+      "tag": "0254_bling_card_fora_do_codigo_alerta",
+      "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1796725526028,
+      "tag": "0255_bling_card_fora_codigo_link",
+      "breakpoints": true
     }
   ]
 }

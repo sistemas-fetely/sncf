@@ -14388,6 +14388,50 @@ export type Database = {
         }
         Relationships: []
       }
+      bling_card_codigo_excecao: {
+        Row: {
+          codigo: string
+          criado_em: string
+          motivo: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: string
+          criado_em?: string
+          motivo: string
+        }
+        Update: {
+          codigo?: string
+          criado_em?: string
+          motivo?: string
+        }
+        Relationships: []
+      }
+      bling_card_fora_codigo_checagem: {
+        Row: {
+          checado_em: string
+          desde: string | null
+          id: number
+          notificados: number
+          novos: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          checado_em?: string
+          desde?: string | null
+          id?: number
+          notificados?: number
+          novos?: NonNullable<Json>
+        }
+        Update: {
+          checado_em?: string
+          desde?: string | null
+          id?: number
+          notificados?: number
+          novos?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       bling_contatos_log: {
         Row: {
           acionado_por: string | null
@@ -87901,6 +87945,13 @@ export type Database = {
             referencedRelation: "produtos"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "pedidos_venda_itens_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "vw_bling_card_fora_do_codigo"
+            referencedColumns: ["id"]
+          },
         ]
       }
       perfis: {
@@ -140291,6 +140342,34 @@ export type Database = {
             referencedColumns: ["codigo"]
           },
         ]
+      }
+      vw_bling_card_fora_do_codigo: {
+        Row: {
+          bling_id: string | null
+          classe: string | null
+          codigo: string | null
+          id: string | null
+          nascido_em: string | null
+          nome: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bling_id?: string | null
+          classe?: never
+          codigo?: string | null
+          id?: string | null
+          nascido_em?: string | null
+          nome?: string | null
+        }
+        Update: {
+          bling_id?: string | null
+          classe?: never
+          codigo?: string | null
+          id?: string | null
+          nascido_em?: string | null
+          nome?: string | null
+        }
+        Relationships: []
       }
       vw_bling_completar_fiscal: {
         Row: {
@@ -217786,6 +217865,10 @@ export type Database = {
       }
       fn_bling_card_canonico_recalcular: {
         Args: { p_dry_run?: boolean }
+        Returns: Json
+      }
+      fn_bling_card_fora_codigo_alertar: {
+        Args: { p_desde?: string }
         Returns: Json
       }
       fn_bling_erro_amigavel: { Args: { p_erro: string }; Returns: string }
