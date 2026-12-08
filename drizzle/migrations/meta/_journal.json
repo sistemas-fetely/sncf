@@ -1737,6 +1737,27 @@
       "when": 1796718586773,
       "tag": "0247_seguranca_fechar_adiados",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1796719206710,
+      "tag": "0248_mesa_unica_por_sku_foto_copia_sncf",
+      "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1796719290230,
+      "tag": "0249_conciliacao_conta_card_duplicado_por_sku",
+      "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "7",
+      "when": 1796719364667,
+      "tag": "0250_foto_propria_externa_depois_da_copia",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,7 @@ describe("rotuloOrigemFoto", () => {
     expect(rotuloOrigemFoto("propria")).toBe("Própria");
     expect(rotuloOrigemFoto("shopify")).toBe("Shopify");
     expect(rotuloOrigemFoto("fop_cor")).toBe("FOP · cor");
+    expect(rotuloOrigemFoto("sncf")).toBe("SNCF (cópia)");
     expect(rotuloOrigemFoto("fop_colecao")).toBe("FOP · coleção");
     expect(rotuloOrigemFoto(null)).toBe("—");
   });

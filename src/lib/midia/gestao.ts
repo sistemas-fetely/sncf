@@ -9,7 +9,7 @@ export type MidiaProduto = {
 };
 export type CartaoMidia = "" | "com_foto" | "so_cor_colecao" | "sem_foto" | "com_video" | "falha" | "sem_vinculo";
 
-const ROTULO_ORIGEM: Record<string, string> = { fop: "FOP", propria: "Própria", shopify: "Shopify", fop_cor: "FOP · cor", fop_colecao: "FOP · coleção" };
+const ROTULO_ORIGEM: Record<string, string> = { fop: "FOP", propria: "Própria", shopify: "Shopify", fop_cor: "FOP · cor", fop_colecao: "FOP · coleção", sncf: "SNCF (cópia)" };
 /** Rótulo da fonte real da foto principal (vw_midia_produto_gestao.foto_fonte); desconhecido aparece como veio, vazio vira "—". */
 export function rotuloOrigemFoto(o: string | null | undefined): string {
   if (!o) return "—";

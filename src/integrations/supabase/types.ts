@@ -193533,6 +193533,7 @@ export type Database = {
           cod_cadastro: string | null
           colecao: string | null
           cor_nome: string | null
+          fonte_url: string | null
           imagem_do_produto: boolean | null
           imagem_url: string | null
           nome_comercial: string | null
