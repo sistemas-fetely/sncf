@@ -1,7 +1,8 @@
 import type { ItemReposicao, ReposicaoSp } from "./reposicaoSp";
 import type { OrdemKD } from "@/lib/navegacao/codecUrl";
 
-export type LinhaReposicaoTabela = ReposicaoSp & { colecao: string | null; familia: string | null; grupo: string | null };
+export type LinhaReposicaoTabela = ReposicaoSp & { colecao: string | null; familia: string | null; grupo: string | null;
+  regra_colecao?: boolean | null; regra_colecao_classe?: string | null; regra_colecao_motivo?: string | null; colecao_minimo?: number | null; colecao_teto?: number | null };
 export type SelecaoReposicao = Record<string, { marcado: boolean; qtd: number }>;
 export type FiltrosReposicao = { busca: string; colecoes: string[]; familias: string[]; grupos: string[]; classes: string[]; situacoes: string[] };
 export const semCategoria = "__sem__";
