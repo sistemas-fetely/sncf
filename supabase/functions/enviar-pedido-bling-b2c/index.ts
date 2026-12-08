@@ -46,6 +46,17 @@ const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: jsonHeaders });
 
+// Data do pedido em fuso de Brasília. `toISOString()` é UTC: depois das 21h de
+// Brasília o pedido descia ao Bling com a data do dia seguinte.
+// `en-CA` devolve exatamente YYYY-MM-DD.
+const hojeSP = (): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
 const ESPERA_ENTRE_CHAMADAS_MS = 450; // Bling: 3 req/s
 const LOTE_PADRAO = 10;
 const MAX_TENTATIVAS = 3;
@@ -1093,7 +1104,7 @@ Deno.serve(async (req) => {
             quantidade: it.qtd,
             valor: valoresUnitVd[i],
           }));
-          const hojeVd = new Date().toISOString().slice(0, 10);
+          const hojeVd = hojeSP();
           const obsVd = [
             `Venda direta SNCF ${idExterno}`,
             limparTexto(ped.observacao_pedido),
@@ -1756,7 +1767,7 @@ Deno.serve(async (req) => {
         }));
 
         // `dataSaida` nunca retroativa (regra do B2B: Bling recusa/gera parcelamento errado).
-        const hojeISO = new Date().toISOString().slice(0, 10);
+        const hojeISO = hojeSP();
 
         let naturezaBling: number | null;
         try {
