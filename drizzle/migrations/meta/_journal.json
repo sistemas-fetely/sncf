@@ -1730,6 +1730,13 @@
       "when": 1796695860772,
       "tag": "0246_seguranca_ged_por_tipo",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1796718586773,
+      "tag": "0247_seguranca_fechar_adiados",
+      "breakpoints": true
     }
   ]
 }

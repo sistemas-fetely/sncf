@@ -10793,6 +10793,43 @@ export type Database = {
         }
         Relationships: []
       }
+      backup_politicas_seg_adiados_20261208: {
+        Row: {
+          cmd: string | null
+          feito_em: string | null
+          permissive: string | null
+          policyname: unknown
+          qual: string | null
+          roles: unknown[] | null
+          schemaname: unknown
+          tablename: unknown
+          with_check: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cmd?: string | null
+          feito_em?: string | null
+          permissive?: string | null
+          policyname?: unknown
+          qual?: string | null
+          roles?: unknown[] | null
+          schemaname?: unknown
+          tablename?: unknown
+          with_check?: string | null
+        }
+        Update: {
+          cmd?: string | null
+          feito_em?: string | null
+          permissive?: string | null
+          policyname?: unknown
+          qual?: string | null
+          roles?: unknown[] | null
+          schemaname?: unknown
+          tablename?: unknown
+          with_check?: string | null
+        }
+        Relationships: []
+      }
       backup_politicas_seg_dp_20261207: {
         Row: {
           cmd: string | null
