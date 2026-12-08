@@ -36,15 +36,22 @@ Deno.test('saldo zero e nenhum documento liberam; saldo diferente de zero bloque
   assert(r.motivos.some((m) => m.includes('Saldo no Bling: 2')));
 });
 
-Deno.test('pedido ou NF aberto no SNCF/Bling bloqueia e informa o documento', () => {
+Deno.test('pedido ou NF aberto no Bling apontando para o duplicado bloqueia e informa o documento', () => {
   const documentos = [
-    { origem: 'SNCF' as const, tipo: 'Pedido' as const, rotulo: 'SHP-1919 (pre_separacao)' },
-    { origem: 'Bling' as const, tipo: 'NF' as const, rotulo: '000014 (pendente)' },
+    { origem: 'Bling' as const, tipo: 'NF' as const, rotulo: '001050 (rejeitada)' },
+    { origem: 'Bling' as const, tipo: 'Pedido' as const, rotulo: '4521 (Em aberto)' },
   ];
   const r = avaliarDuplicado(liberado, { situacao: 'A', estoque: { saldoVirtualTotal: 0 } }, documentos);
   assertEquals(r.pode, false);
-  assert(r.motivos.some((m) => m.includes('SHP-1919')));
-  assert(r.motivos.some((m) => m.includes('000014')));
+  assert(r.motivos.some((m) => m.includes('NF Bling 001050 (rejeitada)')));
+  assert(r.motivos.some((m) => m.includes('4521')));
+});
+
+Deno.test('pedidos abertos no SNCF sem documento no Bling apontando para o duplicado → liberado', () => {
+  // O SNCF não é consultado: só a lista de documentos do Bling entra na avaliação.
+  const r = avaliarDuplicado(liberado, { situacao: 'A', estoque: { saldoVirtualTotal: 0 } }, []);
+  assertEquals(r.pode, true);
+  assertEquals(r.motivos.length, 0);
 });
 
 Deno.test('documento casa pelo id do card ou pelo código exato', () => {

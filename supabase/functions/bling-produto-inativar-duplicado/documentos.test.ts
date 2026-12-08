@@ -31,3 +31,8 @@ Deno.test('NF pendente no Bling informa número e situação', async () => {
   const r = await documentosAbertosBling(client, [{ bling_id: '20', codigo: 'SKU/1', nome: null }], [{ bling_situacao_id: 6, nome: 'Em aberto' }]);
   assertEquals(r.get('20'), [{ origem: 'Bling', tipo: 'NF', rotulo: '14 (pendente)' }]);
 });
+
+Deno.test('a edge não consulta pedidos/NFs do SNCF como trava', async () => {
+  const fonte = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
+  if (/from\('(pedido_itens|nfs_emitidas|pedidos)'\)/.test(fonte)) throw new Error('Trava por pedido/NF do SNCF voltou');
+});

@@ -365,7 +365,8 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
     const info = linhas.find(l => l.sku === p.sku && l.regra === "bling_dois_cards_ativos") ?? linhas.find(l => l.sku === p.sku);
     return aplica({ ...(info ?? {} as FilaLinha), ...p, regra: "bling_dois_cards_ativos", regra_nome: "Card duplicado no Bling", onde_resolver: "Bling" }, ignorar);
   };
-  const cardsDuplicadosRecorte = useMemo(() => (cardsDuplicadosBling.data ?? []).filter(p => filtrarCardDuplicado(p)), [cardsDuplicadosBling.data, linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Card duplicado não respeita o filtro Fase: todo produto com bling_n_cards > 1 aparece (fase vai no selo da linha).
+  const cardsDuplicadosRecorte = useMemo(() => (cardsDuplicadosBling.data ?? []).filter(p => filtrarCardDuplicado(p, "fase")), [cardsDuplicadosBling.data, linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
   const cardsDuplicadosSemFase = useMemo(() => (cardsDuplicadosBling.data ?? []).filter(p => filtrarCardDuplicado(p, "fase")), [cardsDuplicadosBling.data, linhas, sp]); // eslint-disable-line react-hooks/exhaustive-deps
   const blingForaFase = blingSemFase.length + cardsDuplicadosSemFase.length - blingRecorte.length - cardsDuplicadosRecorte.length;
   const blingProdutos = useMemo(() => new Set([...blingRecorte.map(c => c.sku), ...cardsDuplicadosRecorte.map(c => c.sku)]).size, [blingRecorte, cardsDuplicadosRecorte]);
@@ -643,7 +644,7 @@ export default function ConciliacaoFila({ modo = 'divergencias' }: { modo?: 'cat
       temFiltros={!!busca.trim() || semProduto || ['camada', 'regra', 'colecao'].some(k => !!sp.get(k)) || (!!sp.get('fase') && sp.get('fase') !== 'ativo')}
       filtrar={filtrarCelula(sistema)}
       instrucao={c => linhas.find(l => l.regra === regraCelula(sistema, c.campo))?.o_que_fazer ?? null} />)}
-    {canalSel === "Bling" && <CardsDuplicadosBling filtrar={p => filtrarCardDuplicado(p)} />}
+    {canalSel === "Bling" && <CardsDuplicadosBling filtrar={p => filtrarCardDuplicado(p, "fase")} />}
     {canalSel === "Mercado Livre" && <DivergenciasMlGrade />}
     {canalSel === "XPM" && <XpmSaudeCadastro />}
     {!['Bling', 'Shopify', 'Mercado Livre'].includes(canalSel) && (carregando ? <div className="space-y-2">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}</div>

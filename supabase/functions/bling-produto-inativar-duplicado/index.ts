@@ -37,39 +37,8 @@ function acrescentar(mapa: Map<string, DocumentoRef[]>, card: CardBase, doc: Doc
   mapa.set(chave, atual);
 }
 
-// deno-lint-ignore no-explicit-any
-async function documentosAbertosSncf(sb: any, cards: CardBase[]) {
-  const mapa = new Map<string, DocumentoRef[]>();
-  const codigos = [...new Set(cards.map((c) => String(c.codigo ?? '').trim()).filter(Boolean))];
-  if (codigos.length) {
-    const itens = await todas(() => sb.from('pedido_itens').select('id,pedido_id,sku').in('sku', codigos).order('id'));
-    const pedidoIds = [...new Set(itens.map((i) => String(i.pedido_id)))];
-    // deno-lint-ignore no-explicit-any
-    const pedidos: any[] = [];
-    for (let i = 0; i < pedidoIds.length; i += 200) {
-      const { data, error } = await sb.from('pedidos').select('id,id_externo,estagio').in('id', pedidoIds.slice(i, i + 200))
-        .is('cancelado_em', null).not('estagio', 'in', '(entregue,cancelado)');
-      if (error) throw new Error(`ler pedidos SNCF: ${error.message}`);
-      pedidos.push(...(data ?? []));
-    }
-    const porId = new Map(pedidos.map((p) => [String(p.id), p]));
-    for (const item of itens) {
-      const pedido = porId.get(String(item.pedido_id));
-      if (!pedido) continue;
-      const doc: DocumentoRef = { origem: 'SNCF', tipo: 'Pedido', rotulo: `${pedido.id_externo} (${pedido.estagio})` };
-      for (const card of cards) if (norm(item.sku) === norm(card.codigo)) acrescentar(mapa, card, doc);
-    }
-  }
-
-  const nfs = await todas(() => sb.from('nfs_emitidas').select('id,numero,situacao,itens_json')
-    .not('situacao', 'in', '(autorizada,cancelada,denegada)').order('id'));
-  for (const nf of nfs) {
-    const doc: DocumentoRef = { origem: 'SNCF', tipo: 'NF', rotulo: `${nf.numero} (${nf.situacao})` };
-    const documento = { itens: Array.isArray(nf.itens_json) ? nf.itens_json : [] };
-    for (const card of cards) if (documentoApontaParaCard(documento, card)) acrescentar(mapa, card, doc);
-  }
-  return mapa;
-}
+// Pedido/NF do SNCF não aponta para card do Bling (o código do duplicado costuma ser o SKU interno):
+// só documentos abertos NO BLING prendem um card.
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -108,7 +77,6 @@ Deno.serve(async (req) => {
 
     const { data: situacoes, error: es } = await sb.from('bling_situacoes').select('bling_situacao_id,nome').eq('modulo_nome', 'Vendas').eq('ativo', true);
     if (es) throw new Error(`ler situações do Bling: ${es.message}`);
-    const docsSncf = await documentosAbertosSncf(sb, duplicados);
 
     const { data: cfg, error: eCfg } = await sb.from('integracoes_config').select('*').eq('sistema', 'bling').maybeSingle();
     if (eCfg || !cfg?.access_token) throw new Error(`Config Bling: ${eCfg?.message ?? 'Bling não conectado'}`);
@@ -162,7 +130,7 @@ Deno.serve(async (req) => {
           const atual = (await client.get(`/produtos/${encodeURIComponent(String(card.bling_id))}`))?.data;
           if (!atual?.id || String(atual.id) !== String(card.bling_id)) throw new Error('GET /produtos devolveu card ausente ou divergente.');
           if (norm(atual.codigo) !== norm(card.codigo)) throw new Error(`O código mudou no Bling (${String(atual.codigo ?? '')}); refaça a prévia antes de inativar.`);
-          const documentos = [...(docsSncf.get(String(card.bling_id)) ?? []), ...(docsBling.get(String(card.bling_id)) ?? [])];
+          const documentos = docsBling.get(String(card.bling_id)) ?? [];
           const avaliacao = avaliarDuplicado(card, atual, documentos);
           Object.assign(base, { codigo: String(atual.codigo ?? card.codigo ?? ''), nome: String(atual.nome ?? card.nome ?? ''), saldo: avaliacao.saldo, situacao: avaliacao.situacao, motivos: avaliacao.motivos, documentos });
           if (avaliacao.ja_inativo) {

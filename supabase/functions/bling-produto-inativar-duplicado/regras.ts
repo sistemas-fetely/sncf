@@ -17,7 +17,7 @@ export type CardBase = {
 };
 
 export type DocumentoRef = {
-  origem: 'SNCF' | 'Bling';
+  origem: 'Bling';
   tipo: 'Pedido' | 'NF';
   rotulo: string;
 };
@@ -69,7 +69,7 @@ export function avaliarDuplicado(card: CardPlano, atual: Record<string, unknown>
   if (situacao !== 'A' && situacao !== 'I') motivos.push('A situação atual do card não foi confirmada como ativa no Bling.');
   if (saldo === null) motivos.push('Saldo virtual total ausente ou inválido no Bling.');
   else if (saldo !== 0) motivos.push(`Saldo no Bling: ${saldo} (exige zero).`);
-  for (const doc of documentos) motivos.push(`${doc.tipo} ${doc.origem} em aberto/pendente: ${doc.rotulo}.`);
+  for (const doc of documentos) motivos.push(`${doc.tipo} ${doc.origem} ${doc.rotulo} prende o card.`);
   return {
     saldo,
     situacao,
