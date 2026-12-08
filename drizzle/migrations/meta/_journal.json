@@ -1800,6 +1800,20 @@
       "when": 1796767085850,
       "tag": "0256_xpm_fatura_recebimento_sem_aba_sem_medida",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1796767367626,
+      "tag": "0257_mesa_produto_bling_contagem_agregada",
+      "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1796767449564,
+      "tag": "0258_mesa_produto_conciliacao_join_unico",
+      "breakpoints": true
     }
   ]
 }

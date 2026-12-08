@@ -13,11 +13,14 @@ BEGIN
     IF r.n <> r.d THEN RAISE EXCEPTION '% repete SKU: % linhas para % SKUs', r.v, r.n, r.d; END IF;
   END LOOP;
   IF EXISTS (
+    WITH cards AS MATERIALIZED (
+      SELECT upper(btrim(codigo)) codigo, count(*)::integer n FROM public.produtos WHERE ativo GROUP BY 1
+    )
     SELECT 1 FROM public.sncf_produtos p
       JOIN public.vw_produto_conciliacao c ON c.sku = p.sku
-     WHERE coalesce(c.bling_n_cards, 0) <= 1
-       AND (SELECT count(*) FROM public.produtos pb WHERE pb.ativo
-             AND upper(btrim(pb.codigo)) IN (upper(p.codigo_externo), upper(p.sku))) > 1)
-  THEN RAISE EXCEPTION 'Card duplicado no Bling deixou de aparecer em bling_n_cards'; END IF;
+      LEFT JOIN cards cod ON cod.codigo=upper(p.codigo_externo)
+      LEFT JOIN cards sku ON sku.codigo=upper(p.sku)
+     WHERE coalesce(c.bling_n_cards,0) <> coalesce(cod.n,0) + CASE WHEN upper(p.sku) IS DISTINCT FROM upper(p.codigo_externo) THEN coalesce(sku.n,0) ELSE 0 END)
+  THEN RAISE EXCEPTION 'Contagem de cards ativos diverge do agregado por código/SKU'; END IF;
 END
 $test$;
