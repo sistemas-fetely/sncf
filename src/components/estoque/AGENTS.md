@@ -1,4 +1,5 @@
 # Stock UI
+- MiniaturaProduto keeps its default click-to-expand behavior; its compact variant uses hover expansion and an empty fixed-size slot for Central stock rows, preserving other callers.
 - Replenishment table rules live in the tested pure `reposicaoSpTabela` helper; catalog categories join by registration code, and transfer payloads use the full tab selection rather than filtered rows to preserve hidden selections.
 - Inventory validity is calculated by the tested `contagemValidade` helper from the table parameter and paginated latest per-center counts; keep total-session zeroing independent of the overdue list so valid stock is not silently excluded.
 - Central and Cockpit consume one operational-queue hook and pure SKU selector; keep counts global and intersect SKU sets with each screen's filters so their queue never diverges.

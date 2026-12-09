@@ -20,6 +20,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CodProduto } from "@/components/produto/CodProduto";
+import { MiniaturaProduto } from "@/components/estoque/MiniaturaProduto";
+import { useImagensPorSku } from "@/hooks/useImagemProduto";
 import { DEFAULT_PAGE_SIZE, RodapePaginacao } from "@/components/tabela/RodapePaginacao";
 import { useEstadoTela, useRestaurarScroll, escreverLista } from "@/lib/navegacao";
 import { useColunasCentralEstoque } from "@/hooks/estoque/useCentralEstoque";
@@ -50,6 +52,7 @@ export default function CentralEstoque() {
   const reposicao = useReposicaoSp();
   const colunas = consultaColunas.data ?? [];
   const pagina = useMemo(() => (lista.data?.linhas ?? []).map(adaptarProdutoCentral), [lista.data?.linhas]);
+  const fotos = useImagensPorSku(cardAtivo === "repor" || lista.isFetching ? [] : pagina.map(p => p.sku));
   const produtoPagina = foco ? pagina.find(p => p.sku === foco) : undefined;
   const detalhe = useQuery({
     queryKey: ["lista", "vw_central_estoque_produto", "foco", foco],
@@ -122,6 +125,7 @@ export default function CentralEstoque() {
         <AcoesAlertasEstoque card={cardAtivo} filtros={filtros} />
       </div>
 
+      {fotos.error && <Alert variant="destructive"><AlertDescription>{formatError(fotos.error)}</AlertDescription></Alert>}
       {error ? (
         <Alert variant="destructive"><AlertDescription>{formatError(error)}</AlertDescription></Alert>
       ) : (
@@ -145,8 +149,13 @@ export default function CentralEstoque() {
                   ) : pagina.map((p) => (
                     <tr key={p.sku} data-foco-id={p.sku} onClick={() => abrir(p.sku)} className="border-t cursor-pointer hover:bg-muted/40">
                       <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <MiniaturaProduto variante="compacta" url={fotos.data?.get(p.sku)?.imagem_url} nome={p.nome} />
+                          <div>
                         <div className="flex items-center gap-2"><CodProduto chave={p.sku} /><span className="font-medium">{p.nome}</span></div>
                         <div className="text-xs text-muted-foreground">{[p.cor, p.colecao].filter(Boolean).join(" · ")}</div>
+                          </div>
+                        </div>
                       </td>
                       {colunas.map((c) => <td key={c.codigo} className="px-3 py-2">{celula(p, c.codigo)}</td>)}
                       <td className="px-3 py-2 text-right text-base font-bold tabular-nums bg-muted/30">{fmt(p.rede)}</td>

@@ -417,3 +417,5 @@
 - [x] RADAR-NATUREZA-SEMANA: 0264 exige natureza entra_receita em VD/marketplace e mantém cancelado/aguardando fora; histórico 01/06–08/12 recalculado, 08/12 inalterado e VD-0050/VD-0110 retirados (reduções R$153,90/R$313,88). Eixo data+dia civil SP e tabela semana×anterior por canal/métrica, total justo e responsivo. Dez Deno +17 Vitest/build e prévia desktop/mobile aprovados; doc v3, sem publicação.
 
 - [x] ALERTA-PORTADOR-MARKETPLACE: 0273 aplicada; responsabilidade de envio na dimensão de modalidade, alerta único na view, seis TikTok conferidos na prévia (6→0), seis cenários SQL passaram; Site SP/B2C preservados, mas nenhum caso real de alerta de portador encontrado em Site SP; sem escrita nas plataformas e sem publicação.
+
+- [x] CENTRAL-ESTOQUE-FOTOS: miniatura compacta compartilhada com ampliação ao passar o mouse, espaço vazio fixo e useImagensPorSku só na página visível; nove testes passaram e prévia autenticada confirmou foto/ampliação e uma consulta em lote nas páginas 1 e 2 (ausência de foto simulada só na resposta de leitura); sem migration ou publicação.

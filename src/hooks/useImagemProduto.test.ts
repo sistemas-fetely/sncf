@@ -15,6 +15,12 @@ beforeEach(() => {
 });
 
 describe("fonte única de imagens", () => {
+  it("busca a página de estoque inteira em uma chamada por SKU", async () => {
+    const skus = Array.from({ length: 200 }, (_, i) => `SKU-${String(i).padStart(3, "0")}`);
+    await buscarImagensProdutos("sku", skus);
+    expect(mocks.from).toHaveBeenCalledExactlyOnceWith("vw_produto_imagem_final");
+    expect(mocks.in).toHaveBeenCalledExactlyOnceWith("sku", skus);
+  });
   it("consulta somente a view final em fatias de no máximo 300", async () => {
     const codigos = Array.from({ length: 601 }, (_, i) => String(i).padStart(5, "0"));
     await buscarImagensProdutos("cod_cadastro", codigos);
