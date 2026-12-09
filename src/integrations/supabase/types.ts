@@ -59246,17 +59246,20 @@ export type Database = {
       }
       marketplace_modo_modal: {
         Row: {
+          envio_plataforma: boolean
           modal_codigo: string
           modo: string
           observacao: string | null
         }
         ComputedFields: never
         Insert: {
+          envio_plataforma?: boolean
           modal_codigo: string
           modo: string
           observacao?: string | null
         }
         Update: {
+          envio_plataforma?: boolean
           modal_codigo?: string
           modo?: string
           observacao?: string | null
