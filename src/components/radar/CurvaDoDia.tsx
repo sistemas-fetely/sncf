@@ -18,15 +18,15 @@ function TickDiaSemana({x=0,y=0,payload}:{x?:number;y?:number;payload?:{value:st
 }
 function SemanaAnterior({dias,dia,hoje,metrica}:{dias:DiaRadar[];dia:string;hoje:string;metrica:MetricaCurva}){
  const semana=semanaComparativa(dias,dia,metrica,hoje);
- const moeda=(v:number|null)=>v===null?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:0,maximumFractionDigits:0}).format(v);
+ const moeda=(v:number|null)=>v===null?'—':new Intl.NumberFormat('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0}).format(v);
  const valor=(v:number|null)=>metrica==='pedidos'?formatarRadar(v,'inteiro'):moeda(v);
  const tom=(atual:number|null,anterior:number|null)=>{const v=variacaoSemana(atual,anterior);return v===null||v===0?'':v>0?'text-success':'text-destructive';};
  const celula='px-2 py-1.5 text-right tabular-nums whitespace-nowrap';
  return <div className="w-full shrink-0 xl:w-auto">
-  <table className="w-auto text-xs"><thead><tr className="border-b border-border text-muted-foreground"><th className="pb-2 pr-3 text-left font-medium"> </th><th className="px-2 pb-2 text-right font-medium whitespace-nowrap">Sem. anterior</th><th className="px-2 pb-2 text-right font-medium whitespace-nowrap">Essa semana</th><th className="pb-2 pl-2 text-right font-medium">%</th></tr></thead>
-  <tbody>{semana.linhas.map(l=><tr key={l.data} className={l.hoje?'font-medium':''}><td className="py-1.5 pr-3 text-left">{l.rotulo}</td><td className={celula}>{valor(l.anterior)}</td><td className={`${celula} ${l.atual===null?'text-muted-foreground':''}`}>{valor(l.atual)}</td><td className={`${celula} ${tom(l.atual,l.anterior)}`}>{formatarVariacaoSemana(l.atual,l.anterior)}</td></tr>)}
-  <tr className="border-t border-border font-medium"><td className="pt-2 pr-3 text-left">Total</td><td className="px-2 pt-2 text-right tabular-nums whitespace-nowrap">{valor(semana.totalAnterior)}</td><td className="px-2 pt-2 text-right tabular-nums whitespace-nowrap">{valor(semana.totalAtual)}</td><td className={`px-2 pt-2 text-right tabular-nums whitespace-nowrap ${tom(semana.totalAtual,semana.totalAnterior)}`}>{formatarVariacaoSemana(semana.totalAtual,semana.totalAnterior)}</td></tr></tbody></table>
-  {semana.incompleta&&<p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">Total anterior soma somente os dias já decorridos desta semana.</p>}
+  <table className="w-auto text-xs"><thead><tr className="border-b border-border text-foreground"><th className="pb-2 pr-3 text-left font-semibold"> </th><th className="px-2 pb-2 text-right font-semibold whitespace-nowrap">Sem. anterior</th><th className="px-2 pb-2 text-right font-semibold whitespace-nowrap">Essa semana</th><th className="pb-2 pl-2 text-right font-semibold">%</th></tr></thead>
+  <tbody>{semana.linhas.map(l=><tr key={l.data} className={l.atual===null?'text-muted-foreground':l.hoje?'font-medium':''}><td className="py-1.5 pr-3 text-left">{l.rotulo}</td><td className={celula}>{valor(l.anterior)}</td><td className={celula}>{valor(l.atual)}</td><td className={`${celula} ${tom(l.atual,l.anterior)}`}>{formatarVariacaoSemana(l.atual,l.anterior)}</td></tr>)}
+  <tr className="border-t border-border font-semibold"><td className="pt-2 pr-3 text-left">Total</td><td className="px-2 pt-2 text-right tabular-nums whitespace-nowrap">{valor(semana.totalAnterior)}</td><td className="px-2 pt-2 text-right tabular-nums whitespace-nowrap">{valor(semana.totalAtual)}</td><td className={`px-2 pt-2 text-right tabular-nums whitespace-nowrap ${tom(semana.totalAtual,semana.totalAnterior)}`}>{formatarVariacaoSemana(semana.totalAtual,semana.totalAnterior)}</td></tr></tbody></table>
+  {semana.incompleta&&<p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">Total compara só os dias já decorridos.</p>}
  </div>;
 }
 
