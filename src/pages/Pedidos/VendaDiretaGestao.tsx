@@ -69,6 +69,7 @@ import { DeclararCancelamentoDialog } from "@/components/devolucao/DeclararCance
 import { useCancelamentosComNfSP } from "@/components/venda-direta/CancelamentoComNfVD";
 import { ClienteVDSheet } from "@/components/venda-direta/ClienteVDSheet";
 import { GavetaPedidoVD, useProdutosPorSku } from "@/components/venda-direta/GavetaPedidoVD";
+import { BotaoClonarVD } from "@/components/venda-direta/ClonePedidoVD";
 import { TrocarCdVDDialog } from "@/components/venda-direta/TrocarCdVDDialog";
 import { BotaoTrocaCd, motivoInicialTrocaCd } from "@/components/pedidos/BotaoTrocaCd";
 import { DEVOLUCAO_ATIVA, QK_VD_DEVOLUCOES, useDevolucoesVD } from "@/components/venda-direta/DevolucaoVendaDireta";
@@ -595,6 +596,7 @@ export default function VendaDiretaGestao() {
                   {gaveta.pagamento_confirmado_em || gaveta.nf_numero ? <RotateCcw className="mr-1 h-3.5 w-3.5" /> : <Ban className="mr-1 h-3.5 w-3.5" />}{rotuloCancelar(gaveta)}
                 </Button>
               )}
+              <BotaoClonarVD pedidoId={gaveta.id} />
               <Button size="sm" variant="outline" onClick={() => abrirImpressaoVD(gaveta.id)}><Printer className="mr-1 h-3.5 w-3.5" />Imprimir</Button>
               <Button size="sm" asChild><Link to={`/pedidos/${gaveta.id}`} onClick={(e) => { e.preventDefault(); abrirPedido(gaveta.id); }}><ExternalLink className="mr-1 h-3.5 w-3.5" />Abrir pedido</Link></Button>
             </>

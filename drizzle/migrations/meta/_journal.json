@@ -1863,6 +1863,20 @@
       "when": 1796783542043,
       "tag": "0265_seguranca_backup_reposicao_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1796810918644,
+      "tag": "0266_vd_clonar_pedido_e_bonificacao_troca",
+      "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1796811140901,
+      "tag": "0267_vd_clonar_pedido_e_troca_bonificacao",
+      "breakpoints": true
     }
   ]
 }

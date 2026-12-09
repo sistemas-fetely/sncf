@@ -22,6 +22,7 @@ import { podeExibirCorrecaoEndereco } from "./enderecoEntregaVD";
 import { EscolherCdVD } from "./EscolherCdVD";
 import { usePermissoesTela } from "@/hooks/usePermissoesTela";
 import { BlocosObservacaoVD } from "./ObservacoesPedidoVD";
+import { VinculoClonePedido } from "./ClonePedidoVD";
 import { ExpectativaClienteVD } from "./ExpectativaClienteVD";
 import { SafrapayMaquininhaVD } from "./SafrapayMaquininhaVD";
 
@@ -210,6 +211,7 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
         {l && (
           <div className="flex-1 space-y-5 overflow-y-auto p-4">
             <TrocaCdAndamentoPainel pedidoId={l.id} onMudou={() => invalidarVendaDireta(qc)} />
+            <VinculoClonePedido pedidoId={l.id} />
             <ExpectativaClienteVD key={`exp-${l.id}`} pedidoId={l.id} data={l.data_expectativa_cliente} estagio={l.estagio}
               cancelado={!!l.cancelado_em} podeEditar={podeEditar} despacho={l} />
             {classificacao && <LinhaDoTempo c={classificacao} />}

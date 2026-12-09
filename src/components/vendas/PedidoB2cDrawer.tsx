@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { EnderecoEntregaBloco } from "@/components/pedidos/EnderecoEntregaBloco";
 import { BotaoTrocaCd } from "@/components/pedidos/BotaoTrocaCd";
 import { TrocaCdAndamentoPainel } from "@/components/pedidos/TrocaCdAndamentoPainel";
+import { BotaoClonarVD, VinculoClonePedido } from "@/components/venda-direta/ClonePedidoVD";
 
 function useEnderecoEntrega(pedidoId: string | null | undefined, ativo: boolean) {
   return useQuery({
@@ -86,6 +87,7 @@ export function PedidoB2cDrawer({ pedido, open, onOpenChange, onTrocarCd, onMudo
             <div className="flex flex-wrap gap-2 pt-2">
               <BotaoTrocaCd pedidoId={pedido.pedido_id} onTrocar={() => onTrocarCd(pedido)} />
               <EncerrarCasoB2c pedido={pedido} variante="botao" onFeito={() => onOpenChange(false)} />
+              <BotaoClonarVD pedidoId={pedido.pedido_id} />
             </div>
           )}
           {pedido?.estagio === "encerrado" && pedido.encerrado_motivo && (
@@ -103,6 +105,7 @@ export function PedidoB2cDrawer({ pedido, open, onOpenChange, onTrocarCd, onMudo
       </>}
     >
           {pedido?.pedido_id && <TrocaCdAndamentoPainel pedidoId={pedido.pedido_id} onMudou={onMudou} />}
+          {pedido?.pedido_id && <VinculoClonePedido pedidoId={pedido.pedido_id} />}
           {/* Pedido */}
           <Bloco titulo="Pedido">
             <div className="rounded-md border border-border">

@@ -5,7 +5,7 @@ import { precoItemSocio } from "@/lib/pedidos/contaCorrenteSocio";
 import { CodProduto } from "@/components/produto/CodProduto";
 import { AbasSiteSp } from "@/components/venda-direta/AbasSiteSp";
 import { useSaldoSiteSp } from "@/components/venda-direta/useEstoqueSiteSp";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CreditCard, Gift, Paperclip, Smartphone, Loader2, Minus, PackageSearch, Plus, Printer, QrCode, Search, ShoppingBag, Trash2, UserPlus, X, Zap } from "lucide-react";
 import { expectativaInvalidaNaCriacao, hojeSaoPaulo } from "@/lib/pedidos/expectativaCliente";
@@ -50,6 +50,7 @@ import type { LinhaVD } from "@/components/venda-direta/AcoesVendaDireta";
 import { useJanelaEdicaoVD } from "@/components/venda-direta/useJanelaEdicaoVD";
 import { BlocosEdicaoVD } from "@/components/venda-direta/BlocosEdicaoVD";
 import { avisoTotalVD, campoVD, meioParaGravarVD } from "@/lib/pedidos/janelaEdicaoVD";
+import { enderecoDoClone, itensDoClone, ordemTrocaBonificacao, pagamentoDoPedidoVD, valorItensBonificacao } from "@/lib/pedidos/clonarPedidoVD";
 
 const soDigitos = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
 
@@ -107,7 +108,7 @@ const numTexto = (n: unknown) => (n == null || n === "" ? "" : String(n).replace
 /** Remove da observação o sufixo automático de benefício (fn_vd_calcular.obs_beneficio). */
 function observacaoSemBeneficio(obs: string | null): string {
   return (obs ?? "").split(" · ")
-    .filter((p) => !p.startsWith("Beneficio no frete (") && !p.startsWith("Desconto no pedido R$ "))
+    .filter((p) => !p.startsWith("Beneficio no frete (") && !p.startsWith("Desconto no pedido R$ ") && !p.startsWith("Bonificacao ("))
     .join(" · ").trim();
 }
 interface PedidoEdicao {
@@ -115,6 +116,7 @@ interface PedidoEdicao {
   estagio: string; cancelado_em: string | null; reembolsoAtivo: boolean;
   cliente: ClienteBusca | null; itens: Item[]; modo: ModalVd; endereco: Endereco; beneficio: BeneficioEstado; observacao: string;
   instrucaoExpedicao: string; transportadoraId: string | null; expectativaCliente: string; nsuMaquininha: string;
+  bonificacao: { autorizado_por: string | null; motivo: string | null } | null;
 }
 
 
@@ -150,6 +152,9 @@ export default function VendaDiretaNovo() {
   const queryClient = useQueryClient();
   const { id: editId } = useParams<{ id: string }>();
   const edicao = !!editId;
+  // VD-CLONAR-PEDIDO: ?clonar=<pedido_id> pré-preenche o Novo pedido (cliente, itens a varejo atual, endereço).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const clonarId = !edicao ? searchParams.get("clonar") : null;
   const [motivo, setMotivo] = useState("");
   const [tentouSalvar, setTentouSalvar] = useState(false);
   const motivoRef = useRef<HTMLTextAreaElement>(null);
@@ -290,6 +295,7 @@ export default function VendaDiretaNovo() {
         instrucaoExpedicao: p.instrucao_expedicao ?? "",
         expectativaCliente: p.data_expectativa_cliente ?? "",
         nsuMaquininha: p.nsu_maquininha ?? "",
+        bonificacao: ee.bonificacao ? { autorizado_por: ee.bonificacao.autorizado_por ?? null, motivo: ee.bonificacao.motivo ?? null } : null,
         transportadoraId: p.transportadora_id ? ((p.endereco_entrega as any)?.servico ? `${p.transportadora_id}:${(p.endereco_entrega as any).servico}` : p.transportadora_id) : null,
       };
     },
@@ -300,7 +306,8 @@ export default function VendaDiretaNovo() {
     if (!d) return;
     if (inicializado.current) return;
     inicializado.current = true;
-    setPagamento(meioSelecionavelVD(d.linha.pagamento));
+    setPagamento(pagamentoDoPedidoVD(d.linha.pagamento));
+    if (d.bonificacao) { setBonifAutorizado(d.bonificacao.autorizado_por ?? ""); setBonifMotivo(d.bonificacao.motivo ?? "brinde"); }
     setCliente(d.cliente); setItens(d.itens); setModo(d.modo); setTransportadoraId(d.transportadoraId); setEndereco(d.endereco);
     setEnderecoEditado(true); setBeneficio(d.beneficio); setObservacao(d.observacao);
     setInstrucaoExpedicao(d.instrucaoExpedicao);
@@ -313,7 +320,54 @@ export default function VendaDiretaNovo() {
   const bloqueioEdicao: string | null = !edQ.data || !janela ? null
     : !janela.janela_aberta ? (janela.motivo_bloqueio ?? "Pedido fora da janela de edição.")
     : null;
-  const meioLivre = !edicao || campoVD(janela, "meio_pagamento").pode;
+  const meioLivre = !edicao || (campoVD(janela, "meio_pagamento").pode && pagamentoDoPedidoVD(edQ.data?.linha.pagamento) !== "conta_corrente_socio");
+
+  const cloneQ = useQuery({
+    queryKey: ["venda-direta-clonar", clonarId],
+    enabled: !!clonarId,
+    staleTime: Infinity,
+    queryFn: async () => {
+      const { data: o, error } = await supabase.from("pedidos").select("id, id_externo, parceiro_id, itens_json, endereco_entrega").eq("id", clonarId as string).maybeSingle();
+      if (error) throw error;
+      if (!o) throw new Error("Pedido de origem não encontrado.");
+      const brutos = (Array.isArray(o.itens_json) ? o.itens_json : []) as { sku?: string; quantidade?: number }[];
+      const skus = [...new Set(brutos.map((i) => String(i.sku ?? "")).filter(Boolean))];
+      const [cQ, pQ] = await Promise.all([
+        o.parceiro_id
+          ? supabase.from("parceiros_comerciais").select("id, razao_social, cpf, telefone, email, cep, logradouro, numero, endereco_complemento, bairro, cidade, uf").eq("id", o.parceiro_id).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        skus.length ? (supabase as any).from("sncf_produtos").select("sku, nome_completo, preco_varejo, ativo").in("sku", skus) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (cQ.error) throw cQ.error;
+      if (pQ.error) throw pQ.error;
+      return {
+        id: o.id as string, id_externo: (o.id_externo ?? null) as string | null,
+        cliente: (cQ.data ?? null) as ClienteBusca | null,
+        ...itensDoClone(brutos, pQ.data ?? []),
+        endereco: enderecoDoClone(o.endereco_entrega as Record<string, unknown> | null),
+      };
+    },
+  });
+  const cloneInicializado = useRef<string | null>(null);
+  useEffect(() => {
+    const d = cloneQ.data;
+    if (!d || cloneInicializado.current === d.id) return;
+    cloneInicializado.current = d.id;
+    if (d.cliente) selecionarCliente(d.cliente);
+    setItens(d.itens);
+    if (d.endereco) { setEndereco(d.endereco); setEnderecoEditado(true); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloneQ.data]);
+
+  const bonifPctQ = useQuery({
+    queryKey: ["natureza-bonificacao-desconto"],
+    enabled: bonif,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("naturezas_operacao").select("desconto_pct").eq("codigo", "bonificacao").eq("ativo", true).maybeSingle();
+      if (error) throw error;
+      return data ? Number(data.desconto_pct ?? 0) : null;
+    },
+  });
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(termo.trim()), 300);
@@ -446,7 +500,10 @@ export default function VendaDiretaNovo() {
     });
   };
 
-  const valorItens = itens.reduce((s, i) => s + precoEfetivo(i) * i.quantidade, 0);
+  // Bonificação: varejo com o desconto da natureza (mesma conta do banco); sem a leitura, mostra varejo.
+  const valorItens = bonif && bonifPctQ.data != null
+    ? valorItensBonificacao(itens, bonifPctQ.data)
+    : itens.reduce((s, i) => s + precoEfetivo(i) * i.quantidade, 0);
   const pecas = itens.reduce((s, i) => s + i.quantidade, 0);
   const frete = useFreteVendaDireta(soDigitos(endereco.cep), itens);
   // XPM SC (criação) ou pedido já por transportadora (edição): entrega só por transportadora.
@@ -481,7 +538,7 @@ export default function VendaDiretaNovo() {
   });
   const freteCotado = modo === "retirada" ? 0 : modo === "transportadora" ? Number(transpSel?.valor ?? 0) : (opcaoSel?.cobrado ?? 0);
   const ben = calcularBeneficio(bonif || socio ? BENEFICIO_VAZIO : beneficio, valorItens, freteCotado, modo !== "retirada" && !expressoSelecionado);
-  const freteCobrado = ben.freteCobrado;
+  const freteCobrado = bonif ? 0 : ben.freteCobrado;
   // Opção escolhida ficou indisponível (CEP/itens mudaram) → volta para retirada.
   useEffect(() => {
     if (modo !== "retirada" && modo !== "transportadora" && (!opcaoSel || !opcaoSel.disponivel) && !frete.cotando && !frete.aguardandoDados) setModo("retirada");
@@ -601,11 +658,42 @@ export default function VendaDiretaNovo() {
             };
       const p_itens = itens.map((i) => ({ sku: i.sku, quantidade: i.quantidade, ...(socio && i.preco_promocional !== undefined ? { preco_promocional: i.preco_promocional } : {}) }));
       if (edicao) {
-        const { data, error } = await (supabase as any).rpc("vd_editar_pedido", {
-          p_pedido_id: editId, p_itens, p_entrega, p_observacao: observacaoComInstrucaoExpedicao(observacao, instrucaoExpedicao), p_motivo: motivo.trim(), p_meio: meioParaGravarVD(janela, pagamento, meioVD(edQ.data?.linha.pagamento)),
+        // VD-CLONAR-PEDIDO parte B: troca que envolve bonificação vai por vd_trocar_meio_pagamento, na ordem do helper.
+        const ordemBonif = campoVD(janela, "meio_pagamento").pode ? ordemTrocaBonificacao(pagamentoDoPedidoVD(edQ.data?.linha.pagamento), pagamento) : null;
+        const trocarMeio = async () => {
+          const { data: t, error: eT } = await (supabase as any).rpc("vd_trocar_meio_pagamento", {
+            p_pedido_id: editId, p_meio: pagamento, p_motivo: motivo.trim(),
+            ...(bonif ? { p_bonificacao: { autorizado_por: bonifAutorizado.trim(), motivo: bonifMotivo, observacao: bonifObs.trim() || null } } : {}),
+          });
+          if (eT) throw eT;
+          if (!t) throw new Error("A troca do meio de pagamento não devolveu resultado.");
+          return t as Record<string, unknown>;
+        };
+        let troca: Record<string, unknown> | null = null;
+        if (ordemBonif === "trocar_depois_editar") troca = await trocarMeio();
+        const { data: dEd, error } = await (supabase as any).rpc("vd_editar_pedido", {
+          p_pedido_id: editId, p_itens, p_entrega, p_observacao: observacaoComInstrucaoExpedicao(observacao, instrucaoExpedicao), p_motivo: motivo.trim(),
+          p_meio: ordemBonif || bonif ? null : meioParaGravarVD(janela, pagamento, meioVD(edQ.data?.linha.pagamento)),
           p_data_expectativa_cliente: expectativaCliente || null, p_alterar_expectativa: (edQ.data?.expectativaCliente ?? "") !== expectativaCliente,
         });
-        if (error) throw error;
+        if (error) {
+          if (troca) { await Promise.all([invalidarVendaDireta(queryClient), invalidarPedido(queryClient, editId as string)]); throw new Error(`Meio trocado para bonificação, mas a edição não foi salva: ${rawMessage(error)}`); }
+          throw error;
+        }
+        if (ordemBonif === "editar_depois_trocar") {
+          try { troca = await trocarMeio(); }
+          catch (e) {
+            await Promise.all([invalidarVendaDireta(queryClient), invalidarPedido(queryClient, editId as string)]);
+            throw new Error(`Pedido editado, mas o meio não foi trocado: ${rawMessage(e)}`);
+          }
+        }
+        let data = dEd;
+        if (troca && ordemBonif === "editar_depois_trocar") {
+          data = { ...dEd, ...troca, pedido_id: editId, pagamento, pagamento_refeito: true, meio_trocado: true,
+            valor_total: Number(troca.valor_total ?? dEd?.valor_total ?? 0), valor_a_pagar: Number(troca.valor_a_pagar ?? troca.valor ?? 0) };
+        } else if (troca) {
+          data = { ...dEd, pagamento: "bonificacao", meio_trocado: true, pagamento_refeito: false };
+        }
         if (!data) throw new Error("A edição do pedido não devolveu resultado.");
         if (editId && instrucaoMudou(edQ.data?.instrucaoExpedicao, instrucaoExpedicao)) {
           try { await definirInstrucaoExpedicao(editId, instrucaoExpedicao); }
@@ -630,6 +718,7 @@ export default function VendaDiretaNovo() {
         ...(expectativaCliente ? { p_data_expectativa_cliente: expectativaCliente } : {}),
         ...(bonif ? { p_bonificacao: { autorizado_por: bonifAutorizado.trim(), motivo: bonifMotivo, observacao: bonifObs.trim() || null } } : {}),
         ...(haverAtivo && !bonif ? { p_usar_haver: true } : {}),
+        ...(clonarId && cloneQ.data ? { p_pedido_origem_id: cloneQ.data.id } : {}),
       });
       if (error) throw error;
       if (!data) throw new Error("A criação do pedido não devolveu resultado.");
@@ -663,7 +752,7 @@ export default function VendaDiretaNovo() {
       if (edicao) {
         await queryClient.invalidateQueries({ queryKey: ["venda-direta-edicao", editId] });
         if (!r.pagamento_refeito) {
-          toast.success("Pedido atualizado (pagamento inalterado)");
+          toast.success(r.meio_trocado && r.pagamento === "bonificacao" ? `${r.id_externo ?? "Pedido"} agora é bonificação — segue sem cobrança.` : "Pedido atualizado (pagamento inalterado)");
           navigate("/pedidos/venda-direta");
           return;
         }
@@ -678,6 +767,7 @@ export default function VendaDiretaNovo() {
   });
 
   const limparTudo = () => {
+    if (clonarId) setSearchParams((sp) => { const n = new URLSearchParams(sp); n.delete("clonar"); return n; }, { replace: true });
     setInstrucaoExpedicao(""); criadoAguardandoInstrucao.current = null;
     setTermo(""); setCliente(null); setNovo(null); setItens([]); setModo("retirada"); setTransportadoraId(null); setEndereco(ENDERECO_VAZIO);
     setEnderecoEditado(false); setBeneficio(BENEFICIO_VAZIO); setPagamento("pix_safra"); setBonifAutorizado(""); setBonifMotivo("brinde"); setBonifObs(""); setObservacao(""); setVendedorId(null);
@@ -686,7 +776,7 @@ export default function VendaDiretaNovo() {
 
   const telefoneCliente = soDigitos(cliente?.telefone ?? novo?.telefone ?? "");
   const primeiroNome = (cliente?.razao_social ?? novo?.nome ?? "").trim().split(/\s+/)[0] ?? "";
-  const pagamentoOriginal = meioVD(edQ.data?.linha.pagamento);
+  const pagamentoOriginal = pagamentoDoPedidoVD(edQ.data?.linha.pagamento);
   const pagamentoMudou = edicao && pagamento !== pagamentoOriginal;
   const totalMudou = edicao && Math.round(total * 100) !== Math.round(Number(edQ.data?.linha.valor_liquido ?? 0) * 100);
   const aPagarAntigo = Math.max(Number(edQ.data?.linha.valor_liquido ?? 0) - creditoEd, 0);
@@ -850,6 +940,19 @@ export default function VendaDiretaNovo() {
   return (
     <PageShell>
       {cabecalho}
+      {clonarId && (
+        <div className="space-y-1 rounded-md border border-info/50 bg-info/10 p-3 text-sm">
+          {cloneQ.isLoading ? <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Carregando o pedido de origem…</span>
+            : cloneQ.isError ? <span className="text-destructive">Não foi possível clonar: {rawMessage(cloneQ.error)}</span>
+            : <>
+                <p className="font-medium">Clonando {cloneQ.data?.id_externo ?? "pedido"} — revise CD, entrega e pagamento</p>
+                {(cloneQ.data?.foraDoCatalogo.length ?? 0) > 0 && (
+                  <p className="flex items-start gap-2 text-warning-strong"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    Ficaram de fora (sem cadastro ativo ou sem preço de varejo): {cloneQ.data!.foraDoCatalogo.join(", ")}</p>
+                )}
+              </>}
+        </div>
+      )}
       {edicao && janela && edQ.data && (
         <BlocosEdicaoVD
           janela={janela}
@@ -1135,7 +1238,7 @@ export default function VendaDiretaNovo() {
                 <span className="block text-xs text-muted-foreground">Opcional. Com o NSU, o pagamento confirma sozinho quando a venda aparecer na Safrapay.</span>
               </div>
             )}
-            {!edicao && (
+            {(!edicao || meioLivre) && (
               <label className="flex items-start gap-2 text-sm">
                 <RadioGroupItem value="bonificacao" className="mt-0.5" />
                 <span>
