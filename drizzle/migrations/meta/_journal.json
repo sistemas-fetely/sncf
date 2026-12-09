@@ -1828,6 +1828,13 @@
       "when": 1796771871627,
       "tag": "0260_tiktok_espelho_fora_do_b2c",
       "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1796779508486,
+      "tag": "0261_perf_pipeline_b2c_agrega_uma_vez",
+      "breakpoints": true
     }
   ]
 }
