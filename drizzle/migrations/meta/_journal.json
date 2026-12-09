@@ -1940,6 +1940,13 @@
       "when": 1796857564485,
       "tag": "0276_tiktok_preview_coluna_estagio",
       "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1796857722473,
+      "tag": "0277_desativar_tiktok_importa_status",
+      "breakpoints": true
     }
   ]
 }
