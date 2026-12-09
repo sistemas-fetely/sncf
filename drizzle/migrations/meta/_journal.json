@@ -1898,6 +1898,13 @@
       "when": 1796842937763,
       "tag": "0270_remover_vw_quarentena_fila",
       "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1796843070570,
+      "tag": "0271_radar_leitura_por_permissao_e_roles_vivos",
+      "breakpoints": true
     }
   ]
 }
