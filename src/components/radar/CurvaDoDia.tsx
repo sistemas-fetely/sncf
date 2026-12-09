@@ -6,7 +6,7 @@ import {ToggleGroup,ToggleGroupItem} from '@/components/ui/toggle-group';
 import {supabase} from '@/integrations/supabase/client';
 import {formatError} from '@/lib/format-error';
 import {formatarRadar,somarDias,type DiaRadar} from '@/lib/radar/metricas';
-import {diaSemanaSP,faixaAtualSP,montarCurva,porDia,resumoCurva,semanaComparativa,type MetricaCurva,type PeriodoRadar} from '@/lib/radar/curvaDia';
+import {diaSemanaSP,faixaAtualSP,formatarVariacaoSemana,montarCurva,porDia,resumoCurva,semanaComparativa,variacaoSemana,type MetricaCurva,type PeriodoRadar} from '@/lib/radar/curvaDia';
 
 const CORES=['hsl(var(--chart-2))','hsl(var(--chart-3))','hsl(var(--chart-4))','hsl(var(--chart-1))','hsl(var(--chart-5))','hsl(var(--info))'];
 const ouro='hsl(var(--primary))',info='hsl(var(--info))';
@@ -17,12 +17,15 @@ function TickDiaSemana({x=0,y=0,payload}:{x?:number;y?:number;payload?:{value:st
  return <text x={x} y={y} textAnchor="middle" fill="hsl(var(--muted-foreground))"><tspan fontSize={11}>{dataCurta(dia)}</tspan><tspan x={x} dy={13} fontSize={9} opacity={0.75}>{diaSemanaSP(dia)}</tspan></text>;
 }
 function SemanaAnterior({dias,dia,hoje,metrica}:{dias:DiaRadar[];dia:string;hoje:string;metrica:MetricaCurva}){
- const formato=metrica==='pedidos'?'inteiro':'moeda';const semana=semanaComparativa(dias,dia,metrica,hoje);
- const tom=(atual:number,anterior:number|null)=>anterior===null?'':atual>anterior?'text-success':atual<anterior?'text-destructive':'';
- return <div className="w-full shrink-0 xl:w-[310px]">
-  <table className="w-full text-xs"><thead><tr className="border-b border-border text-muted-foreground"><th className="pb-2 text-left font-normal"> </th><th className="pb-2 text-right font-normal">Sem. anterior</th><th className="pb-2 text-right font-normal">Essa semana</th></tr></thead>
-  <tbody>{semana.linhas.map(l=><tr key={l.data} className={l.hoje?'font-medium':''}><td className="py-1.5 text-left">{l.rotulo}</td><td className="py-1.5 text-right tabular-nums">{formatarRadar(l.anterior,formato)}</td><td className={`py-1.5 text-right tabular-nums ${l.atual===null?'text-muted-foreground':tom(l.atual,l.anterior)}`}>{l.atual===null?'—':formatarRadar(l.atual,formato)}</td></tr>)}
-  <tr className="border-t border-border font-medium"><td className="pt-2 text-left">Total</td><td className="pt-2 text-right tabular-nums">{formatarRadar(semana.totalAnterior,formato)}</td><td className={`pt-2 text-right tabular-nums ${tom(semana.totalAtual,semana.totalAnterior)}`}>{formatarRadar(semana.totalAtual,formato)}</td></tr></tbody></table>
+ const semana=semanaComparativa(dias,dia,metrica,hoje);
+ const moeda=(v:number|null)=>v===null?'—':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:0,maximumFractionDigits:0}).format(v);
+ const valor=(v:number|null)=>metrica==='pedidos'?formatarRadar(v,'inteiro'):moeda(v);
+ const tom=(atual:number|null,anterior:number|null)=>{const v=variacaoSemana(atual,anterior);return v===null||v===0?'':v>0?'text-success':'text-destructive';};
+ const celula='px-2 py-1.5 text-right tabular-nums whitespace-nowrap';
+ return <div className="w-full shrink-0 xl:w-auto">
+  <table className="w-auto text-xs"><thead><tr className="border-b border-border text-muted-foreground"><th className="pb-2 pr-3 text-left font-medium"> </th><th className="px-2 pb-2 text-right font-medium whitespace-nowrap">Sem. anterior</th><th className="px-2 pb-2 text-right font-medium whitespace-nowrap">Essa semana</th><th className="pb-2 pl-2 text-right font-medium">%</th></tr></thead>
+  <tbody>{semana.linhas.map(l=><tr key={l.data} className={l.hoje?'font-medium':''}><td className="py-1.5 pr-3 text-left">{l.rotulo}</td><td className={celula}>{valor(l.anterior)}</td><td className={`${celula} ${l.atual===null?'text-muted-foreground':''}`}>{valor(l.atual)}</td><td className={`${celula} ${tom(l.atual,l.anterior)}`}>{formatarVariacaoSemana(l.atual,l.anterior)}</td></tr>)}
+  <tr className="border-t border-border font-medium"><td className="pt-2 pr-3 text-left">Total</td><td className="px-2 pt-2 text-right tabular-nums whitespace-nowrap">{valor(semana.totalAnterior)}</td><td className="px-2 pt-2 text-right tabular-nums whitespace-nowrap">{valor(semana.totalAtual)}</td><td className={`px-2 pt-2 text-right tabular-nums whitespace-nowrap ${tom(semana.totalAtual,semana.totalAnterior)}`}>{formatarVariacaoSemana(semana.totalAtual,semana.totalAnterior)}</td></tr></tbody></table>
   {semana.incompleta&&<p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">Total anterior soma somente os dias já decorridos desta semana.</p>}
  </div>;
 }

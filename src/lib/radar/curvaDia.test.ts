@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {montarCurva,resumoCurva,porDia,diaSemanaSP,semanaComparativa,type PeriodoRadar} from './curvaDia';
+import {montarCurva,resumoCurva,porDia,diaSemanaSP,semanaComparativa,formatarVariacaoSemana,type PeriodoRadar} from './curvaDia';
 import type {DiaRadar} from './metricas';
 const l=(dia:string,periodo:number,v:number):PeriodoRadar=>({canal:'b2c',dia,periodo,pedidos:1,receita_liquida:v,itens:1});
 describe('curva do dia',()=>{
@@ -25,5 +25,11 @@ describe('semana × semana anterior',()=>{
  it('segue a métrica pedidos e soma a semana anterior inteira quando a atual terminou',()=>{
   const r=semanaComparativa(dados,'2026-12-08','pedidos','2026-12-13');
   expect(r.totalAtual).toBe(9);expect(r.totalAnterior).toBe(14);expect(r.incompleta).toBe(false);
+ });
+ it('formata a variação com sinal e sem decimais, inclusive no total justo',()=>{
+  const r=semanaComparativa(dados,'2026-12-08','receita_liquida','2026-12-08');
+  expect(formatarVariacaoSemana(325,100)).toBe('+225%');expect(formatarVariacaoSemana(88,100)).toBe('−12%');
+  expect(formatarVariacaoSemana(r.totalAtual,r.totalAnterior)).toBe('−11%');
+  expect(formatarVariacaoSemana(null,100)).toBe('—');expect(formatarVariacaoSemana(100,0)).toBe('—');expect(formatarVariacaoSemana(100,null)).toBe('—');
  });
 });

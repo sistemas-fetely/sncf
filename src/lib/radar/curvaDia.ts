@@ -34,3 +34,10 @@ export function semanaComparativa(dias:DiaRadar[],ate:string,metrica:MetricaCurv
   totalAtual:linhas.reduce((s,l)=>s+(l.atual??0),0),
   totalAnterior:linhas.reduce((s,l)=>s+(l.atual===null?0:(l.anterior??0)),0)};
 }
+export function variacaoSemana(atual:number|null,anterior:number|null){
+ return atual===null||anterior===null||anterior===0?null:(atual/anterior-1)*100;
+}
+export function formatarVariacaoSemana(atual:number|null,anterior:number|null){
+ const v=variacaoSemana(atual,anterior);if(v===null)return '—';
+ return `${v>0?'+':''}${Math.round(v).toString().replace('-','−')}%`;
+}
