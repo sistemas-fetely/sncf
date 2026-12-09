@@ -1849,6 +1849,13 @@
       "when": 1796782054148,
       "tag": "0263_radar_marketplace_aguardando_pagamento",
       "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1796782381975,
+      "tag": "0264_radar_receita_pela_natureza",
+      "breakpoints": true
     }
   ]
 }

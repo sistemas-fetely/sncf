@@ -9,7 +9,8 @@ CREATE TABLE public.shopify_pedidos(shopify_id text PRIMARY KEY,order_name text,
 CREATE TABLE public.shopify_itens(pedido_id text,sku text,product_name text,quantity integer,current_quantity integer,unit_price numeric);
 CREATE TABLE public.shopify_pedido_cliente(shopify_id text,customer_id text);
 CREATE TABLE public.shopify_checkouts(created_at_shopify timestamptz,completed_at timestamptz,total_price numeric);
-CREATE TABLE public.pedidos(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),id_externo text,canal text,origem text,recebido_via text,recebido_em timestamptz,estagio text,forma_solicitada text,valor_liquido numeric,valor_bruto numeric,valor_frete numeric,endereco_entrega jsonb);
+CREATE TABLE public.naturezas_operacao(id uuid PRIMARY KEY,codigo text,entra_receita boolean NOT NULL);
+CREATE TABLE public.pedidos(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),id_externo text,canal text,origem text,recebido_via text,recebido_em timestamptz,estagio text,forma_solicitada text,valor_liquido numeric,valor_bruto numeric,valor_frete numeric,endereco_entrega jsonb,natureza_operacao_id uuid);
 CREATE TABLE public.pedido_itens(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),pedido_id uuid,sku text,descricao text,quantidade numeric,valor_unitario numeric,subtotal numeric);
 CREATE TABLE public.pagamento_link(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),pedido_id uuid,status text,pago_em timestamptz);
 CREATE TABLE public.vw_pedido_rentabilidade(id_externo text,canal text,cmv numeric,margem_contribuicao numeric,pedido_id uuid);

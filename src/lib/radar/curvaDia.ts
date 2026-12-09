@@ -1,5 +1,8 @@
+import type {DiaRadar} from './metricas';
 export interface PeriodoRadar {canal:string;dia:string;periodo:number;pedidos:number;receita_liquida:number;itens:number}
 export type MetricaCurva='receita_liquida'|'pedidos';
+const SEMANAS=['dom','seg','ter','qua','qui','sex','sáb'] as const;
+const ROTULOS=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'] as const;
 const somar=(d:string,n:number)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);};
 /** Faixa (0..5) em curso no horário de São Paulo. */
 export function faixaAtualSP(agora=new Date()){const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format(agora));return Math.floor(h/4);}
@@ -16,4 +19,18 @@ export function resumoCurva(curva:ReturnType<typeof montarCurva>,ultimaFaixa:num
 /** Barras empilhadas: uma linha por dia, colunas f0..f5. */
 export function porDia(linhas:PeriodoRadar[],ate:string,metrica:MetricaCurva,n=14){
  return Array.from({length:n},(_,i)=>{const dia=somar(ate,i-n+1);const row:Record<string,number|string>={dia,total:0};for(let p=0;p<6;p++){const v=Number(linhas.find(x=>x.dia===dia&&x.periodo===p)?.[metrica]??0);row['f'+p]=v;row.total=Number(row.total)+v;}return row;});
+}
+/** Dia da semana da data civil de São Paulo, sem converter a meia-noite para outro dia. */
+export function diaSemanaSP(dia:string){return SEMANAS[new Date(dia+'T12:00:00Z').getUTCDay()];}
+/** Semana civil de segunda a domingo; a base anterior do total acompanha apenas os dias já decorridos. */
+export function semanaComparativa(dias:DiaRadar[],ate:string,metrica:MetricaCurva,hoje:string){
+ const dow=new Date(ate+'T12:00:00Z').getUTCDay();const inicio=somar(ate,-((dow+6)%7));
+ const linhas=Array.from({length:7},(_,i)=>{
+  const data=somar(inicio,i),anterior=somar(data,-7),futuro=data>hoje;
+  const atual=futuro?null:Number(dias.find(d=>d.dia===data)?.[metrica]??0);const base=dias.find(d=>d.dia===anterior);
+  return {data,rotulo:ROTULOS[i],atual,anterior:base?Number(base[metrica]):null,hoje:data===hoje};
+ });
+ return {linhas,incompleta:linhas.some(l=>l.atual===null),
+  totalAtual:linhas.reduce((s,l)=>s+(l.atual??0),0),
+  totalAnterior:linhas.reduce((s,l)=>s+(l.atual===null?0:(l.anterior??0)),0)};
 }

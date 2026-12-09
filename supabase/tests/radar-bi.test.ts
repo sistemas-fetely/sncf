@@ -3,7 +3,7 @@ import {assertEquals,assertRejects} from 'https://deno.land/std@0.224.0/assert/m
 const ler=(p:string)=>Deno.readTextFile(new URL(p,import.meta.url));
 async function preparar() {
  const db=new PGlite();await db.exec(await ler('./fixtures/radar-bi.sql'));
- for(const p of ['0174_bi_radar_camada','0175_bi_radar_calculo_insights','0176_bi_radar_segmentos_agregados','0177_bi_radar_report_reserva','0179_bi_radar_insight_fim_mes','0192_bi_venda_periodo','0262_radar_canais_por_origem','0263_radar_marketplace_aguardando_pagamento'])await db.exec('BEGIN;'+await ler('../../drizzle/migrations/'+p+'.sql')+'COMMIT;');
+ for(const p of ['0174_bi_radar_camada','0175_bi_radar_calculo_insights','0176_bi_radar_segmentos_agregados','0177_bi_radar_report_reserva','0179_bi_radar_insight_fim_mes','0192_bi_venda_periodo','0262_radar_canais_por_origem','0263_radar_marketplace_aguardando_pagamento','0264_radar_receita_pela_natureza'])await db.exec('BEGIN;'+await ler('../../drizzle/migrations/'+p+'.sql')+'COMMIT;');
  return db;
 }
 async function calcularShopify(db:PGlite,dia:string) {
@@ -35,12 +35,19 @@ Deno.test('Radar — origens separam Loja, TikTok, VD e marketplaces e o B2C con
    ('T','#2','2026-06-01 13:00Z',NULL,50,0,5,0,55,'cartao','RJ','TikTokOrderID:99');
    INSERT INTO shopify_itens VALUES('L','P','Produto loja',2,2,50),('T','T','Produto TikTok',1,1,50);
    INSERT INTO vw_pedido_rentabilidade(id_externo,canal,cmv,margem_contribuicao) VALUES('SHP-1','B2C',20,50),('SHP-2','B2C',10,25);
-   INSERT INTO pedidos(id_externo,canal,origem,recebido_via,recebido_em,estagio,forma_solicitada,valor_liquido,valor_bruto,valor_frete,endereco_entrega) VALUES
-   ('VD-1','B2C','venda_direta','manual','2026-06-01 14:00Z','faturado','pix',80,90,10,'{"uf":"SP"}'),
-   ('VD-2','B2C','venda_direta','manual','2026-06-01 14:30Z','faturado','sem_pagamento',999,999,0,'{"uf":"SP"}'),
-   ('VD-3','B2C','venda_direta','manual','2026-06-01 14:35Z','aguardando_pagamento','pix',888,888,0,'{"uf":"SP"}'),
-   ('ML-1','B2C','ecommerce','marketplace','2026-06-01 15:00Z','aguardando_pagamento','mercado_pago',40,45,5,'{"uf":"MG"}'),
-   ('SPE-1','B2C','ecommerce','marketplace','2026-06-01 16:00Z','cancelado','mercado_pago',30,30,0,'{"uf":"RJ"}');
+   INSERT INTO naturezas_operacao VALUES
+   ('00000000-0000-0000-0000-000000000001','venda',true),
+   ('00000000-0000-0000-0000-000000000002','bonificacao',false),
+   ('00000000-0000-0000-0000-000000000003','venda_socio',false);
+   INSERT INTO pedidos(id_externo,canal,origem,recebido_via,recebido_em,estagio,forma_solicitada,valor_liquido,valor_bruto,valor_frete,endereco_entrega,natureza_operacao_id) VALUES
+   ('VD-1','B2C','venda_direta','manual','2026-06-01 14:00Z','faturado','pix',80,90,10,'{"uf":"SP"}','00000000-0000-0000-0000-000000000001'),
+   ('VD-2','B2C','venda_direta','manual','2026-06-01 14:30Z','faturado','sem_pagamento',999,999,0,'{"uf":"SP"}','00000000-0000-0000-0000-000000000002'),
+   ('VD-3','B2C','venda_direta','manual','2026-06-01 14:35Z','aguardando_pagamento','pix',888,888,0,'{"uf":"SP"}','00000000-0000-0000-0000-000000000001'),
+   ('VD-4','B2C','venda_direta','manual','2026-06-01 14:40Z','faturado','conta_corrente',777,777,0,'{"uf":"SP"}','00000000-0000-0000-0000-000000000003'),
+   ('VD-5','B2C','venda_direta','manual','2026-06-01 14:45Z','faturado','pix',666,666,0,'{"uf":"SP"}',NULL),
+   ('ML-1','B2C','ecommerce','marketplace','2026-06-01 15:00Z','faturado','mercado_pago',40,45,5,'{"uf":"MG"}','00000000-0000-0000-0000-000000000001'),
+   ('ML-2','B2C','ecommerce','marketplace','2026-06-01 15:30Z','aguardando_pagamento','mercado_pago',555,555,0,'{"uf":"MG"}','00000000-0000-0000-0000-000000000001'),
+   ('SPE-1','B2C','ecommerce','marketplace','2026-06-01 16:00Z','cancelado','mercado_pago',30,30,0,'{"uf":"RJ"}','00000000-0000-0000-0000-000000000001');
    INSERT INTO pedido_itens(pedido_id,sku,descricao,quantidade,valor_unitario,subtotal) SELECT id,'VD','Produto VD',2,45,90 FROM pedidos WHERE id_externo='VD-1';
    INSERT INTO pedido_itens(pedido_id,sku,descricao,quantidade,valor_unitario,subtotal) SELECT id,'ML','Produto ML',1,45,45 FROM pedidos WHERE id_externo='ML-1';`);
   for(const canal of ['loja','tiktok','site_sp','meli','shopee','b2c'])await db.query('SELECT fn_bi_venda_dia_calcular($1,$2)',[canal,'2026-06-01']);
