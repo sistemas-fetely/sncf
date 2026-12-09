@@ -1884,6 +1884,20 @@
       "when": 1796814095482,
       "tag": "0268_mp_confirma_encerra",
       "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "7",
+      "when": 1796842860323,
+      "tag": "0269_eliminar_quarentena",
+      "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1796842937763,
+      "tag": "0270_remover_vw_quarentena_fila",
+      "breakpoints": true
     }
   ]
 }

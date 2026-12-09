@@ -45,7 +45,8 @@ interface Contado { sku: string; cod: string | null; condicao: string; qtd: numb
 interface ProdutoCodigo { sku: string; ean: string | null; cod_cadastro: string | null; nome_comercial: string | null }
 interface BipPendente { codigo: string; qtd: number; sessao: number }
 
-const COND_QUARENTENA = "quarentena";
+// ELIMINAR-QUARENTENA (09/12/2026): íntegro entra direto como sadio (vendável).
+const COND_INTEGRO = "sadio";
 
 // Rótulo exibido ao conferente = estado físico (rotulo_conferencia); envio continua pelo codigo.
 function rotuloConferencia(c: Condicao): string {
@@ -88,15 +89,15 @@ function useCondicoesEntrada() {
         .from("estoque_condicao")
         .select("codigo,rotulo,rotulo_conferencia,dica_conferencia")
         .eq("ativo", true)
-        .eq("vendavel", false)
+        .or(`vendavel.eq.false,codigo.eq.${COND_INTEGRO}`)
         .neq("codigo", "avariado")
         .not("rotulo_conferencia", "is", null)
         .order("rotulo");
       if (error) throw error;
       const lista = (data ?? []) as Condicao[];
-      // Quarentena primeiro (default)
+      // Íntegro primeiro (default)
       return [...lista].sort((a, b) =>
-        a.codigo === COND_QUARENTENA ? -1 : b.codigo === COND_QUARENTENA ? 1 : 0,
+        a.codigo === COND_INTEGRO ? -1 : b.codigo === COND_INTEGRO ? 1 : 0,
       );
     },
   });
@@ -244,7 +245,7 @@ export function ConferirRetornoDialog({ open, onOpenChange, devolucao }: Props) 
   }, [produtosQ.data]);
 
   function adicionarContagem(produto: ProdutoRetorno, qtd: number) {
-    const k = `${produto.sku}|${COND_QUARENTENA}`;
+    const k = `${produto.sku}|${COND_INTEGRO}`;
     ordemRef.current += 1;
     const ordem = ordemRef.current;
     setContados((prev) => {
@@ -255,7 +256,7 @@ export function ConferirRetornoDialog({ open, onOpenChange, devolucao }: Props) 
       return [...prev, {
         sku: produto.sku,
         cod: produto.cod ?? codPorSku.get(produto.sku) ?? null,
-        condicao: COND_QUARENTENA,
+        condicao: COND_INTEGRO,
         qtd,
         nome: produto.nome ?? itensPorSku.get(produto.sku)?.nome ?? null,
         ordem,
@@ -377,15 +378,15 @@ export function ConferirRetornoDialog({ open, onOpenChange, devolucao }: Props) 
       const porSku = (ultimaOrdemSku.get(b.sku) ?? 0) - (ultimaOrdemSku.get(a.sku) ?? 0);
       if (porSku !== 0) return porSku;
       if (a.sku !== b.sku) return a.sku.localeCompare(b.sku);
-      if (a.condicao === COND_QUARENTENA) return -1;
-      if (b.condicao === COND_QUARENTENA) return 1;
+      if (a.condicao === COND_INTEGRO) return -1;
+      if (b.condicao === COND_INTEGRO) return 1;
       return a.condicao.localeCompare(b.condicao);
     });
   }, [contados]);
   const totalUnid = contados.reduce((s, c) => s + c.qtd, 0);
   const totalSkus = new Set(contados.map((c) => c.sku)).size;
   const totalNaoIntegro = contados
-    .filter((c) => c.condicao !== COND_QUARENTENA)
+    .filter((c) => c.condicao !== COND_INTEGRO)
     .reduce((s, c) => s + c.qtd, 0);
   const totalFora = contados
     .filter((c) => !itensPorSku.has(c.sku))
@@ -444,9 +445,9 @@ export function ConferirRetornoDialog({ open, onOpenChange, devolucao }: Props) 
       }
       let excedente = Math.max(0, l.contado - l.pendente);
       if (excedente > 0) sobras.push(`sobrou ${excedente} un de ${l.sku}`);
-      // cortar primeiro de quarentena, depois das demais
+      // cortar primeiro do íntegro, depois das demais
       const ordenadas = [...partes].sort((a, b) =>
-        a.condicao === COND_QUARENTENA ? -1 : b.condicao === COND_QUARENTENA ? 1 : 0,
+        a.condicao === COND_INTEGRO ? -1 : b.condicao === COND_INTEGRO ? 1 : 0,
       );
       const qtdPor = new Map<string, number>();
       for (const p of ordenadas) qtdPor.set(p.condicao, (qtdPor.get(p.condicao) ?? 0) + p.qtd);
@@ -503,7 +504,6 @@ export function ConferirRetornoDialog({ open, onOpenChange, devolucao }: Props) 
       );
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["vw_devolucao_funil"] }),
-        qc.invalidateQueries({ queryKey: ["vw_quarentena_fila"] }),
         qc.invalidateQueries({ queryKey: ["devolucao-retorno-pendente"] }),
         qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("vw_estoque") }),
         qc.invalidateQueries({ queryKey: ["estoque-centro"] }),
@@ -552,7 +552,7 @@ export function ConferirRetornoDialog({ open, onOpenChange, devolucao }: Props) 
   }
 
   const centroTexto = funilQ.isLoading ? "carregando…" : funilQ.data?.destino_codigo ?? "—";
-  const condQuarentena = condicoes.find((c) => c.codigo === COND_QUARENTENA);
+  const condIntegro = condicoes.find((c) => c.codigo === COND_INTEGRO);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -678,7 +678,7 @@ export function ConferirRetornoDialog({ open, onOpenChange, devolucao }: Props) 
               )}
               <p className="text-xs text-muted-foreground">Caixa fechada: bipe o DUN. Caixa aberta: bipe as unidades (EAN).</p>
               <p className="text-xs text-muted-foreground">
-                Todo bip entra como {condQuarentena ? rotuloConferencia(condQuarentena) : "Íntegro"}. Ajuste na linha se houver avaria.
+                Todo bip entra como {condIntegro ? rotuloConferencia(condIntegro) : "Íntegro"}. Ajuste na linha se houver avaria.
               </p>
             </div>
 

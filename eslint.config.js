@@ -129,7 +129,6 @@ export default tseslint.config(
       "src/components/estoque/AplicarContagemDialog.tsx",
       "src/components/estoque/EstoqueAbas.tsx",
       "src/components/estoque/FilaOperacionalEstoque.tsx",
-      "src/components/estoque/QuarentenaEstoquePainel.tsx",
       "src/components/estoque/central/GavetaProdutoEstoque.tsx",
       "src/components/estoque/central/PainelReposicaoSp.tsx",
       "src/components/fala-fetely/AcessarMemoriasOutroDialog.tsx",

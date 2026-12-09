@@ -20954,13 +20954,6 @@ export type Database = {
             foreignKeyName: "centro_canal_centro_codigo_fkey"
             columns: ["centro_codigo"]
             isOneToOne: false
-            referencedRelation: "vw_quarentena_fila"
-            referencedColumns: ["centro"]
-          },
-          {
-            foreignKeyName: "centro_canal_centro_codigo_fkey"
-            columns: ["centro_codigo"]
-            isOneToOne: false
             referencedRelation: "vw_reg_remessa_saldo"
             referencedColumns: ["centro_sugerido_codigo"]
           },
@@ -40087,13 +40080,6 @@ export type Database = {
             foreignKeyName: "devolucao_centro_nf_nova_fkey"
             columns: ["centro_nf_nova"]
             isOneToOne: false
-            referencedRelation: "vw_quarentena_fila"
-            referencedColumns: ["centro"]
-          },
-          {
-            foreignKeyName: "devolucao_centro_nf_nova_fkey"
-            columns: ["centro_nf_nova"]
-            isOneToOne: false
             referencedRelation: "vw_reg_remessa_saldo"
             referencedColumns: ["centro_sugerido_codigo"]
           },
@@ -47276,13 +47262,6 @@ export type Database = {
             foreignKeyName: "feriado_local_centro_codigo_fkey"
             columns: ["centro_codigo"]
             isOneToOne: false
-            referencedRelation: "vw_quarentena_fila"
-            referencedColumns: ["centro"]
-          },
-          {
-            foreignKeyName: "feriado_local_centro_codigo_fkey"
-            columns: ["centro_codigo"]
-            isOneToOne: false
             referencedRelation: "vw_reg_remessa_saldo"
             referencedColumns: ["centro_sugerido_codigo"]
           },
@@ -47563,13 +47542,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_pedidos_fila_lista"
             referencedColumns: ["cd_expedicao_codigo"]
-          },
-          {
-            foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
-            columns: ["centro_codigo"]
-            isOneToOne: false
-            referencedRelation: "vw_quarentena_fila"
-            referencedColumns: ["centro"]
           },
           {
             foreignKeyName: "feriado_local_regra_centro_codigo_fkey"
@@ -59151,13 +59123,6 @@ export type Database = {
             foreignKeyName: "marketplace_loja_centro_codigo_fkey"
             columns: ["centro_codigo"]
             isOneToOne: false
-            referencedRelation: "vw_quarentena_fila"
-            referencedColumns: ["centro"]
-          },
-          {
-            foreignKeyName: "marketplace_loja_centro_codigo_fkey"
-            columns: ["centro_codigo"]
-            isOneToOne: false
             referencedRelation: "vw_reg_remessa_saldo"
             referencedColumns: ["centro_sugerido_codigo"]
           },
@@ -64300,13 +64265,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "vw_pedidos_fila_lista"
             referencedColumns: ["cd_expedicao_codigo"]
-          },
-          {
-            foreignKeyName: "naturezas_operacao_cd_centro_codigo_fkey"
-            columns: ["centro_codigo"]
-            isOneToOne: false
-            referencedRelation: "vw_quarentena_fila"
-            referencedColumns: ["centro"]
           },
           {
             foreignKeyName: "naturezas_operacao_cd_centro_codigo_fkey"
@@ -136930,13 +136888,6 @@ export type Database = {
             foreignKeyName: "centro_canal_centro_codigo_fkey"
             columns: ["centro_codigo"]
             isOneToOne: false
-            referencedRelation: "vw_quarentena_fila"
-            referencedColumns: ["centro"]
-          },
-          {
-            foreignKeyName: "centro_canal_centro_codigo_fkey"
-            columns: ["centro_codigo"]
-            isOneToOne: false
             referencedRelation: "vw_reg_remessa_saldo"
             referencedColumns: ["centro_sugerido_codigo"]
           },
@@ -197685,107 +197636,6 @@ export type Database = {
         }
         ComputedFields: never
         Relationships: []
-      }
-      vw_quarentena_fila: {
-        Row: {
-          bloqueio_venda: string | null
-          centro: string | null
-          cliente: string | null
-          devolucao_id: string | null
-          devolucao_numero: string | null
-          nf_numero: string | null
-          produto: string | null
-          saldo: number | null
-          sku: string | null
-          ultimo_mov: string | null
-        }
-        ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "devolucao"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_devolucao"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_devolucao_funil"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_devolucao_marketplace"
-            referencedColumns: ["devolucao_id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_devolucao_reenvio"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_devolucao_retorno_pendente"
-            referencedColumns: ["devolucao_id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_devolucao_trs_retorno"
-            referencedColumns: ["devolucao_id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_devolucao_trs_retorno"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_devolucao_trs_retorno"
-            referencedColumns: ["devolucao_id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_fila_devolucao_trs_retorno"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_nf_em_pedido_cancelado"
-            referencedColumns: ["devolucao_id"]
-          },
-          {
-            foreignKeyName: "movimentacao_estoque_devolucao_id_fkey"
-            columns: ["devolucao_id"]
-            isOneToOne: false
-            referencedRelation: "vw_reembolso_loja"
-            referencedColumns: ["devolucao_id"]
-          },
-        ]
       }
       vw_rastreio_sem_dimensao: {
         Row: {

@@ -35,7 +35,6 @@ import { useContagemNfRetorno } from "@/components/devolucoes/useContagemNfRetor
 import ReembolsosLojaTab from "@/components/devolucoes/ReembolsosLojaTab";
 import { useReembolsosLoja } from "@/components/devolucoes/useReembolsosLoja";
 import { abaNfRetornoPermitida } from "@/lib/devolucao/nfRetornoNavegacao";
-import { QuarentenaEstoquePainel, buscarQuarentenaFila } from "@/components/estoque/QuarentenaEstoquePainel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ChevronDown, ChevronRight, Copy, ExternalLink, Loader2, PackageCheck, RefreshCw, Search, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -103,7 +102,6 @@ const DESFECHO_BOTOES: { codigo: string; rotulo: string; soB2b?: boolean }[] = [
   { codigo: "reenvio", rotulo: "Reenviar" }, { codigo: "reembolso", rotulo: "Reembolsar" }, { codigo: "haver", rotulo: "Gerar haver" }, { codigo: "troca", rotulo: "Troca" },
   { codigo: "abater_divida", rotulo: "Abater dívida", soB2b: true },
 ];
-const QK_QUARENTENA = ["vw_quarentena_fila"] as const;
 const ALTURA_CASA_HEADER = 64;
 const CHAVE_PAGINA_DEVOLUCAO = "fetely:estoque:retorno-devolucao:page-size";
 const sb = supabase as any;
@@ -278,7 +276,6 @@ export default function RetornoDevolucao() {
       return (data ?? []) as { codigo: string; rotulo: string; eh_final: boolean }[];
     },
   });
-  const quarentenaQ = useQuery({ queryKey: QK_QUARENTENA, queryFn: buscarQuarentenaFila });
   const reembolsosQ = useDevolucoesVD();
   const reembolsosLojaQ = useReembolsosLoja();
   const reembolsosLojaSemDevolucao = (reembolsosLojaQ.data ?? []).filter((r) => r.situacao === "sem_devolucao").length;
@@ -446,16 +443,6 @@ export default function RetornoDevolucao() {
   const paradas = abertas.filter((d) => (d.dias_desde ?? 0) > 30).length;
   const totalUnidades = devolucoes.reduce((s, d) => s + Number(d.qtd_pendente ?? 0), 0);
   const totalValor = (pendQ.data ?? []).reduce((s, p) => s + p.valor_custo_pendente, 0);
-  const quarentena = useMemo(() => {
-    const linhas = quarentenaQ.data?.linhas ?? [];
-    const unidades = linhas.reduce((s, linha) => s + Number(linha.saldo), 0);
-    const skus = new Set(linhas.map((linha) => `${linha.sku}|${linha.centro}|${linha.devolucao_id ?? ""}`)).size;
-    const movimentos = linhas.map((linha) => linha.ultimo_mov ? new Date(linha.ultimo_mov).getTime() : NaN).filter(Number.isFinite);
-    const maisAntigo = movimentos.length ? Math.min(...movimentos) : null;
-    const agoraBrasilia = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" })).getTime();
-    const dias = maisAntigo == null ? 0 : Math.max(0, Math.floor((agoraBrasilia - maisAntigo) / 86_400_000));
-    return { unidades, skus, dias };
-  }, [quarentenaQ.data]);
   const reembolsosPendentes = (reembolsosQ.data ?? []).filter((d) => !d.devolucao_id && DEVOLUCAO_ATIVA.has(d.status)).length;
 
   const invalidar = async () => {
@@ -711,7 +698,6 @@ export default function RetornoDevolucao() {
           <TabsList>
             <TabsTrigger value="funil">{rotuloFin("devolucao", "Devoluções")}{abertas.length > 0 && <Badge variant="secondary" className="ml-2 font-normal tabular-nums">{abertas.length}</Badge>}</TabsTrigger>
             <TabsTrigger value="correcoes">{rotuloFin("refaturar", "Correções de NF")}{correcoesAbertas > 0 && <Badge variant="secondary" className="ml-2 font-normal tabular-nums">{correcoesAbertas}</Badge>}</TabsTrigger>
-            <TabsTrigger value="quarentena">Quarentena</TabsTrigger>
             <TabsTrigger value="reembolso">Cancelamento sem NF{reembolsosPendentes > 0 && <Badge variant="secondary" className="ml-2 font-normal tabular-nums">{reembolsosPendentes}</Badge>}</TabsTrigger>
             <TabsTrigger value="reembolsos-loja">Reembolsos da loja{reembolsosLojaSemDevolucao > 0 && <Badge variant="secondary" className="ml-2 font-normal tabular-nums">{reembolsosLojaSemDevolucao}</Badge>}</TabsTrigger>
             <AbaPermitida slug="tela.fin_devolucao">
@@ -719,16 +705,11 @@ export default function RetornoDevolucao() {
             </AbaPermitida>
           </TabsList>
           <TabsContent value="funil" className="mt-4">
-        <div ref={kpisRef} className="sticky top-16 z-20 -mx-6 grid grid-cols-2 gap-3 bg-background px-6 py-2 lg:grid-cols-5">
+        <div ref={kpisRef} className="sticky top-16 z-20 -mx-6 grid grid-cols-2 gap-3 bg-background px-6 py-2 lg:grid-cols-4">
           <div role="button" tabIndex={0} aria-pressed={cardAtivo === "abertas"} onClick={() => clicarCard("abertas")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clicarCard("abertas"); } }} className={cn("cursor-pointer rounded-md border bg-card p-4 transition-colors hover:bg-muted/50", cardAtivo === "abertas" && "ring-2 ring-primary")}><div className="text-xs text-muted-foreground">Devoluções abertas</div><div className="text-2xl font-medium tabular-nums">{formatNum(abertas.length)}</div></div>
           <div role="button" tabIndex={0} aria-pressed={cardAtivo === "paradas"} onClick={() => clicarCard("paradas")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clicarCard("paradas"); } }} className={cn("cursor-pointer rounded-md border bg-card p-4 transition-colors hover:bg-muted/50", cardAtivo === "paradas" && "ring-2 ring-primary")}><div className="text-xs text-muted-foreground">Paradas há +30d</div><div className="text-2xl font-medium tabular-nums">{formatNum(paradas)}</div></div>
           <div className="rounded-md border bg-card p-4"><div className="text-xs text-muted-foreground">Unidades pendentes</div><div className="text-2xl font-medium tabular-nums">{formatNum(totalUnidades)}</div></div>
           <div className="rounded-md border bg-card p-4"><div className="text-xs text-muted-foreground">Custo parado</div><div className="text-2xl font-medium tabular-nums">{formatBRL(totalValor)}</div></div>
-          <div role="button" tabIndex={0} aria-label="Abrir quarentena" onClick={() => setAba("quarentena")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setAba("quarentena"); } }} className={cn("cursor-pointer rounded-md border bg-card p-4 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", quarentena.unidades > 0 && "border-warning/30 bg-warning/10")}>
-            <div className="text-xs text-muted-foreground">Em quarentena</div>
-            <div className={cn("text-2xl font-medium tabular-nums", quarentena.unidades > 0 && "text-warning")}>{formatNum(quarentena.unidades)}</div>
-            <div className="text-xs text-muted-foreground">{quarentena.unidades > 0 ? `${quarentena.skus} SKU(s) · mais antigo há ${quarentena.dias} d` : "nada aguardando validação"}</div>
-          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -884,9 +865,6 @@ export default function RetornoDevolucao() {
             <CorrecoesNfLista ehFinal={ehFinalStatus} nfResolvida={(id) => nfResolvidaMap.get(id) ?? false}
               filtro={nav.cor === "concluidas" ? "concluidas" : "abertas"} setFiltro={(v) => setNav({ cor: v })}
               onMudou={invalidar} />
-          </TabsContent>
-          <TabsContent value="quarentena" className="mt-4">
-            <QuarentenaEstoquePainel />
           </TabsContent>
           <TabsContent value="reembolso" className="mt-4">
             <CancelamentoReembolsoPainel />
