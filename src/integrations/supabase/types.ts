@@ -221915,6 +221915,10 @@ export type Database = {
           cand_usada: boolean
         }[]
       }
+      fn_mp_saque_conta_propria: {
+        Args: { p_descricao: string }
+        Returns: boolean
+      }
       fn_mp_venda_marketplace_registrar: {
         Args: {
           p_conta_codigo: string

@@ -1877,6 +1877,13 @@
       "when": 1796811140901,
       "tag": "0267_vd_clonar_pedido_e_troca_bonificacao",
       "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1796814095482,
+      "tag": "0268_mp_confirma_encerra",
+      "breakpoints": true
     }
   ]
 }
