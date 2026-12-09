@@ -84,6 +84,27 @@ async function tratarNfAuto(db: any): Promise<any[]> {
   return out;
 }
 
+// DEV-EXTRAVIO (09/12/2026): retoma a NF de baixa por perda das devoluções extraviadas cuja NF de devolução já autorizou.
+const LIMITE_NF_PERDA = 10;
+async function tratarNfPerda(db: any): Promise<any[]> {
+  const { data: fila, error } = await db.rpc("fn_devolucao_nf_perda_fila");
+  if (error) return [{ resultado: "falha", erro: `fn_devolucao_nf_perda_fila: ${error.message}` }];
+  const out: any[] = [];
+  for (const f of (fila ?? []).slice(0, LIMITE_NF_PERDA)) {
+    try {
+      const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/devolucao-nf-perda`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+        body: JSON.stringify({ devolucao_id: f.devolucao_id }),
+      });
+      const j: any = await r.json().catch(() => ({}));
+      out.push({ devolucao: f.numero, status_antes: f.nf_perda_status, http: r.status, ok: r.ok && j?.ok !== false, etapa: j?.etapa, erro: j?.erro });
+    } catch (e) { out.push({ devolucao: f.numero, resultado: "falha", erro: msg(e) }); }
+    await new Promise((r) => setTimeout(r, PAUSA_MS));
+  }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -114,8 +135,9 @@ Deno.serve(async (req) => {
     }
     const nf_auto = await tratarNfAuto(db);
     const trs = await tratarTrsRetorno(db);
-    console.log("devolucao-nf-verifica", JSON.stringify({ itens, nf_auto, trs }));
-    return json({ ok: true, tratadas: itens.length, itens, nf_auto, trs });
+    const nf_perda = await tratarNfPerda(db);
+    console.log("devolucao-nf-verifica", JSON.stringify({ itens, nf_auto, trs, nf_perda }));
+    return json({ ok: true, tratadas: itens.length, itens, nf_auto, trs, nf_perda });
   } catch (e) {
     console.error("devolucao-nf-verifica:", msg(e));
     return json({ ok: false, erro: msg(e) }, 500);

@@ -1905,6 +1905,13 @@
       "when": 1796843070570,
       "tag": "0271_radar_leitura_por_permissao_e_roles_vivos",
       "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1796852042009,
+      "tag": "0272_dev_extravio",
+      "breakpoints": true
     }
   ]
 }

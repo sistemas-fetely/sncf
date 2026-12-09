@@ -39655,6 +39655,9 @@ export type Database = {
           encerrado_em: string | null
           encerrado_por: string | null
           endereco_reenvio: Json | null
+          extravio_em: string | null
+          extravio_motivo: string | null
+          extravio_por: string | null
           finalidade: string
           fiscal_acao: string | null
           haver_id: string | null
@@ -39672,6 +39675,11 @@ export type Database = {
           nf_dev_status: string | null
           nf_devolucao: string | null
           nf_original_id: string | null
+          nf_perda_atualizado_em: string | null
+          nf_perda_bling_id: number | null
+          nf_perda_erro: string | null
+          nf_perda_numero: string | null
+          nf_perda_status: string | null
           nf_retorno_emitente: string | null
           nf_retorno_emitente_em: string | null
           nf_retorno_emitente_motivo: string | null
@@ -39734,6 +39742,9 @@ export type Database = {
           encerrado_em?: string | null
           encerrado_por?: string | null
           endereco_reenvio?: Json | null
+          extravio_em?: string | null
+          extravio_motivo?: string | null
+          extravio_por?: string | null
           finalidade?: string
           fiscal_acao?: string | null
           haver_id?: string | null
@@ -39751,6 +39762,11 @@ export type Database = {
           nf_dev_status?: string | null
           nf_devolucao?: string | null
           nf_original_id?: string | null
+          nf_perda_atualizado_em?: string | null
+          nf_perda_bling_id?: number | null
+          nf_perda_erro?: string | null
+          nf_perda_numero?: string | null
+          nf_perda_status?: string | null
           nf_retorno_emitente?: string | null
           nf_retorno_emitente_em?: string | null
           nf_retorno_emitente_motivo?: string | null
@@ -39812,6 +39828,9 @@ export type Database = {
           encerrado_em?: string | null
           encerrado_por?: string | null
           endereco_reenvio?: Json | null
+          extravio_em?: string | null
+          extravio_motivo?: string | null
+          extravio_por?: string | null
           finalidade?: string
           fiscal_acao?: string | null
           haver_id?: string | null
@@ -39829,6 +39848,11 @@ export type Database = {
           nf_dev_status?: string | null
           nf_devolucao?: string | null
           nf_original_id?: string | null
+          nf_perda_atualizado_em?: string | null
+          nf_perda_bling_id?: number | null
+          nf_perda_erro?: string | null
+          nf_perda_numero?: string | null
+          nf_perda_status?: string | null
           nf_retorno_emitente?: string | null
           nf_retorno_emitente_em?: string | null
           nf_retorno_emitente_motivo?: string | null
@@ -218205,6 +218229,10 @@ export type Database = {
         }
         Returns: Json
       }
+      declarar_extravio_devolucao: {
+        Args: { p_devolucao_id: string; p_motivo: string }
+        Returns: Json
+      }
       declarar_recebimento_devolucao: {
         Args: {
           p_centro?: string
@@ -220422,6 +220450,10 @@ export type Database = {
         Returns: Json
       }
       fn_devolucao_dados_nf: { Args: { p_devolucao_id: string }; Returns: Json }
+      fn_devolucao_dados_nf_perda: {
+        Args: { p_devolucao_id: string }
+        Returns: Json
+      }
       fn_devolucao_definir_emitente: {
         Args: { p_devolucao_id: string; p_emitente: string; p_motivo?: string }
         Returns: Json
@@ -220501,6 +220533,24 @@ export type Database = {
       }
       fn_devolucao_nf_emitente_sugerido: {
         Args: { p_devolucao_id: string }
+        Returns: Json
+      }
+      fn_devolucao_nf_perda_fila: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          devolucao_id: string
+          nf_perda_status: string
+          numero: string
+        }[]
+      }
+      fn_devolucao_nf_perda_registrar: {
+        Args: {
+          p_bling_id?: number
+          p_devolucao_id: string
+          p_erro?: string
+          p_numero?: string
+          p_status: string
+        }
         Returns: Json
       }
       fn_devolucao_nf_registrar: {

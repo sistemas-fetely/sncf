@@ -62,6 +62,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { ItensGavetaDevolucao } from "@/components/devolucao/ItensGavetaDevolucao";
 import { rotuloFinanceiroDevolucao } from "@/lib/devolucao/gavetaDevolucao";
 import { DESFECHO_ROTULO } from "@/lib/devolucao/naoEntregue";
+import { DeclararExtravio, NfPerdaCard, useExtravio } from "@/components/devolucao/ExtravioDevolucao";
 import { NaoEntregueControle, TitulosPedidoDevolucao, useEstadoNaoEntregue } from "@/components/devolucao/NaoEntregueDevolucao";
 import { linhaTrsRetorno, type TrsRetorno } from "@/lib/devolucao/trsRetorno";
 import { CorrecoesNfLista, contarCorrecoesAbertas, useCorrecoesNf } from "@/components/devolucao/CorrecoesNfLista";
@@ -163,7 +164,7 @@ function FunilSteps({ d, etapas }: { d: Funil; etapas: Etapa[] }) {
 const DATA_ETAPA: Record<string, keyof Funil> = { aberta: "criado_em", recebida: "recebido_em", encerrada: "encerrado_em" };
 
 /** Stepper com nomes para a gaveta (a tabela segue com FunilSteps compacto). */
-function FunilStepper({ d, etapas, prazoPostagem }: { d: Funil; etapas: Etapa[]; prazoPostagem: number | null }) {
+function FunilStepper({ d, etapas, prazoPostagem, extravio = false }: { d: Funil; etapas: Etapa[]; prazoPostagem: number | null; extravio?: boolean }) {
   const passos = etapas.map((e) => {
     const feito = e.campo_funil ? Boolean((d as Record<string, unknown>)[e.campo_funil]) : false;
     return { e, feito, naoAplica: !!d.sem_retorno_fisico && !!e.nao_aplica_sem_retorno, sugerida: e.codigo === "nf_resolvida" && !feito && !!d.nf_retorno_sugerida };
@@ -178,7 +179,7 @@ function FunilStepper({ d, etapas, prazoPostagem }: { d: Funil; etapas: Etapa[];
         const campoData = DATA_ETAPA[e.codigo];
         const data = campoData ? (d[campoData] as string | null) : null;
         return (
-          <li key={e.codigo} className="relative flex min-w-0 flex-1 flex-col items-center text-center" title={e.descricao ?? undefined}>
+          <li key={e.codigo} className="relative flex min-w-0 flex-1 flex-col items-center text-center" title={naoAplica && extravio ? "Não se aplica · extravio" : e.descricao ?? undefined}>
             {idx > 0 && <span aria-hidden className={cn("absolute right-1/2 top-[7px] h-0.5 w-full -translate-x-2", passos[idx - 1].feito ? "bg-primary" : "bg-border")} />}
             <span className={cn("relative z-10 h-4 w-4 rounded-full border-2",
               alerta ? "border-destructive bg-destructive"
@@ -189,7 +190,8 @@ function FunilStepper({ d, etapas, prazoPostagem }: { d: Funil; etapas: Etapa[];
               ehAtual && !alerta && "ring-2 ring-primary ring-offset-2 ring-offset-background")} />
             <span className={cn("mt-1.5 line-clamp-2 px-0.5 text-[11px] leading-tight sm:text-xs",
               alerta ? "font-medium text-destructive" : ehAtual ? "font-medium text-foreground" : feito ? "text-foreground" : "text-muted-foreground")}>{e.rotulo}</span>
-            {data && <span className="text-[10px] text-muted-foreground">{fmtDiaMes(data)}</span>}
+            {naoAplica && extravio ? <span className="text-[10px] text-muted-foreground">não se aplica · extravio</span>
+              : data && <span className="text-[10px] text-muted-foreground">{fmtDiaMes(data)}</span>}
           </li>
         );
       })}
@@ -336,6 +338,7 @@ export default function RetornoDevolucao() {
     },
   });
   const naoEntregueQ = useEstadoNaoEntregue(expandido);
+  const extravioQ = useExtravio(expandido);
   const itensGavetaQ = useItensDevolucao(expandido);
   const procTarefasQ = useProcessoTarefas();
   const procPorCaso = useMemo(() => agruparAbertasPorCaso(procTarefasQ.data), [procTarefasQ.data]);
@@ -476,7 +479,7 @@ export default function RetornoDevolucao() {
               onClick={() => setConferirId(d.id)}><Undo2 className="h-4 w-4" />Conferir</Button>
           ) : null}
         </div>
-        <div className="pt-2"><FunilStepper d={d} etapas={etapas} prazoPostagem={prazoPostagem} /></div>
+        <div className="pt-2"><FunilStepper d={d} etapas={etapas} prazoPostagem={prazoPostagem} extravio={!!extravioQ.data?.extravio_em} /></div>
       </SheetHeader>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
         <div className="grid min-w-0 grid-cols-1 gap-5 text-sm md:grid-cols-2">
@@ -549,6 +552,7 @@ export default function RetornoDevolucao() {
                                   </div>
                                 </div>
                               )}
+                              <DeclararExtravio devolucaoId={d.id} estado={extravioQ.data} onMudou={invalidar} />
                               <AcoesAdminDevolucao devolucao={{ id: d.id, numero: d.numero, canal: d.canal, desfecho: d.desfecho, motivo_codigo: d.motivo_codigo ?? null, encerrada: ["encerrada", "cancelada"].includes(d.status_efetivo ?? d.status ?? "") }} onMudou={invalidar} />
                               <LiberarCreditoDevolucao devolucao={{ id: d.id, canal: d.canal, desfecho: d.desfecho, haver_id: d.haver_id, status: d.status_efetivo ?? d.status }} onLiberado={invalidar} />
                               {reenviosQ.data?.get(d.id) && <ReenvioPainel r={reenviosQ.data.get(d.id)!} onMudou={invalidar} />}
@@ -608,6 +612,7 @@ export default function RetornoDevolucao() {
                                   <div className="text-xs font-medium text-muted-foreground">Fiscal</div>
                                   {d.fiscal_acao === "nf_devolucao" && <EmitenteNfRetorno key={d.id} devolucaoId={d.id} onMudou={invalidar} />}
                                   <BlocoFiscalDevolucao devolucaoId={d.id} nfResolvida={d.e5_nf_resolvida} vinculoSugeridoId={d.nf_vinculo_sugerido_id} nfRetornoSugerida={d.nf_retorno_sugerida} grauSugerido={d.grau_sugerido ?? null} onMudou={invalidar} />
+                                  <NfPerdaCard estado={extravioQ.data} />
                                   {nfDevQ.data?.get(d.id) === "autorizada" && ehAberta(d) && <EnviarNfXpm devolucaoId={d.id} onMudou={invalidar} />}
                                 </div>
                               )}
