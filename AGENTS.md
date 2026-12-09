@@ -193,4 +193,3 @@
 
 - `CodProduto` default shows only cod (SKU in tooltip); `variant="completo"` only in registration screens.
 - Write/bucket gates: `pode_escrever_tabela`/`pode_usar_bucket` over `escrita_tabela_tela`/`storage_bucket_tela` (no row = open); sign-up domains only in `auth_dominio_permitido`.
-- Stock returns never use the inactive `quarentena` condition: conference "Íntegro" writes `sadio` and `registrar_retorno_devolucao` maps a legacy `quarentena` to `sadio`, because the quarantine release step was eliminated (09/12/2026).

@@ -5,3 +5,4 @@
 - Alert transfers use the existing navigation-state replenishment payload, never browser storage or automatic order creation, so the operator reviews quantities before creating a TRS.- Inventory counting is a session of scanned items kept in the tested pure helper `src/lib/estoque/contagemSessao.ts` (sum/undo/remove/total×partial); its per centro+date draft is the second sanctioned browser-storage exception (Flavio 09/11/2026), so a reload never loses a count.
 
 - Repor SP min/ceiling edits go only through reposicao_excecao_definir/remover and reposicao_regua_atualizar (validation in tested src/lib/estoque/reposicaoMinTeto.ts), then invalidate ["reposicao-sp"], so the view stays the single source of the applied min/ceiling.
+- Stock returns never use the inactive `quarentena` condition: conference "Íntegro" writes `sadio`, because the quarantine release step was eliminated (09/12/2026).
