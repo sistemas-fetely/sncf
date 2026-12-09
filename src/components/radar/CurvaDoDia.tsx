@@ -12,12 +12,12 @@ const CORES=['hsl(var(--chart-2))','hsl(var(--chart-3))','hsl(var(--chart-4))','
 const ouro='hsl(var(--primary))',info='hsl(var(--info))';
 const dataCurta=(d:string)=>d.slice(8)+'/'+d.slice(5,7);
 
-export function CurvaDoDia({dia,hoje}:{dia:string;hoje:string}){
+export function CurvaDoDia({dia,hoje,canal}:{dia:string;hoje:string;canal:string}){
  const [visao,setVisao]=useState<'curva'|'dia'>('curva');const [metrica,setMetrica]=useState<MetricaCurva>('receita_liquida');
  const [ocultas,setOcultas]=useState<Set<number>>(new Set());
  const de=somarDias(dia,-28);
- const q=useQuery({queryKey:['bi-venda-periodo','b2c',de,dia],queryFn:async()=>{
-  const [p,l]=await Promise.all([supabase.from('bi_periodo_dim').select('*').order('ordem'),supabase.from('bi_venda_periodo').select('*').eq('canal','b2c').gte('dia',de).lte('dia',dia).order('dia').order('periodo')]);
+ const q=useQuery({queryKey:['bi-venda-periodo',canal,de,dia],queryFn:async()=>{
+  const [p,l]=await Promise.all([supabase.from('bi_periodo_dim').select('*').order('ordem'),supabase.from('bi_venda_periodo').select('*').eq('canal',canal).gte('dia',de).lte('dia',dia).order('dia').order('periodo')]);
   if(p.error)throw p.error;if(l.error)throw l.error;
   return {faixas:p.data??[],linhas:(l.data??[]) as PeriodoRadar[]};
  },staleTime:60_000,refetchInterval:dia===hoje?300_000:false});

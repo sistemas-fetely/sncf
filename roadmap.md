@@ -411,3 +411,4 @@
 - [x] Lote Jingle Pop ligado à NF 001207/TRS-0063; do segundo lote, 01865/01866 ligados à NF refeita 000258/COR-SHP-1744; demais origens não afirmadas sem prova. Nenhum card ou API externa alterado.
 - [x] Shopify casa SKU interno/código externo, guarda sku_loja no pull/webhook e não acusa SKU quando o código cru está vazio; preço, barras e peso testados.
 - [x] Testes e tipos aprovados, nove edges implantadas, migrations 0251/0252 aplicadas e build OK; front não publicado.
+- [x] RADAR-CANAIS: 0262/0263 separam Loja, TikTok, VD, ML e Shopee por dimensão e consolidam B2C; 191 dias (01/06–08/12) recalculados sem divergência, rotina 4,124 s. Chips/curvas/recálculo por canal, alertas/report só no total; 08/12 = 37 pedidos/R$ 7.152,93 e Loja+TikTok = 31/R$ 6.211,84. Dez Deno + 14 Vitest, Deno check/build e prévia autenticada aprovados; edge implantada, doc v2, sem publicação.

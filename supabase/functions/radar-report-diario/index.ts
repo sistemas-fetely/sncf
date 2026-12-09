@@ -28,8 +28,12 @@ Deno.serve(async req=>{
   }
   const hoje=hojeSP(),ontem=somarDias(hoje,-1);
   if(kind==='recalcular') {
-   for(const fn of ['fn_bi_venda_dia_calcular','fn_bi_insight_gerar']){const {error}=await admin.rpc(fn,{p_canal:'b2c',p_dia:hoje});if(error)throw error;}
-   return json({ok:true,dia:hoje});
+   const {data:canais,error:ce}=await admin.from('bi_canal_dim').select('codigo,fonte,ordem').eq('ativo',true).neq('fonte','nao_implementado').order('ordem');if(ce)throw ce;
+   const ordenados=(canais??[]).sort((a,b)=>Number(a.fonte==='consolidado')-Number(b.fonte==='consolidado')||a.ordem-b.ordem);
+   if(!ordenados.some(c=>c.codigo==='b2c'&&c.fonte==='consolidado'))throw new Error('Canal consolidado B2C não configurado.');
+   for(const canal of ordenados){const {error}=await admin.rpc('fn_bi_venda_dia_calcular',{p_canal:canal.codigo,p_dia:hoje});if(error)throw error;}
+   const {error}=await admin.rpc('fn_bi_insight_gerar',{p_canal:'b2c',p_dia:hoje});if(error)throw error;
+   return json({ok:true,dia:hoje,canais:ordenados.map(c=>c.codigo)});
   }
   const {data:destinatarios,error:de}=await admin.from('bi_report_destinatario').select('*').eq('ativo',true);if(de)throw de;
   const hora=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());

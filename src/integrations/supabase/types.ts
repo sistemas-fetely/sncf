@@ -13767,6 +13767,9 @@ export type Database = {
         Row: {
           ativo: boolean
           codigo: string
+          consolida_em: string | null
+          fonte: string
+          marketplace_codigo: string | null
           nome: string
           ordem: number
         }
@@ -13774,16 +13777,30 @@ export type Database = {
         Insert: {
           ativo?: boolean
           codigo: string
+          consolida_em?: string | null
+          fonte: string
+          marketplace_codigo?: string | null
           nome: string
           ordem?: number
         }
         Update: {
           ativo?: boolean
           codigo?: string
+          consolida_em?: string | null
+          fonte?: string
+          marketplace_codigo?: string | null
           nome?: string
           ordem?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "bi_canal_dim_consolida_em_fkey"
+            columns: ["consolida_em"]
+            isOneToOne: false
+            referencedRelation: "bi_canal_dim"
+            referencedColumns: ["codigo"]
+          },
+        ]
       }
       bi_insight: {
         Row: {

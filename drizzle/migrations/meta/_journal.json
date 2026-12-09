@@ -1835,6 +1835,20 @@
       "when": 1796779508486,
       "tag": "0261_perf_pipeline_b2c_agrega_uma_vez",
       "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1796781616607,
+      "tag": "0262_radar_canais_por_origem",
+      "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1796782054148,
+      "tag": "0263_radar_marketplace_aguardando_pagamento",
+      "breakpoints": true
     }
   ]
 }
