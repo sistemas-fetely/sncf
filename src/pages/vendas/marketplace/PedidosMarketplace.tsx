@@ -110,7 +110,7 @@ function PedidosLista() {
   return <PageShell>
     <CasaPageHeader breadcrumb={[{ label: 'Vendas' }, { label: 'Pedidos Marketplace' }]} title="Pedidos Marketplace"
       subtitle="Pedidos TikTok Shop, Mercado Livre e Shopee vindos do Bling — o funil aqui é faturar, expedir, rastrear e entregar."
-      actions={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={!temNivel(4)} title={!temNivel(4) ? 'Necessário nível 4 para importar' : undefined} onClick={() => setImportarTikTok(true)}><Upload className="h-4 w-4" />Importar TikTok</Button><Button variant="outline" size="sm" onClick={() => setConfig(true)}><Settings2 className="h-4 w-4" />Portadores</Button></div>} />
+      actions={<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={!temNivel(4)} title={!temNivel(4) ? 'Necessário nível 4 para importar' : undefined} onClick={() => setImportarTikTok(true)}><Upload className="h-4 w-4" />Importar planilha TikTok</Button><Button variant="outline" size="sm" onClick={() => setConfig(true)}><Settings2 className="h-4 w-4" />Portadores</Button></div>} />
     <div className="space-y-4" style={{ '--fila-topo-colado': `${64 + alturaPipeline}px` } as CSSProperties}>
       <div ref={pipelineRef} className="sticky top-16 z-20 -mx-6 overflow-x-auto border-b bg-background px-6 py-2 [&>div]:min-w-[960px] lg:[&>div]:min-w-0">
         <PipelineFases fases={fases} estagioAtivo={estagioAtivo === 'todos' ? null : estagioAtivo}

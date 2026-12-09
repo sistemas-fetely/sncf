@@ -19,6 +19,7 @@ import { podeAbrirDevolucao, podeIrMesaSp, temAlertaMarketplace } from './regras
 import { useDetalheMarketplace, type PedidoMarketplace } from './useMarketplace';
 import { estimativaDifere, type RecebivelMarketplacePedido } from '@/lib/financeiro/recebivelMarketplace';
 import { StatusRecebivelMarketplace } from '@/components/financeiro/RecebiveisMarketplaceTab';
+import { ROTULO_ESTADO_TIKTOK } from './tiktokStatusImportacao';
 
 const dinheiro = (v: number | null | undefined) => v == null ? '—' : formatBRL(v);
 const vazio = (v: unknown) => v == null || v === '' || v === '—';
@@ -106,6 +107,7 @@ export function MarketplaceDrawer({ pedido: p, recebivel, onClose, onTransporte,
       {p.transportes?.length ? <><ul className="divide-y">{p.transportes.map(t => <li key={t.id} className="space-y-1 py-2"><LinhaPedidoCanal rotulo={t.transportadora}>{dinheiro(t.valor)}</LinhaPedidoCanal><p className="text-xs text-muted-foreground">{[t.data, t.referencia, t.origem].filter(Boolean).join(' · ')}</p></li>)}</ul><div className="font-medium"><LinhaPedidoCanal rotulo="Custo transporte">{dinheiro(custoTransp)}</LinhaPedidoCanal></div></> : <p className="text-xs text-muted-foreground">Nenhum transporte registrado.</p>}
     </Dobra>
 
+    <StatusTikTok pedido={p} ir={ir} />
     <DevolucaoTikTok pedidoId={p.pedido_id} ir={ir} />
     {p.devolucao_numero && <Bloco titulo="Devolução"><Linha label="Número" valor={p.devolucao_numero} /><Linha label="Status" valor={p.devolucao_status} /><Button variant="link" className="px-0" onClick={() => ir('/devolucoes?canal=b2c')}>Devoluções e Correções</Button></Bloco>}
 
@@ -152,5 +154,41 @@ function DevolucaoTikTok({ pedidoId, ir }: { pedidoId: string; ir: (url: string)
     <Linha label="Repasse estimado" valor={d.repasse_estimado == null ? null : <span>{dinheiro(d.repasse_estimado)}{d.motivo_nao_liquidacao && <span className="mt-0.5 block text-[11px] text-muted-foreground">{d.motivo_nao_liquidacao}</span>}</span>} />
     <Linha label="Frete da devolução" valor={d.frete_devolucao == null ? null : dinheiro(d.frete_devolucao)} />
     {d.plataforma_atualizado_em && <p className="pt-1 text-[11px] text-muted-foreground">dados da plataforma em {new Date(d.plataforma_atualizado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')}</p>}
+  </Bloco>;
+}
+
+function StatusTikTok({ pedido, ir }: { pedido: PedidoMarketplace; ir: (url: string) => void }) {
+  const consulta = useQuery({
+    queryKey: ['marketplace', 'status-tiktok', pedido.pedido_id],
+    enabled: pedido.marketplace_codigo === 'TIK',
+    queryFn: async () => {
+      const { data, error } = await supabase.from('vw_tiktok_status_pedido').select('*').eq('pedido_id', pedido.pedido_id).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  if (pedido.marketplace_codigo !== 'TIK' || consulta.isPending) return null;
+  if (consulta.error) return <Bloco titulo="Status no TikTok"><p role="alert" className="text-sm text-destructive">{formatError(consulta.error)}</p></Bloco>;
+  const d = consulta.data;
+  if (!d) return null;
+  const resultado = d.resultado && typeof d.resultado === 'object' && !Array.isArray(d.resultado) ? d.resultado as Record<string, unknown> : {};
+  const sugerirCancelamento = d.estado_canonico === 'cancelado' && resultado.sugerir_cancelamento === true;
+  return <Bloco titulo="Status no TikTok">
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm">{[d.status_original, d.substatus_original].filter(Boolean).join(' / ') || '—'}</span>
+      <Selo estado="info">{ROTULO_ESTADO_TIKTOK[d.estado_canonico] ?? d.estado_canonico}</Selo>
+    </div>
+    <Linha label="Order ID" valor={d.order_id} />
+    <Linha label="Rastreio" valor={d.rastreio} />
+    <Linha label="Transportadora" valor={d.transportadora} />
+    <Linha label="Entregue no TikTok" valor={d.entregue_em ? fmtDataHora(d.entregue_em) : null} />
+    <Linha label="Cancelado no TikTok" valor={d.cancelado_em ? fmtDataHora(d.cancelado_em) : null} />
+    <Linha label="Valor reembolsado" valor={d.valor_reembolsado == null ? null : dinheiro(Number(d.valor_reembolsado))} />
+    {sugerirCancelamento && <div className="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-strong">
+      <p>Cancelado no TikTok sem NF nem XPM no SNCF. O cancelamento é sugerido, nunca automático.</p>
+      <Button variant="outline" size="sm" onClick={() => ir(`/pedidos/${pedido.pedido_id}`)}>Revisar cancelamento no pedido</Button>
+    </div>}
+    {d.estado_canonico === 'devolucao' && !d.devolucao_id && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning-strong">Devolução aberta no TikTok — declare a devolução; ela não foi criada automaticamente.</p>}
+    <p className="pt-1 text-[11px] text-muted-foreground">Última importação em {fmtDataHora(d.importado_em)} · {d.arquivo_nome}</p>
   </Bloco>;
 }

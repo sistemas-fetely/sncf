@@ -1919,6 +1919,27 @@
       "when": 1796855182143,
       "tag": "0273_alerta_portador_marketplace",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1796857082883,
+      "tag": "0274_tiktok_importa_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1796857473128,
+      "tag": "0275_tiktok_reimportacao_rotulo",
+      "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1796857564485,
+      "tag": "0276_tiktok_preview_coluna_estagio",
+      "breakpoints": true
     }
   ]
 }
