@@ -130766,6 +130766,31 @@ export type Database = {
         }
         Relationships: []
       }
+      vd_edicao_contexto_campo: {
+        Row: {
+          ativo: boolean
+          campo: string
+          contexto: string
+          limite: string
+          rotulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          campo: string
+          contexto: string
+          limite: string
+          rotulo: string
+        }
+        Update: {
+          ativo?: boolean
+          campo?: string
+          contexto?: string
+          limite?: string
+          rotulo?: string
+        }
+        Relationships: []
+      }
       vd_etapa: {
         Row: {
           codigo: string
@@ -228779,6 +228804,10 @@ export type Database = {
         }
         Returns: string
       }
+      fn_pedido_despacho_valido: {
+        Args: { p_pedido_id: string }
+        Returns: boolean
+      }
       fn_pedido_deve_esperar_pagamento: {
         Args: { p_pedido_id: string }
         Returns: boolean
@@ -230241,6 +230270,10 @@ export type Database = {
         Returns: Json
       }
       fn_vd_janela_decidir: { Args: { p_fatos: Json }; Returns: Json }
+      fn_vd_janela_fatos: {
+        Args: { p_contexto?: string; p_pedido_id: string }
+        Returns: Json
+      }
       fn_vd_maquininha_avaliar: { Args: { p_pedido_id: string }; Returns: Json }
       fn_vd_maquininha_safrapay_lista: {
         Args: { p_pedido_id?: string }
@@ -230268,8 +230301,19 @@ export type Database = {
       fn_vd_modal_efetivo: { Args: { p_pedido_id: string }; Returns: string }
       fn_vd_nsu_normalizar: { Args: { p_nsu: string }; Returns: string }
       fn_vd_permissoes_edicao: { Args: { p_pedido_id: string }; Returns: Json }
+      fn_vd_permissoes_edicao_contexto: {
+        Args: { p_contexto: string; p_pedido_id: string }
+        Returns: Json
+      }
       fn_vd_permissoes_edicao_lote: {
         Args: { p_ids: string[] }
+        Returns: {
+          pedido_id: string
+          permissoes: Json
+        }[]
+      }
+      fn_vd_permissoes_edicao_lote_contexto: {
+        Args: { p_contexto: string; p_ids: string[] }
         Returns: {
           pedido_id: string
           permissoes: Json
@@ -232636,6 +232680,17 @@ export type Database = {
           p_pedido_id: string
           p_servico?: string
           p_transportadora_id?: string
+        }
+        Returns: Json
+      }
+      vd_trocar_entrega: {
+        Args: {
+          p_cotacao_id?: string
+          p_endereco?: Json
+          p_modo: string
+          p_motivo?: string
+          p_pedido_id: string
+          p_simular?: boolean
         }
         Returns: Json
       }

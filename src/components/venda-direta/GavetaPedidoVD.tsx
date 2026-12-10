@@ -27,6 +27,11 @@ import { BlocosObservacaoVD } from "./ObservacoesPedidoVD";
 import { VinculoClonePedido } from "./ClonePedidoVD";
 import { ExpectativaClienteVD } from "./ExpectativaClienteVD";
 import { SafrapayMaquininhaVD } from "./SafrapayMaquininhaVD";
+import { InstrucaoExpedicaoBloco } from "@/components/pedidos/InstrucaoExpedicaoBloco";
+import { campoVD } from "@/lib/pedidos/janelaEdicaoVD";
+import { useJanelaEdicaoSncfVD } from "./useJanelaEdicaoVD";
+import { AlterarEntregaVDDialog, BotaoAlterarEntregaVD } from "./AlterarEntregaVD";
+import { useState } from "react";
 
 export interface LinhaGaveta {
   id: string;
@@ -199,6 +204,20 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
     },
   });
 
+  const janelaSncfQ = useJanelaEdicaoSncfVD(id);
+  const [alterarEntrega, setAlterarEntrega] = useState(false);
+  const instrQ = useQuery({
+    queryKey: [...QK_VD_GAVETA, "instrucao", id],
+    enabled: !!id,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("pedidos").select("id, instrucao_expedicao, instrucao_expedicao_lida_em").eq("id", id as string).maybeSingle();
+      if (error) throw error;
+      return data as { id: string; instrucao_expedicao: string | null; instrucao_expedicao_lida_em: string | null } | null;
+    },
+  });
+  const campoEntrega = janelaSncfQ.data ? campoVD(janelaSncfQ.data, "entrega") : janelaSncfQ.isError ? { pode: false, motivo: rawMessage(janelaSncfQ.error) } : null;
+  const campoInstr = janelaSncfQ.data ? campoVD(janelaSncfQ.data, "instrucao_expedicao") : null;
+
   const l = linha;
   // Correção de NF na gaveta: só com NF emitida e sem cancelamento; o próprio botão decide o resto
   // (venda direta é elegível pela origem) e a prévia do banco é o juiz final.
@@ -219,7 +238,11 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
             <ExpectativaClienteVD key={`exp-${l.id}`} pedidoId={l.id} data={l.data_expectativa_cliente} estagio={l.estagio}
               cancelado={!!l.cancelado_em} podeEditar={podeEditar} despacho={l} />
             {classificacao && <LinhaDoTempo c={classificacao} />}
-            <BlocosObservacaoVD instrucao={l.instrucao_expedicao} observacao={l.observacao_pedido} />
+            <BlocosObservacaoVD instrucao={null} observacao={l.observacao_pedido} />
+            {instrQ.isError ? <Erro e={instrQ.error} /> : instrQ.data && (podeEditar || instrQ.data.instrucao_expedicao) && (
+              <InstrucaoExpedicaoBloco key={`instr-${l.id}`} pedido={instrQ.data}
+                bloqueio={!podeEditar ? "Sem permissão." : campoInstr && !campoInstr.pode ? campoInstr.motivo ?? "Fora da janela." : !campoInstr ? "Verificando…" : null} />
+            )}
             <EscolherCdVD key={l.id} pedido={l} etapa={classificacao?.etapa ?? null} podeEditar={podeEditar}
               itens={itensQ.data ?? []} itensProntos={itensQ.isSuccess} />
             <Secao titulo="Itens">
@@ -261,6 +284,8 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
 
             <Secao titulo="Entrega">
               <Par k="Modal" v={modalLabel(l.modal)} />
+              {podeEditar && <div><BotaoAlterarEntregaVD campo={campoEntrega} onAbrir={() => setAlterarEntrega(true)} /></div>}
+              {alterarEntrega && <AlterarEntregaVDDialog pedido={l} onClose={() => setAlterarEntrega(false)} />}
               {l.modal !== "retirada" && <EnderecoEntregaBloco endereco={l.endereco_entrega} acoes={podeExibirCorrecaoEndereco(l, devolucao?.status === "concluida") ? <BotaoCorrigirEnderecoEntrega key={l.id} pedido={l} /> : undefined} />}
               <Par k="Frete cobrado" v={<span className="tabular-nums">{l.frete ? (l.frete.gratis || Number(l.frete.cobrado ?? 0) === 0 ? "Grátis" : formatBRL(l.frete.cobrado)) : "—"}</span>} />
               <Par k="Custo do frete" v={<span className="tabular-nums">{l.frete?.custo != null ? formatBRL(l.frete.custo) : "—"}</span>} />

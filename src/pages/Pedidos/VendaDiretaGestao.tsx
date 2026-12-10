@@ -14,7 +14,9 @@ import { UsarCreditoVD } from "@/components/venda-direta/UsarCreditoVD";
 import { useHaveresVD } from "@/components/venda-direta/useHaveresVD";
 import { podeUsarCreditoVD } from "@/components/venda-direta/creditoVD";
 import { usePermissaoAcao } from "@/hooks/usePermissaoAcao";
-import { useJanelasEdicaoVD } from "@/components/venda-direta/useJanelaEdicaoVD";
+import { useJanelasEdicaoVD, useJanelasEdicaoSncfVD } from "@/components/venda-direta/useJanelaEdicaoVD";
+import { AlterarEntregaVDDialog, BotaoAlterarEntregaVD } from "@/components/venda-direta/AlterarEntregaVD";
+import { campoVD } from "@/lib/pedidos/janelaEdicaoVD";
 import { EscolhaCdLinhaVD } from "@/components/venda-direta/EscolhaCdLinhaVD";
 import { IconeObservacaoVD } from "@/components/venda-direta/ObservacoesPedidoVD";
 import { SeloDespachoVD } from "@/components/venda-direta/SeloDespachoVD";
@@ -217,6 +219,7 @@ export default function VendaDiretaGestao() {
   const [clienteSheet, setClienteSheet] = useState<{ parceiroId: string; pedidoId: string; filaId?: string; filaErro: string | null } | null>(null);
   const [gavetaId, setGavetaIdState] = useState<string | null>(() => searchParams.get("pedido"));
   const [trocaCd, setTrocaCd] = useState<Linha | null>(null);
+  const [trocaEntrega, setTrocaEntrega] = useState<Linha | null>(null);
   // ?pedido={id} abre a gaveta; fechar remove o parâmetro.
   const setGavetaId = (id: string | null) => {
     setGavetaIdState(id);
@@ -325,6 +328,7 @@ export default function VendaDiretaGestao() {
   const janelasQ = useJanelasEdicaoVD(useMemo(() => [...new Set([...pag.map((l) => l.id), ...(gavetaId ? [gavetaId] : [])])], [pag, gavetaId]));
   useEffect(() => { if (janelasQ.error) toast.error(rawMessage(janelasQ.error)); }, [janelasQ.error]);
   const janelaGaveta = gaveta ? janelasQ.data?.get(gaveta.id) ?? null : null;
+  const janelasSncfQ = useJanelasEdicaoSncfVD(useMemo(() => pag.map((l) => l.id), [pag]));
   const haveresGavetaQ = useHaveresVD(gaveta?.cliente_id);
   const saldoCreditoGaveta = (haveresGavetaQ.data ?? []).reduce((s, h) => s + Number(h.saldo), 0);
 
@@ -547,6 +551,7 @@ export default function VendaDiretaGestao() {
                             {etapa.map((a) => <BotaoIcone key={a.k} a={a} />)}
                             {(aviso || etapa.length > 0) && <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />}
                             {podeEditar && <BotaoTrocaCd variante="icone" pedidoId={l.id} motivoInicial={motivoInicialTrocaCd(l)} onTrocar={() => setTrocaCd(l)} />}
+                            {podeEditar && <BotaoAlterarEntregaVD variante="icone" campo={janelasSncfQ.data ? campoVD(janelasSncfQ.data.get(l.id), "entrega") : null} onAbrir={() => setTrocaEntrega(l)} />}
                             <BotaoIcone a={{ k: "itens", label: "Ver itens", icon: List, onClick: () => setGavetaId(l.id) }} />
                             <BotaoIcone a={{ k: "imprimir", label: "Imprimir", icon: Printer, onClick: () => abrirImpressaoVD(l.id) }} />
                             {podeCancelar(l) && <BotaoIcone a={{ k: "cancel", label: rotuloCancelar(l), icon: l.pagamento_confirmado_em || l.nf_numero ? RotateCcw : Ban, onClick: () => tentarCancelar(l), destrutiva: true }} />}
@@ -611,6 +616,7 @@ export default function VendaDiretaGestao() {
           classificacao={gaveta}
         />
         {trocaCd && <TrocarCdVDDialog pedido={trocaCd} onClose={() => setTrocaCd(null)} />}
+        {trocaEntrega && <AlterarEntregaVDDialog pedido={trocaEntrega} onClose={() => setTrocaEntrega(null)} />}
       </TooltipProvider>
 
       <AlertDialog open={!!confirmaPausado} onOpenChange={(v) => !v && setConfirmaPausado(null)}>

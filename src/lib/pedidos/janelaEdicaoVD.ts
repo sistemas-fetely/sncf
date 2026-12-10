@@ -2,7 +2,7 @@
  * VD-EDITAR-ATE-SEPARACAO (etapa 1): leitura do contrato de `fn_vd_permissoes_edicao`.
  * A regra vive no banco; aqui só se interpreta o jsonb para a tela (nunca se decide a janela no front).
  */
-export type CampoEdicaoVD = "itens" | "cliente" | "entrega" | "cd" | "meio_pagamento" | "observacoes";
+export type CampoEdicaoVD = "itens" | "cliente" | "entrega" | "cd" | "meio_pagamento" | "observacoes" | "instrucao_expedicao";
 export type SituacaoPagamentoVD = "aguardando" | "pago" | "sem_cobranca";
 
 export interface CampoPermissaoVD { pode: boolean; motivo: string | null; regra_valor: string | null; rotulo: string }
