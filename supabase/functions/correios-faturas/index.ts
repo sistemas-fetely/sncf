@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { basicCorreios } from "../_shared/correios-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -31,9 +32,7 @@ async function getTokenContrato(): Promise<string> {
     return cached.token;
   }
 
-  const basic = btoa(
-    `${Deno.env.get("CORREIOS_ID")}:${Deno.env.get("CORREIOS_SENHA_API")}`,
-  );
+  const basic = (await basicCorreios(supabase));
   const body: any = { numero: Deno.env.get("CORREIOS_CONTRATO") };
   const dr = Deno.env.get("CORREIOS_DR");
   if (dr) body.dr = Number(dr);

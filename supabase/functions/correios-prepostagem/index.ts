@@ -4,6 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
+import { basicCorreios } from "../_shared/correios-auth.ts";
 
 const AMBIENTE = (Deno.env.get("CORREIOS_AMBIENTE") ?? "PRODUCAO").toUpperCase();
 const BASE = AMBIENTE === "HOMOLOGACAO" ? "https://apihom.correios.com.br" : "https://api.correios.com.br";
@@ -23,7 +24,7 @@ async function token(c: Cartao): Promise<string> {
   const id = `cartao_${c.cartao}`;
   const { data: cache } = await admin.from("correios_token").select("token, expira_em").eq("id", id).maybeSingle();
   if (cache && new Date(cache.expira_em).getTime() - 5 * 60_000 > Date.now()) return cache.token;
-  const basic = btoa(`${Deno.env.get("CORREIOS_ID")}:${Deno.env.get("CORREIOS_SENHA_API")}`);
+  const basic = (await basicCorreios(admin));
   const r = await fetch(`${BASE}/token/v1/autentica/cartaopostagem`, {
     method: "POST",
     headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/json", Accept: "application/json" },

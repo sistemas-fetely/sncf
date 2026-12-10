@@ -7,6 +7,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { gateCronOuSessao } from "../_shared/gate-cron.ts";
 import { rastrearCodigoSRO } from "../_shared/correios-sro.ts";
+import { basicCorreios } from "../_shared/correios-auth.ts";
 
 const BASE = "https://api.correios.com.br";
 const STATUS_FINAIS = ["encerrada", "cancelada", "retorno_concluido"];
@@ -39,7 +40,7 @@ async function getToken(sb: any): Promise<string> {
   if (c && new Date(c.expira_em).getTime() - 5 * 60 * 1000 > Date.now()) return c.token;
   const r = await fetch(`${BASE}/token/v1/autentica/cartaopostagem`, {
     method: "POST",
-    headers: { Authorization: "Basic " + btoa(`${Deno.env.get("CORREIOS_ID")}:${Deno.env.get("CORREIOS_SENHA_API")}`), "Content-Type": "application/json", Accept: "application/json" },
+    headers: { Authorization: "Basic " + (await basicCorreios(sb)), "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ numero: Deno.env.get("CORREIOS_CARTAO") }),
   });
   if (!r.ok) throw new Error(`Token Correios (${r.status}): ${(await r.text()).slice(0, 300)}`);
