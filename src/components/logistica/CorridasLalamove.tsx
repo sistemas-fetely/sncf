@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { lerRelatorioLalamove, separarNovas, type RelatorioLido } from "@/lib/logistica/relatorioLalamove";
+import { corrigirAreaDaAba, lerRelatorioLalamove, separarNovas, type RelatorioLido } from "@/lib/logistica/relatorioLalamove";
 import { ratearPorPeso } from "@/lib/logistica/rateioCorrida";
 import { mesInicialCorridas } from "@/lib/logistica/mesCorridas";
 
@@ -358,7 +358,7 @@ function ImportarRelatorio({ transportadoraId, onClose, onImportado }: { transpo
     try {
       const wb = XLSX.read(await f.arrayBuffer(), { type: "array", cellDates: true });
       const nome = wb.SheetNames.find((n) => /brazil/i.test(n)) ?? wb.SheetNames[0];
-      const linhas = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[nome], { header: 1, raw: true, defval: null });
+      const linhas = XLSX.utils.sheet_to_json<any[]>(corrigirAreaDaAba(wb.Sheets[nome]), { header: 1, raw: true, defval: null });
       const r = lerRelatorioLalamove(linhas);
       setLido(r);
       const codigos = r.corridas.map((c) => c.codigo_externo);

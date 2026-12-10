@@ -237,3 +237,25 @@ export function separarNovas(corridas: Pick<CorridaLida, "codigo_externo">[], ex
   const novas = corridas.filter((c) => !ja.has(c.codigo_externo));
   return { novas: novas.length, existentes: corridas.length - novas.length };
 }
+
+const colunaParaNumero = (letras: string) => [...letras].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1;
+const numeroParaColuna = (n: number) => { let s = ""; for (let x = n + 1; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s; return s; };
+
+/**
+ * A Lalamove declara `<dimension>` menor que os dados (ex.: "A1:B8" com linhas até 22) e o SheetJS confia no `!ref`.
+ * Recalcula a área a partir das células existentes, só expandindo.
+ */
+export function corrigirAreaDaAba<T extends Record<string, unknown>>(ws: T): T {
+  const ref = typeof ws["!ref"] === "string" ? (ws["!ref"] as string) : "A1:A1";
+  const [ini, fim = ini] = ref.toUpperCase().split(":");
+  const p = (a: string) => { const m = /^([A-Z]+)(\d+)$/.exec(a); return m ? { c: colunaParaNumero(m[1]), r: Number(m[2]) - 1 } : { c: 0, r: 0 }; };
+  const s = p(ini); const e = p(fim);
+  for (const k of Object.keys(ws)) {
+    if (k.startsWith("!")) continue;
+    const m = /^([A-Z]+)(\d+)$/.exec(k);
+    if (!m) continue;
+    e.c = Math.max(e.c, colunaParaNumero(m[1])); e.r = Math.max(e.r, Number(m[2]) - 1);
+  }
+  (ws as Record<string, unknown>)["!ref"] = `${numeroParaColuna(s.c)}${s.r + 1}:${numeroParaColuna(e.c)}${e.r + 1}`;
+  return ws;
+}
