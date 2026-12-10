@@ -51,6 +51,9 @@ export interface SugestaoCdB2c {
   cd_sugerido_efetivo: string | null;
   motivo_troca: string | null;
   saldo_por_cd: Record<string, { itens: number; sem_saldo: number; skus: string[] }> | null;
+  /** DESPACHAR-JUNTO: CD de um pedido irmão (mesma cliente/endereço) que já tem CD. */
+  cd_irmao?: string | null;
+  irmao_id_externo?: string | null;
 }
 
 interface CelulaProps {
@@ -87,7 +90,8 @@ function SeloTag({ tag }: { tag: string }) {
 
 /** Célula de "Próxima ação" para pedido parado aguardando o destino. */
 export function EscolhaCdCelula({ pedido, centros, processando, sugestao, onEscolher }: CelulaProps) {
-  const sugerido = pedido.cd_sugerido;
+  // DESPACHAR-JUNTO: o CD do irmão vem pré-selecionado; a escolha continua humana.
+  const sugerido = sugestao?.cd_irmao ?? pedido.cd_sugerido;
   const sugeridoCentro = centros.find((c) => c.codigo === sugerido);
   const siglaSugerido = abreviarCd(sugerido, sugeridoCentro?.nome);
   const tag = tagDoPedido(pedido);
@@ -107,6 +111,11 @@ export function EscolhaCdCelula({ pedido, centros, processando, sugestao, onEsco
       ) : (
         <div className="text-xs text-muted-foreground">
           Escolha o CD para liberar a descida
+        </div>
+      )}
+      {sugestao?.cd_irmao && sugestao.irmao_id_externo && (
+        <div className="text-[11px] text-info">
+          A cliente já tem {sugestao.irmao_id_externo} no {abreviarCd(sugestao.cd_irmao, centros.find((c) => c.codigo === sugestao.cd_irmao)?.nome)}
         </div>
       )}
       {sugestao?.motivo_troca && (

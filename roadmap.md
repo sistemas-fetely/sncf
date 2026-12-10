@@ -421,3 +421,4 @@
 - [x] CENTRAL-ESTOQUE-FOTOS: miniatura compacta compartilhada com ampliação ao passar o mouse, espaço vazio fixo e useImagensPorSku só na página visível; nove testes passaram e prévia autenticada confirmou foto/ampliação e uma consulta em lote nas páginas 1 e 2 (ausência de foto simulada só na resposta de leitura); sem migration ou publicação.
 
 - [ ] CANCELAR TIKTOK-IMPORTA-STATUS: telas, arquivos, testes e gatilhos revertidos; 0277 revogou acessos e marcou os objetos como descontinuados, com zero lotes/linhas. Exclusão física das três tabelas, visão, cinco funções e quatro colunas aguarda o usuário permitir migrations incompatíveis em Configurações → Permissões do agente; 0205/0273 preservados, sem publicação.
+- [x] DESPACHAR-JUNTO: migrations 0278/0279, selos, Embalar junto, DANFE dos irmãos, desfazer; aguardando validação na prévia (sem publicar).

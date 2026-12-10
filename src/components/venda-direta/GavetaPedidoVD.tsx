@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SeloMesmaClientePedido } from "@/components/pedidos/SeloMesmaCliente";
 import { CodProduto } from "@/components/produto/CodProduto";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -212,6 +213,7 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
           <div className="flex-1 space-y-5 overflow-y-auto p-4">
             <TrocaCdAndamentoPainel pedidoId={l.id} onMudou={() => invalidarVendaDireta(qc)} />
             <VinculoClonePedido pedidoId={l.id} />
+            <SeloMesmaClientePedido pedidoId={l.id} />
             <ExpectativaClienteVD key={`exp-${l.id}`} pedidoId={l.id} data={l.data_expectativa_cliente} estagio={l.estagio}
               cancelado={!!l.cancelado_em} podeEditar={podeEditar} despacho={l} />
             {classificacao && <LinhaDoTempo c={classificacao} />}

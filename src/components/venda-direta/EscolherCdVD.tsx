@@ -16,6 +16,7 @@ import { argsEscolhaCdVD, podeConfirmarCdVD, podeDesfazerCdVD } from "./escolher
 import { invalidarVendaDireta, QK_VD_GAVETA } from "./queryKeys";
 import { FaixaInstrucaoExpedicaoVD } from "./InstrucaoExpedicaoVD";
 import type { LinhaGaveta } from "./GavetaPedidoVD";
+import { useIrmaoCd } from "@/hooks/pedidos/useIrmaosExpedicao";
 import { ExpectativaLinhaVD, PrazoCdVD, usePrazoPorCdVD } from "./usePrazoPorCdVD";
 
 interface SaldoCD { itens: number; sem_saldo: number; skus: string[] }
@@ -40,7 +41,11 @@ export function EscolherCdVD({ pedido, etapa, podeEditar, itens, itensProntos }:
       return data as unknown as Sugestao | null;
     },
   });
-  useEffect(() => { if (sugestao.data) setCd((atual) => atual || sugestao.data?.cd_sugerido_efetivo || ""); }, [sugestao.data]);
+  // DESPACHAR-JUNTO: irmão (mesma cliente/endereço) com CD escolhido pré-seleciona o CD; a escolha continua humana.
+  const irmao = useIrmaoCd(pedido.id, escolher);
+  useEffect(() => {
+    if (sugestao.data || irmao.data) setCd((atual) => atual || irmao.data?.cd_codigo || sugestao.data?.cd_sugerido_efetivo || "");
+  }, [sugestao.data, irmao.data]);
   const cep = String(pedido.endereco_entrega?.cep ?? "").replace(/\D/g, "");
   const cot = useCotacaoTransportadora(cep, itens, Number(pedido.valor_liquido ?? 0), escolher && cd === "XPM-SC" && itensProntos, pedido.id);
   const selecionada = cot.cotacao?.opcoes.find((o) => chaveOpcaoVD(o) === transportadora) ?? null;
@@ -91,6 +96,7 @@ export function EscolherCdVD({ pedido, etapa, podeEditar, itens, itensProntos }:
             </Button>;
           })}
         </div>
+        {irmao.data?.cd_codigo && <p className="text-xs text-info">A cliente já tem {irmao.data.id_externo} no {irmao.data.cd_codigo}</p>}
         {sugestao.data.motivo_troca && <p className="text-xs text-muted-foreground">{sugestao.data.motivo_troca}</p>}
         {cd === "XPM-SC" && <fieldset disabled={!podeEditar || confirmar.isPending}><CartoesTransportadora {...cot} valor={transportadora} onChange={setTransportadora} cepOk={cep.length === 8}
           aviso="Frete já cobrado do cliente como Site SP; a diferença fica com a Fetely (CD pela operação)" /></fieldset>}

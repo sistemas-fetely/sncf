@@ -1,4 +1,5 @@
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
+import { SeloMesmaClientePedido } from "@/components/pedidos/SeloMesmaCliente";
 import { BotaoVerificarNfsPedido } from "@/components/bling/BotaoVerificarNfsPedido";
 import { SmartBackButton } from "@/components/SmartBackButton";
 import { CodProduto } from "@/components/produto/CodProduto";
@@ -1760,6 +1761,7 @@ export default function PedidoDetalhe() {
 
       {/* BANCADA-SP-TRAVA — pedido B2B na Mesa da Expedição SP: etapa e trava visíveis no topo */}
       <FaixaMesaSp pedidoId={pedido.id} />
+      <div className="mx-6 empty:hidden"><SeloMesmaClientePedido pedidoId={pedido.id} /></div>
 
       {/* CONDICAO-E-VINCULO — condição do FOP sem vínculo no SNCF trava a saída de Recebido */}
       {temCondicaoPendente(pedido as any, geraTituloReceber) && (

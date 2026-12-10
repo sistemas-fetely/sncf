@@ -33,6 +33,9 @@ import { PageShell } from "@/components/layout/PageShell";
 import { cn } from "@/lib/utils";
 import { fmtDataHora } from "@/lib/data";
 import { formatError } from "@/lib/format-error";
+import { useIrmaosExpedicao } from "@/hooks/pedidos/useIrmaosExpedicao";
+import { irmaosAtras, irmaosProntosParaJunto } from "@/lib/pedidos/irmaosExpedicao";
+import { IrmaosMesaContext, PainelIrmaosMesa, SeloIrmaoMesa, type IrmaosMesaValor } from "./expedicao-sp/IrmaosMesa";
 import { formatBRL } from "@/lib/format-currency";
 import { modalDespachoMesa, pedidosColetaMesa } from "@/lib/logistica/coletaMesa";
 import { EstacaoConferencia } from "./expedicao-sp/EstacaoConferencia";
@@ -165,6 +168,8 @@ export default function ExpedicaoSp() {
   }, [eventosQ.data]);
 
   const etapasQ = useEtapasMesaSp();
+  // DESPACHAR-JUNTO: irmãos (mesma cliente/endereço/CD) numa leitura em lote.
+  const irmaosQ = useIrmaosExpedicao(pedidos.filter((p) => !ehTransferenciaMesa(p.canal)).map((p) => p.id));
   const colunas = useMemo(() => colunasQuadro(etapasQ.data ?? []), [etapasQ.data]);
   /** Etapa de cada pedido: só o que a view devolveu. */
   const estacaoDe = useMemo(
@@ -312,9 +317,18 @@ export default function ExpedicaoSp() {
     );
   }
 
-  const erro = aChegarQ.error ?? pedidosQ.error ?? cdsMesaQ.error ?? eventosQ.error ?? identidadesQ.error ?? modaisQ.error ?? regrasQ.error ?? etapasQ.error ?? vdModosQ.error ?? cancelamentosQ.error ?? edicoesQ.error;
+  const erro = aChegarQ.error ?? irmaosQ.error ?? pedidosQ.error ?? cdsMesaQ.error ?? eventosQ.error ?? identidadesQ.error ?? modaisQ.error ?? regrasQ.error ?? etapasQ.error ?? vdModosQ.error ?? cancelamentosQ.error ?? edicoesQ.error;
+
+  const irmaosMesa: IrmaosMesaValor = {
+    mapa: irmaosQ.data ?? new Map(),
+    rotulos: new Map((etapasQ.data ?? []).map((e) => [e.codigo, e.rotulo])),
+    abrir: (id) => (pedidos.some((p) => p.id === id) ? setSelecionadoId(id) : navigate(`/pedidos/${id}`)),
+  };
+  const grupoSelecionado = selecionado ? irmaosMesa.mapa.get(selecionado.id) : undefined;
+  const selecionadoVaiJunto = !!grupoSelecionado?.junto_com_guia_id;
 
   return (
+    <IrmaosMesaContext.Provider value={irmaosMesa}>
     <PageShell variant="dados">
       <PageHeader
         icone={PackageCheck}
@@ -564,6 +578,7 @@ export default function ExpedicaoSp() {
               {selecionadoInterno && <TimelineTransferencia pedidoId={selecionado.id} />}
               {!selecionadoInterno && <FaixaInstrucaoExpedicao pedido={selecionado} />}
               <FaixaTrocaCdPausa nivel={selecionado.atencao_nivel} motivo={selecionado.atencao_motivo} />
+              {!selecionadoInterno && <PainelIrmaosMesa pedidoId={selecionado.id} etapa={estacaoSelecionada} bloqueado={bloqueado} />}
               <Card>
                 <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
                     <div className="min-w-0 space-y-1">
@@ -863,7 +878,10 @@ export default function ExpedicaoSp() {
                   salvando={embalar.isPending || trocarModal.isPending}
                   instrucaoPendente={bloqueiaAvancoInstrucao(selecionado)}
                   bloqueado={bloqueado}
-                  onEmbalar={(pesoKg, volumes, modal, checklist, caixaCodigo, motivoTroca, caixaDim) => {
+                  irmaosProntos={selecionadoInterno || selecionadoEhB2B ? [] : irmaosProntosParaJunto(grupoSelecionado)}
+                  irmaosAtras={selecionadoInterno || selecionadoEhB2B ? [] : irmaosAtras(grupoSelecionado)}
+                  rotulosEtapa={irmaosMesa.rotulos}
+                  onEmbalar={(pesoKg, volumes, modal, checklist, caixaCodigo, motivoTroca, caixaDim, juntoCom) => {
                     const args = {
                       p_pedido_id: selecionado.id,
                       p_peso_kg: pesoKg,
@@ -872,6 +890,7 @@ export default function ExpedicaoSp() {
                       p_checklist: checklist,
                       p_caixa_codigo: caixaCodigo,
                       p_caixa_dim: caixaDim,
+                      ...(juntoCom && juntoCom.length > 0 ? { p_junto_com: juntoCom } : {}),
                     };
                     if (motivoTroca) {
                       trocarModal.mutate(
@@ -885,7 +904,8 @@ export default function ExpedicaoSp() {
                 />
               )}
 
-              {!selecionadoInterno && estacaoSelecionada === "documentos" && (() => {
+              {!selecionadoInterno && selecionadoVaiJunto && (estacaoSelecionada === "documentos" || estacaoSelecionada === "despacho") ? null
+               : !selecionadoInterno && estacaoSelecionada === "documentos" && (() => {
                 const emb = embalagemDoPedido(eventosSelecionado);
                 return (
                   <EstacaoDocumentos
@@ -898,7 +918,7 @@ export default function ExpedicaoSp() {
                 );
               })()}
 
-              {!selecionadoInterno && (estacaoSelecionada === "despacho" || (selecionadoEhB2B && estacaoSelecionada === "nf_emitida" && selecionadoCorreios)) && (
+              {!selecionadoInterno && !selecionadoVaiJunto && (estacaoSelecionada === "despacho" || (selecionadoEhB2B && estacaoSelecionada === "nf_emitida" && selecionadoCorreios)) && (
                 <EstacaoDespacho
                   nfRotulo={estacaoSelecionada === "nf_emitida" && identidadesSelecionado?.nf_refs ? `NF ${identidadesSelecionado.nf_refs}` : null}
                   pedidoId={selecionado.id}
@@ -941,6 +961,7 @@ export default function ExpedicaoSp() {
         </div>
       </div>
     </PageShell>
+    </IrmaosMesaContext.Provider>
   );
 }
 
@@ -1053,6 +1074,7 @@ function LinhaPedido({
         {ehTransferenciaMesa(pedido.canal) && <Selo estado="info">Transferência</Selo>}
         {pedidoEhVendaDireta(pedido.id_externo) && <Selo estado="info">Site SP · venda direta</Selo>}
         {pedidoEhB2B(pedido.canal) && <Selo estado="info">B2B</Selo>}
+        {!ehTransferenciaMesa(pedido.canal) && <SeloIrmaoMesa pedidoId={pedido.id} />}
         <SeloPostagem pedido={pedido} />
         <SeloDespachoVD d={pedido} expectativa={pedido.data_expectativa_cliente} variante="selo" />
         {cancelamento && <Selo estado="destructive">Cancelamento solicitado · {cancelamento.numero}</Selo>}

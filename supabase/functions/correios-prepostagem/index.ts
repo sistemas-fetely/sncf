@@ -111,7 +111,11 @@ async function criar(pedidoId: string, uid: string, servicoPedido?: string | nul
   if (!nf || chave.length !== 44) throw new Falha(400, `${ped.id_externo}: NF-e autorizada com chave de acesso é obrigatória para a pré-postagem.`);
 
   // PPN-347 (29/10/2026): Correios exige Declaração de Conteúdo mesmo com chave NF-e.
-  const { data: itens, error: eIt } = await admin.from("pedido_itens").select("descricao, sku, quantidade, valor_unitario, subtotal").eq("pedido_id", pedidoId).order("ordem");
+  // DESPACHAR-JUNTO (10/12/2026): caixa conjunta declara o conteúdo (e o valor) de todos os pedidos dela.
+  const { data: conj, error: eConj } = await admin.from("pedido_despacho_conjunto").select("pedido_id").eq("pedido_guia_id", pedidoId).is("desfeito_em", null);
+  if (eConj) throw new Falha(500, `ler despacho conjunto: ${eConj.message}`);
+  const pedidosCaixa = [pedidoId, ...(conj ?? []).map((c: { pedido_id: string }) => c.pedido_id)];
+  const { data: itens, error: eIt } = await admin.from("pedido_itens").select("descricao, sku, quantidade, valor_unitario, subtotal").in("pedido_id", pedidosCaixa).order("ordem");
   if (eIt) throw new Falha(500, `ler itens do pedido: ${eIt.message}`);
   if (!itens?.length) throw new Falha(400, `${ped.id_externo}: pedido sem itens para a declaração de conteúdo.`);
   const itensDeclaracaoConteudo = itens.map((i: any) => {

@@ -5,6 +5,8 @@ import { useFocoAoVoltar } from "@/lib/navegacao/useFocoAoVoltar";
 import { useRestaurarScroll } from "@/lib/navegacao/useRestaurarScroll";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useIrmaosExpedicao } from "@/hooks/pedidos/useIrmaosExpedicao";
+import { SeloMesmaCliente } from "@/components/pedidos/SeloMesmaCliente";
 import { AlertTriangle, Ban, Copy, ExternalLink, Loader2, MapPin, RotateCcw } from "lucide-react";
 import { CorrigirEnderecoXpmDialog } from "@/components/vendas/CorrigirEnderecoXpmDialog";
 import { DeclararCancelamentoDialog } from "@/components/devolucao/DeclararCancelamentoDialog";
@@ -468,7 +470,7 @@ export default function ShopifyB2c() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("vw_b2c_sugestao_cd")
-        .select("shopify_pedido_id, cd_sugerido_original, cd_sugerido_efetivo, motivo_troca, saldo_por_cd");
+        .select("shopify_pedido_id, cd_sugerido_original, cd_sugerido_efetivo, motivo_troca, saldo_por_cd, cd_irmao, irmao_id_externo");
       if (error) throw error;
       return data as (SugestaoCdB2c & { shopify_pedido_id: string })[];
     },
@@ -841,6 +843,8 @@ export default function ShopifyB2c() {
   const totalPaginasB2c = Math.max(1, Math.ceil((resultado?.total ?? 0) / tamanhoPagina));
   const paginaAtual = Math.min(pagina, totalPaginasB2c);
   const paginaItens = lista;
+  // DESPACHAR-JUNTO: selo de pedidos da mesma cliente, lido em lote só para a página.
+  const irmaosB2c = useIrmaosExpedicao(paginaItens.map((p) => p.pedido_id ?? ""));
   useEffect(() => { setMarcados(new Set()); }, [pagina, buscaEfetiva, uf, alerta, estagioParam, cdFiltro]);
 
   useFocoAoVoltar({
@@ -1136,6 +1140,9 @@ export default function ShopifyB2c() {
                               </TableCell>
                               <TableCell className="whitespace-nowrap">
                                 <span className="font-mono text-xs">{txt(p.order_name)}</span>
+                                {p.pedido_id && irmaosB2c.data?.get(p.pedido_id) && (
+                                  <div className="mt-1"><SeloMesmaCliente grupo={irmaosB2c.data.get(p.pedido_id)} /></div>
+                                )}
                                 {p.alerta && !alertaSuprimidoPorFila(p) && (
                                   <div className="mt-1">
                                     {p.bloqueio_motivo ? (

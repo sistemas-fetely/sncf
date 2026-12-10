@@ -1,4 +1,5 @@
 import { CodProduto } from "@/components/produto/CodProduto";
+import { SeloMesmaClientePedido } from "@/components/pedidos/SeloMesmaCliente";
 import { useLocation, useNavigate } from "react-router-dom";
 import { abrirDetalhe } from "@/lib/navegacao/abrirDetalhe";
 import { ExternalLink, ArrowRight } from "lucide-react";
@@ -106,6 +107,7 @@ export function PedidoB2cDrawer({ pedido, open, onOpenChange, onTrocarCd, onMudo
     >
           {pedido?.pedido_id && <TrocaCdAndamentoPainel pedidoId={pedido.pedido_id} onMudou={onMudou} />}
           {pedido?.pedido_id && <VinculoClonePedido pedidoId={pedido.pedido_id} />}
+          {pedido?.pedido_id && <SeloMesmaClientePedido pedidoId={pedido.pedido_id} />}
           {/* Pedido */}
           <Bloco titulo="Pedido">
             <div className="rounded-md border border-border">

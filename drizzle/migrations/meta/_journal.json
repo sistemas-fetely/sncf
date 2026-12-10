@@ -1947,6 +1947,20 @@
       "when": 1796857722473,
       "tag": "0277_desativar_tiktok_importa_status",
       "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1796865984247,
+      "tag": "0278_despachar_junto",
+      "breakpoints": true
+    },
+    {
+      "idx": 279,
+      "version": "7",
+      "when": 1796866039354,
+      "tag": "0279_despachar_junto_grant_chave",
+      "breakpoints": true
     }
   ]
 }

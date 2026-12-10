@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.fn_pedido_chave_expedicao(jsonb, uuid) TO authenticated, service_role;

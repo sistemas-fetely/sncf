@@ -35,6 +35,8 @@ import {
 } from "@/components/venda-direta/FunilVD";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useIrmaosExpedicao } from "@/hooks/pedidos/useIrmaosExpedicao";
+import { SeloMesmaCliente } from "@/components/pedidos/SeloMesmaCliente";
 import { PageShell } from "@/components/layout/PageShell";
 import { CasaPageHeader } from "@/components/casa/CasaPageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -304,6 +306,8 @@ export default function VendaDiretaGestao() {
     setPagina(1);
   }, [nav.filtro, busca, nav.cd, nav.vendedora, nav.pagamento]);
   const pag = linhas.slice((pagina - 1) * tamanho, pagina * tamanho);
+  // DESPACHAR-JUNTO: pedidos da mesma cliente, em lote só para a página.
+  const irmaosVD = useIrmaosExpedicao(pag.map((l) => l.id));
   useFocoAoVoltar({ pronto: q.isSuccess && cdPedidoQ.isSuccess, idsVisiveis: pag.map((l) => l.id) });
   useRestaurarScroll(null, q.isSuccess && cdPedidoQ.isSuccess);
   const abrirPedido = (id: string) => abrirDetalhe(navigate, location, `/pedidos/${id}`, { foco: id, label: "Pedidos Site SP" });
@@ -441,6 +445,7 @@ export default function VendaDiretaGestao() {
                       <div className="flex flex-wrap items-center gap-1">
                         <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setGavetaId(l.id)}>{l.id_externo}</Button>
                         <IconeObservacaoVD instrucao={l.instrucao_expedicao} observacao={l.observacao_pedido} />
+                        <SeloMesmaCliente grupo={irmaosVD.data?.get(l.id)} onAbrir={(id) => (pag.some((x) => x.id === id) ? setGavetaId(id) : navigate(`/pedidos/${id}`))} />
                         {l.fila_erro && <Tooltip><TooltipTrigger asChild><AlertTriangle className="h-4 w-4 text-destructive" aria-label="Erro na fila" /></TooltipTrigger><TooltipContent className="max-w-sm whitespace-pre-wrap">{l.fila_erro}</TooltipContent></Tooltip>}
                       </div>
                     </TableCell>

@@ -22,6 +22,7 @@ import { useCaixasAtivas, useModalSugerido, usePesoEstimado } from "./useMesaSp"
 import { SeletorCaixaAvulsa } from "./SeletorCaixaAvulsa";
 import { caixaOkParaModal, dimAvulsa, type DimCaixa, type DimCaixaTexto } from "@/lib/logistica/caixaEmbalagem";
 import { SeloServicoCorreios } from "./SeloServicoCorreios";
+import { situacaoIrmao, type IrmaoExpedicao } from "@/lib/pedidos/irmaosExpedicao";
 
 /**
  * Estação 4 — Embalagem. Peso REAL e volumes reais: a RPC recusa peso <= 0
@@ -62,7 +63,12 @@ interface Props {
   bloqueado?: boolean;
   instrucaoPendente?: boolean;
   /** `motivoTroca` preenchido = modal diferente do sugerido; a tela registra a troca antes de embalar. */
-  onEmbalar: (pesoKg: number, volumes: number, modal: string, checklist: string[], caixaCodigo: string | null, motivoTroca: string | null, caixaDim: DimCaixa | null) => void;
+  onEmbalar: (pesoKg: number, volumes: number, modal: string, checklist: string[], caixaCodigo: string | null, motivoTroca: string | null, caixaDim: DimCaixa | null, juntoCom?: string[]) => void;
+  /** DESPACHAR-JUNTO: irmãos conferidos que podem ir na mesma caixa (regra do banco). */
+  irmaosProntos?: IrmaoExpedicao[];
+  /** Irmãos ainda atrás — só aviso, sem trava. */
+  irmaosAtras?: IrmaoExpedicao[];
+  rotulosEtapa?: Map<string, string>;
 }
 
 
@@ -70,7 +76,10 @@ export function EstacaoEmbalagem({
   pedidoId, itens, modais, checklist,
   marcados, marcandoItemId, onAlternarMarcacao,
   caixas, carregandoCaixas, erroCaixas, salvando, onEmbalar, bloqueado = false, instrucaoPendente = false, servicoCorreios, transferenciaInterna = false,
+  irmaosProntos = [], irmaosAtras = [], rotulosEtapa,
 }: Props) {
+  const [juntoCom, setJuntoCom] = useState<string[]>([]);
+  useEffect(() => { setJuntoCom([]); }, [pedidoId]);
   const [peso, setPeso] = useState("");
   const [pesoEditado, setPesoEditado] = useState(false);
   const [volumes, setVolumes] = useState("1");
@@ -456,10 +465,30 @@ export function EstacaoEmbalagem({
           </div>
         )}
 
+        {(irmaosProntos.length > 0 || irmaosAtras.length > 0) && (
+          <div className="space-y-2 rounded-md border p-3">
+            <p className="text-sm font-medium">Embalar junto com</p>
+            <p className="text-xs text-muted-foreground">Mesma cliente e mesmo endereço: 1 caixa, 1 etiqueta e 1 bipe — cada pedido com a sua NF. Peso e volumes acima valem para a caixa toda.</p>
+            {irmaosProntos.map((i) => {
+              const id = `mesa-sp-junto-${i.pedido_id}`;
+              return (
+                <div key={i.pedido_id} className="flex items-center gap-2">
+                  <Checkbox id={id} checked={juntoCom.includes(i.pedido_id)}
+                    onCheckedChange={(v) => setJuntoCom((atual) => v === true ? [...atual, i.pedido_id] : atual.filter((x) => x !== i.pedido_id))} />
+                  <Label htmlFor={id} className="text-sm font-normal">{i.id_externo} · conferido</Label>
+                </div>
+              );
+            })}
+            {irmaosAtras.map((i) => (
+              <p key={i.pedido_id} className="text-xs text-warning-strong">{i.id_externo} em {situacaoIrmao(i, rotulosEtapa)} — esperar ou seguir sem ele.</p>
+            ))}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-3">
           <span title={instrucaoPendente ? "Leia a instrução primeiro" : undefined}>
           <Button
-            onClick={() => onEmbalar(pesoNum, volumesNum, modal, rotulosMarcados, caixa, trocou ? motivoTroca.trim() : null, caixa ? null : dimOk)}
+            onClick={() => onEmbalar(pesoNum, volumesNum, modal, rotulosMarcados, caixa, trocou ? motivoTroca.trim() : null, caixa ? null : dimOk, juntoCom.filter((id) => irmaosProntos.some((i) => i.pedido_id === id)))}
             disabled={!podeSalvar || salvando || bloqueado || instrucaoPendente}
           >
             {salvando && <Loader2 className="animate-spin" aria-hidden="true" />}
