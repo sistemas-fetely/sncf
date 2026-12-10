@@ -2010,6 +2010,13 @@
       "when": 1796943994219,
       "tag": "0286_corrida_finalidade",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1796946163586,
+      "tag": "0287_mesa_sp_prioridade_corte",
+      "breakpoints": true
     }
   ]
 }

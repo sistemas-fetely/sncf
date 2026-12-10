@@ -109,12 +109,23 @@ export function usePedidosMesaSp() {
         if (ed) throw new Error(`ler destinos internos: ${mensagemErro(ed)}`);
         for (const d of ds ?? []) destinos.set(d.id, d);
       }
+      const prioridades = new Map<string, Pick<PedidoMesa, "modal_previsto" | "corte_em" | "puxar_ate" | "corte_flexivel" | "despacho_status" | "despacho_status_motivo">>();
+      if (ids.length) {
+        const { data: pr, error: ePr } = await supabaseMesa.from("vw_mesa_sp_prioridade")
+          .select("pedido_id, modal, corte_em, puxar_ate, corte_flexivel, despacho_status, despacho_status_motivo").in("pedido_id", ids);
+        if (ePr) throw new Error(`ler prioridade da mesa: ${mensagemErro(ePr)}`);
+        for (const r of pr ?? []) if (r.pedido_id) prioridades.set(r.pedido_id, {
+          modal_previsto: r.modal || null, corte_em: r.corte_em, puxar_ate: r.puxar_ate,
+          corte_flexivel: r.corte_flexivel === true, despacho_status: r.despacho_status, despacho_status_motivo: r.despacho_status_motivo,
+        });
+      }
       const expectativas = await expectativasDoDespacho((data ?? []).flatMap((p) => p.despachar_ate || p.despacho_motivo_sem_data ? [p.pedido_id] : []));
       return ((data ?? []) as (Omit<PedidoMesa, "id"> & { pedido_id: string })[]).map(({ pedido_id, ...p }) => ({
         ...p,
         id: pedido_id,
         ...atencaoPorPedido.get(pedido_id),
         ...destinos.get(pedido_id),
+        ...prioridades.get(pedido_id),
         data_expectativa_cliente: expectativas.get(pedido_id) ?? null,
         ...(ehTransferenciaMesa(p.canal) ? { instrucao_expedicao: null, instrucao_expedicao_lida_em: null, instrucao_pendente: false } : {}),
         valor_liquido: Number(p.valor_liquido ?? 0),

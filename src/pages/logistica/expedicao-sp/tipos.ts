@@ -114,6 +114,13 @@ export const ESTAGIO_FATURADO = "faturado";
 export const CENTRO_SITE_SP = "SITE-SP";
 
 export interface PedidoMesa {
+  /** MESA-SP-PRIORIDADE (`vw_mesa_sp_prioridade`): corte do dia e como o despacho fecha. */
+  modal_previsto?: string | null;
+  corte_em?: string | null;
+  puxar_ate?: string | null;
+  corte_flexivel?: boolean | null;
+  despacho_status?: string | null;
+  despacho_status_motivo?: string | null;
   /** Current modal from the board, including changes after packaging. */
   modal_efetivo?: string | null;
   /** VD-DESPACHAR-ATE: calculado em fn_vd_despacho_alvo; nulo fora do Site SP ou sem expectativa. */

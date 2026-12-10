@@ -432,17 +432,17 @@ Deno.serve(async (req) => {
     if (eRas) throw new Error(`ler pedido_rastreamento: ${eRas.message}`);
 
     // `mesa_sp_executor` lido UMA vez por execucao, so se algum FRETE_FETELY aparecer.
-    let executoresCache: Map<string, { rotulo_cliente: string; exige_referencia: boolean }> | null = null;
+    let executoresCache: Map<string, { rotulo_cliente: string; exige_referencia: boolean; externo: boolean }> | null = null;
     const carregarExecutores = async () => {
       if (executoresCache) return executoresCache;
       const { data: ex, error: eEx } = await supabase
         .from("mesa_sp_executor")
-        .select("codigo, rotulo_cliente, exige_referencia");
+        .select("codigo, rotulo_cliente, exige_referencia, transportadora_id");
       if (eEx) throw new Error(`ler mesa_sp_executor: ${eEx.message}`);
       executoresCache = new Map(
-        (ex ?? []).map((e: { codigo: string; rotulo_cliente: string; exige_referencia: boolean }) => [
+        (ex ?? []).map((e: { codigo: string; rotulo_cliente: string; exige_referencia: boolean; transportadora_id: string | null }) => [
           String(e.codigo).toUpperCase(),
-          { rotulo_cliente: e.rotulo_cliente, exige_referencia: e.exige_referencia === true },
+          { rotulo_cliente: e.rotulo_cliente, exige_referencia: e.exige_referencia === true, externo: e.transportadora_id != null },
         ]),
       );
       return executoresCache;
@@ -549,7 +549,7 @@ Deno.serve(async (req) => {
                 order_name: abertos.get(shopifyId) ?? null,
                 fonte: "mesa_sp",
                 modal: `${MODAL_FRETE_FETELY}:${codExec}`,
-                codigo_rastreio: exec.exige_referencia ? referencia : "",
+                codigo_rastreio: (exec.exige_referencia || exec.externo) ? referencia : "",
                 servico: null,
                 company: exec.rotulo_cliente,
               });

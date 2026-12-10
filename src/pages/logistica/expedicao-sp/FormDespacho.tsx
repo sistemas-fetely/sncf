@@ -241,6 +241,9 @@ export function FormDespacho({ pedidoId, modalCodigo: modalEmbalagem, modais, de
             placeholder={campo.placeholder}
             autoFocus={campo.id === "ref-correios"}
           />
+          {execEscolhido?.codigo?.toUpperCase() === "LALAMOVE" && (
+            <p className="text-xs text-muted-foreground">Opcional — o relatório da Lalamove completa no dia seguinte</p>
+          )}
           {erroSro && <p className="text-xs text-destructive">{erroSro}</p>}
           {campo.id === "ref-correios" && <AvisoAgenciaSncf pedidoId={pedidoId} />}
           {erroDespacho && !despachando && <p className="whitespace-pre-wrap text-xs text-destructive">{erroDespacho}</p>}

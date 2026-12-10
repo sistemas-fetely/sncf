@@ -1,6 +1,7 @@
 import { CodProduto } from "@/components/produto/CodProduto";
 import { SeloPostagem } from '@/components/logistica/SeloPostagem';
-import { avisoPostagem, ordenarDespacho } from '@/lib/logistica/agendamentoPostagem';
+import { avisoPostagem } from '@/lib/logistica/agendamentoPostagem';
+import { contaARegistrar, ordenarDespachoPorStatus, ordenarFila, seloCorte, seloStatusDespacho } from '@/lib/logistica/prioridadeMesa';
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { filtrarAChegar, rotuloContadorAChegar, type PedidoAChegar } from "./expedicao-sp/aChegar";
@@ -179,7 +180,7 @@ export default function ExpedicaoSp() {
 
   /** Agendados: na fila, mas com postagem bloqueada pela view (a data e a liberação vêm do banco). */
   const agendadosFila = pedidos.filter((p) => p.etapa === "fila" && p.postagem_bloqueada === true);
-  const fila = pedidos.filter((p) => p.etapa === "fila" && p.postagem_bloqueada !== true);
+  const fila = ordenarFila(pedidos.filter((p) => p.etapa === "fila" && p.postagem_bloqueada !== true));
   /** "Puxar próximo" pula pedidos que não podem avançar. */
   const proximoDaFila = fila.find((p) => !cancelamentos.has(p.id) && !edicoes.has(p.id)) ?? null;
   const naMesa = pedidos.filter((p) => {
@@ -336,7 +337,7 @@ export default function ExpedicaoSp() {
         estado={
           pedidosQ.isLoading || aChegarQ.isLoading
             ? "Carregando a bancada…"
-            : `${aChegar.length + agendadosFila.length} a chegar e agendados · ${fila.length} na fila · ${naMesa.length} na mesa · ${pedidos.filter(p => p.etapa === 'aguardando_item').length} ${(colunas.find(c => c.codigo === 'aguardando_item')?.rotulo ?? 'aguardando_item').toLowerCase()} · ${prontosDespacho.length + nfEmitida.length} prontos p/ despacho · ${aguardandoRetirada.length} aguardando retirada · ${aguardandoNf.length} aguardando NF · ${entregas.length} para entrega`
+            : `${aChegar.length + agendadosFila.length} a chegar e agendados · ${fila.length} na fila · ${naMesa.length} na mesa · ${pedidos.filter(p => p.etapa === 'aguardando_item').length} ${(colunas.find(c => c.codigo === 'aguardando_item')?.rotulo ?? 'aguardando_item').toLowerCase()} · ${prontosDespacho.length + nfEmitida.length} prontos p/ despacho${contaARegistrar([...prontosDespacho, ...nfEmitida]) ? ` (${contaARegistrar([...prontosDespacho, ...nfEmitida])} a registrar)` : ""} · ${aguardandoRetirada.length} aguardando retirada · ${aguardandoNf.length} aguardando NF · ${entregas.length} para entrega`
         }
       />
 
@@ -1077,6 +1078,7 @@ function LinhaPedido({
         {!ehTransferenciaMesa(pedido.canal) && <SeloIrmaoMesa pedidoId={pedido.id} />}
         <SeloPostagem pedido={pedido} />
         <SeloDespachoVD d={pedido} expectativa={pedido.data_expectativa_cliente} variante="selo" />
+        <SelosPrioridadeMesa pedido={pedido} />
         {cancelamento && <Selo estado="destructive">Cancelamento solicitado · {cancelamento.numero}</Selo>}
         {edicao && <Selo estado="warning">{edicao.correcao_numero ? "Editado na loja · NF nova pedida" : "Editado na loja · refazer NF"}</Selo>}
       </span>
@@ -1131,6 +1133,7 @@ function QuadroBancada({
                       {pedidoEhB2B(p.canal) && <Selo estado="info">B2B</Selo>}
                       <SeloPostagem pedido={p} />
                       <SeloDespachoVD d={p} expectativa={p.data_expectativa_cliente} variante="selo" />
+                      <SelosPrioridadeMesa pedido={p} />
                       {p.cd_codigo && p.cd_codigo !== CENTRO_SITE_SP && p.cd_rotulo && <Selo estado="info">{p.cd_rotulo}</Selo>}
                       {cancelamentos.has(p.id) && <Selo estado="destructive">Cancel.</Selo>}
                       {edicoes.has(p.id) && <Selo estado="warning">{edicoes.get(p.id)?.correcao_numero ? "Editado na loja · NF nova pedida" : "Editado na loja · refazer NF"}</Selo>}
@@ -1202,7 +1205,7 @@ function QuadroBancada({
       {colunas.map((c) => {
         const grupoBase = pedidos.filter((p) => c.etapas.includes(p.etapa) && !(c.etapas.includes("fila") && idsAgendados.has(p.id)));
         const ehDespacho = c.etapas.includes("despacho");
-        const doGrupo = ehDespacho ? ordenarDespacho(grupoBase) : grupoBase;
+        const doGrupo = ehDespacho ? ordenarDespachoPorStatus(grupoBase) : c.etapas.includes("fila") ? ordenarFila(grupoBase) : grupoBase;
         return (
           <div
             key={c.codigo}
@@ -1227,5 +1230,25 @@ function QuadroBancada({
         );
       })}
     </div>
+  );
+}
+
+/** MESA-SP-PRIORIDADE: selo de corte (só hoje, antes do Despacho) e selo de fechamento do despacho. */
+function SelosPrioridadeMesa({ pedido }: { pedido: PedidoMesa }) {
+  const modaisQ = useModaisEntrega();
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setAgora(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const noDespacho = pedido.etapa === "despacho" || pedido.etapa === "nf_emitida";
+  const nome = pedido.modal_previsto ? (modaisQ.data ?? []).find((m) => m.codigo.toUpperCase() === pedido.modal_previsto)?.nome ?? null : null;
+  const corte = noDespacho ? null : seloCorte(pedido, agora, nome);
+  const status = noDespacho ? seloStatusDespacho(pedido.despacho_status) : null;
+  return (
+    <>
+      {corte && <Selo estado={corte.estado}>{corte.texto}</Selo>}
+      {status && <span title={pedido.despacho_status_motivo ?? undefined}><Selo estado={status.estado}>{status.texto}</Selo></span>}
+    </>
   );
 }
