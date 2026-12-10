@@ -127582,6 +127582,7 @@ export type Database = {
           criado_em: string
           criado_por: string | null
           criterio: string
+          finalidade: string
           origem: string
           pedido_id: string
           valor_rateado: number
@@ -127592,6 +127593,7 @@ export type Database = {
           criado_em?: string
           criado_por?: string | null
           criterio: string
+          finalidade?: string
           origem?: string
           pedido_id: string
           valor_rateado: number
@@ -127601,6 +127603,7 @@ export type Database = {
           criado_em?: string
           criado_por?: string | null
           criterio?: string
+          finalidade?: string
           origem?: string
           pedido_id?: string
           valor_rateado?: number
@@ -166684,6 +166687,7 @@ export type Database = {
           data_evento: string | null
           documento_ref: string | null
           documento_venda_id: string | null
+          finalidade: string | null
           fonte: string | null
           fonte_id: string | null
           municipio_destino: string | null
@@ -226754,6 +226758,10 @@ export type Database = {
         Returns: undefined
       }
       fn_corrida_desvincular: { Args: { p_corrida_id: string }; Returns: Json }
+      fn_corrida_finalidade_sugerida: {
+        Args: { p_corrida_id?: string; p_pedido_id: string }
+        Returns: Json
+      }
       fn_corrida_importar: {
         Args: {
           p_arquivo: string
@@ -226787,6 +226795,7 @@ export type Database = {
           p_classificacao: string
           p_corrida_id: string
           p_criterio: string
+          p_finalidade?: string
           p_origem?: string
           p_pedidos: string[]
         }

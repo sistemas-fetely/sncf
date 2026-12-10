@@ -26,13 +26,15 @@ const CLASSES: Record<string, { l: string; c: string }> = {
   a_classificar: { l: "A classificar", c: "border-warning/40 bg-warning/10 text-warning" },
 };
 
-interface Candidato { pedido_id: string; id_externo: string; valor_liquido: number | null; ja_vinculado: boolean; na_mesa?: boolean }
-interface ResultadoVinculo { despachados?: number; entregues?: number; datas_corrigidas?: number; avisos?: string[] }
+type Finalidade = "entrega" | "troca";
+interface Candidato { pedido_id: string; id_externo: string; valor_liquido: number | null; ja_vinculado: boolean; na_mesa?: boolean; finalidade_sugerida?: Finalidade; finalidade_motivo?: string }
+interface ResultadoVinculo { despachados?: number; entregues?: number; datas_corrigidas?: number; trocas?: number; avisos?: string[] }
 function avisarVinculo(r: ResultadoVinculo, base: string) {
   const partes = [base];
   if (r.despachados) partes.push(`${r.despachados} despachado(s)`);
   if (r.entregues) partes.push(`${r.entregues} entregue(s)`);
   if (r.datas_corrigidas) partes.push("datas ajustadas");
+  if (r.trocas) partes.push(`${r.trocas} troca(s)`);
   toast.success(partes.join(" · "));
   if (r.avisos?.length) toast.warning(r.avisos.join("\n"));
 }
@@ -40,7 +42,7 @@ interface Sugestao { corrida_id: string; sugestao: "pedido" | "a_classificar" | 
 interface Corrida {
   id: string; codigo_externo: string; status: string; criada_em: string; veiculo: string | null; distancia_km: number | null;
   valor_total: number; destino_endereco: string | null; destino_cep: string | null; classificacao: string;
-  vinculos: { pedido_id: string; valor_rateado: number; pedidos: { id_externo: string } | null }[];
+  vinculos: { pedido_id: string; valor_rateado: number; finalidade: Finalidade; pedidos: { id_externo: string } | null }[];
 }
 
 export function CorridasLalamove({ transportadoraId }: { transportadoraId?: string } = {}) {
@@ -79,7 +81,7 @@ export function CorridasLalamove({ transportadoraId }: { transportadoraId?: stri
     enabled: !!tid && !!mes,
     queryFn: async (): Promise<Corrida[]> => {
       const { data, error } = await sb.from("transportadora_corrida")
-        .select("id, codigo_externo, status, criada_em, veiculo, distancia_km, valor_total, destino_endereco, destino_cep, classificacao, vinculos:transportadora_corrida_pedido(pedido_id, valor_rateado, pedidos(id_externo))")
+        .select("id, codigo_externo, status, criada_em, veiculo, distancia_km, valor_total, destino_endereco, destino_cep, classificacao, vinculos:transportadora_corrida_pedido(pedido_id, valor_rateado, finalidade, pedidos(id_externo))")
         .eq("transportadora_id", tid).gte("criada_em", `${ini}T00:00:00-03:00`).lt("criada_em", `${fimMes(mes)}T00:00:00-03:00`)
         .order("criada_em", { ascending: false }).limit(2000);
       if (error) throw error;
@@ -119,9 +121,9 @@ export function CorridasLalamove({ transportadoraId }: { transportadoraId?: stri
   const unicas = lista.filter((c) => c.vinculos.length === 0 && c.classificacao === "a_classificar" && sugestoes.data?.[c.id]?.sugestao === "pedido" && sugestoes.data[c.id].candidatos.length === 1);
 
   const atualizar = () => qc.invalidateQueries({ queryKey: ["lalamove"] });
-  async function vincular(c: Corrida, pedidos: string[], classificacao: string, origem: "auto" | "manual") {
+  async function vincular(c: Corrida, pedidos: string[], classificacao: string, origem: "auto" | "manual", finalidade?: Finalidade) {
     const criterio = classificacao !== "pedido" ? "unico" : pedidos.length === 1 ? "unico" : "valor_pedido";
-    const { data, error } = await sb.rpc("fn_corrida_vincular", { p_corrida_id: c.id, p_pedidos: pedidos, p_criterio: criterio, p_classificacao: classificacao, p_origem: origem });
+    const { data, error } = await sb.rpc("fn_corrida_vincular", { p_corrida_id: c.id, p_pedidos: pedidos, p_criterio: criterio, p_classificacao: classificacao, p_origem: origem, p_finalidade: finalidade ?? null });
     if (error) throw error;
     return data as ResultadoVinculo | null;
   }
@@ -136,8 +138,8 @@ export function CorridasLalamove({ transportadoraId }: { transportadoraId?: stri
   async function aceitarTodas() {
     setOcupado("lote");
     let feitas = 0;
-    const soma: Required<ResultadoVinculo> = { despachados: 0, entregues: 0, datas_corrigidas: 0, avisos: [] };
-    const somar = (r: ResultadoVinculo | null) => { if (!r) return; soma.despachados += r.despachados ?? 0; soma.entregues += r.entregues ?? 0; soma.datas_corrigidas += r.datas_corrigidas ?? 0; soma.avisos.push(...(r.avisos ?? [])); };
+    const soma: Required<ResultadoVinculo> = { despachados: 0, entregues: 0, datas_corrigidas: 0, trocas: 0, avisos: [] };
+    const somar = (r: ResultadoVinculo | null) => { if (!r) return; soma.despachados += r.despachados ?? 0; soma.entregues += r.entregues ?? 0; soma.datas_corrigidas += r.datas_corrigidas ?? 0; soma.trocas += r.trocas ?? 0; soma.avisos.push(...(r.avisos ?? [])); };
     try {
       for (const c of unicas) { somar(await vincular(c, [sugestoes.data![c.id].candidatos[0].pedido_id], "pedido", "auto")); feitas++; }
       avisarVinculo(soma, `${feitas} corrida(s) vinculada(s)`);
@@ -228,10 +230,10 @@ export function CorridasLalamove({ transportadoraId }: { transportadoraId?: stri
                       <td className="text-xs">
                         <Badge variant="outline" className={cls?.c}>{cls?.l ?? c.classificacao}</Badge>
                         {c.vinculos.length > 0 ? (
-                          <div className="mt-0.5">{c.vinculos.map((v) => <div key={v.pedido_id}>{v.pedidos?.id_externo ?? v.pedido_id} · {formatBRL(Number(v.valor_rateado))}</div>)}</div>
+                          <div className="mt-0.5">{c.vinculos.map((v) => <div key={v.pedido_id}>{v.pedidos?.id_externo ?? v.pedido_id}{v.finalidade === "troca" && <Badge variant="outline" className="ml-1 text-[10px]">Troca</Badge>} · {formatBRL(Number(v.valor_rateado))}</div>)}</div>
                         ) : s && c.classificacao === "a_classificar" ? (
                           <div className="mt-0.5 text-muted-foreground">
-                            {s.candidatos.length > 0 && <span className="text-foreground">{s.candidatos.map((k, i) => <span key={k.pedido_id}>{i > 0 && " + "}{k.id_externo}{k.na_mesa && <span className="text-[10px] text-muted-foreground"> (parado no Despacho)</span>}</span>)} · </span>}{s.motivo}
+                            {s.candidatos.length > 0 && <span className="text-foreground">{s.candidatos.map((k, i) => <span key={k.pedido_id}>{i > 0 && " + "}{k.id_externo}{k.finalidade_sugerida === "troca" && <span title={k.finalidade_motivo}> (troca)</span>}{k.na_mesa && <span className="text-[10px] text-muted-foreground"> (parado no Despacho)</span>}</span>)} · </span>}{s.motivo}
                           </div>
                         ) : null}
                       </td>
@@ -261,15 +263,28 @@ export function CorridasLalamove({ transportadoraId }: { transportadoraId?: stri
       </section>
 
       {escolher && <EscolherPedidos corrida={escolher} onClose={() => setEscolher(null)}
-        onConfirmar={(ids) => { const c = escolher; setEscolher(null); return acao(c, () => vincular(c, ids, "pedido", "manual"), "Corrida vinculada"); }} />}
+        onConfirmar={(ids, finalidade) => { const c = escolher; setEscolher(null); return acao(c, () => vincular(c, ids, "pedido", "manual", finalidade), "Corrida vinculada"); }} />}
       {importar && tid && <ImportarRelatorio transportadoraId={tid} onClose={() => setImportar(false)} onImportado={atualizar} />}
     </div>
   );
 }
 
-function EscolherPedidos({ corrida, onClose, onConfirmar }: { corrida: Corrida; onClose: () => void; onConfirmar: (ids: string[]) => void }) {
+export function EscolherPedidos({ corrida, onClose, onConfirmar }: { corrida: Corrida; onClose: () => void; onConfirmar: (ids: string[], finalidade: Finalidade) => void }) {
   const [busca, setBusca] = useState("");
   const [sel, setSel] = useState<{ id: string; id_externo: string; valor_liquido: number | null }[]>([]);
+  const [escolha, setEscolha] = useState<{ pedidoId: string; finalidade: Finalidade } | null>(null);
+  const primeiroId = sel[0]?.id;
+  const sugerida = useQuery({
+    queryKey: ["lalamove", "finalidade-sugerida", corrida.id, primeiroId],
+    enabled: !!primeiroId,
+    queryFn: async (): Promise<{ finalidade: Finalidade; motivo: string }> => {
+      const { data, error } = await sb.rpc("fn_corrida_finalidade_sugerida", { p_pedido_id: primeiroId, p_corrida_id: corrida.id });
+      if (error) throw error;
+      if (!data || !["entrega", "troca"].includes(data.finalidade)) throw new Error("Finalidade sugerida não retornada pelo banco.");
+      return data;
+    },
+  });
+  const finalidade = escolha && escolha.pedidoId === primeiroId ? escolha.finalidade : sugerida.data?.finalidade;
   const q = useQuery({
     queryKey: ["lalamove", "busca-pedido", busca],
     enabled: busca.trim().length >= 2,
@@ -309,9 +324,22 @@ function EscolherPedidos({ corrida, onClose, onConfirmar }: { corrida: Corrida; 
             ))}
           </div>
         )}
+        <div className="space-y-1.5">
+          <div className="flex gap-2" role="group" aria-label="Finalidade do vínculo">
+            {([["entrega", "Entrega"], ["troca", "Troca/reenvio"]] as const).map(([valor, rotulo]) => (
+              <Button key={valor} type="button" size="sm" variant={finalidade === valor ? "default" : "outline"}
+                aria-pressed={finalidade === valor} disabled={!primeiroId}
+                onClick={() => setEscolha({ pedidoId: primeiroId!, finalidade: valor })}>{rotulo}</Button>
+            ))}
+          </div>
+          {sugerida.isFetching && <p className="text-xs text-muted-foreground">Consultando finalidade sugerida…</p>}
+          {sugerida.error && <p className="text-xs text-destructive">{erroMsg(sugerida.error)}</p>}
+          {sugerida.data && <p className="text-xs text-muted-foreground">{sugerida.data.motivo}</p>}
+          <p className="text-xs text-muted-foreground">Troca: só soma custo ao pedido, não muda datas de despacho/entrega.</p>
+        </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button disabled={!sel.length} onClick={() => onConfirmar(sel.map((s) => s.id))}>Vincular</Button>
+          <Button disabled={!sel.length || !finalidade} onClick={() => onConfirmar(sel.map((s) => s.id), finalidade!)}>Vincular</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

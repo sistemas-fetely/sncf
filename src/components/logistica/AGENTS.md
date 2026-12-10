@@ -1,2 +1,3 @@
 - Freight cost view math lives only in tested `src/lib/logistica/visaoCusto.ts`; conciliation is per invoice via `confirmar_match_despesa`, never batch.
 - Per-ride carriers (Lalamove): the report is parsed only by tested `src/lib/logistica/relatorioLalamove.ts` and written only through `fn_corrida_importar`; links go through `fn_corrida_vincular` (DB rateio `fn_corrida_ratear`, mirrored for preview by `rateioCorrida.ts`), because the DB guarantees rateio sum = ride value and delivery uses the official door.
+- Ride purpose suggestions come from `fn_corrida_finalidade_sugerida`; manual choice is scoped to the first selected order and automatic acceptance sends null, so the database alone decides date effects and normal/event freight separation.

@@ -2003,6 +2003,13 @@
       "when": 1796942033299,
       "tag": "0285_vd_trocar_entrega_sncf",
       "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1796943994219,
+      "tag": "0286_corrida_finalidade",
+      "breakpoints": true
     }
   ]
 }
