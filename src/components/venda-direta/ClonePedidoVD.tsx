@@ -7,12 +7,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FINALIDADES_CLONE } from "@/lib/pedidos/finalidadeClone";
 import { supabase } from "@/integrations/supabase/client";
 import { rawMessage } from "@/lib/format-error";
+import { usePermissaoAcaoOuSuperAdmin } from "@/hooks/usePermissaoAcao";
 
 /** VD-CLONAR-PEDIDO: abre o Novo pedido VD pré-preenchido a partir deste pedido (qualquer estágio). */
 export function BotaoClonarVD({ pedidoId, size = "sm" }: { pedidoId: string | null | undefined; size?: "sm" | "default" }) {
   const navigate = useNavigate();
   const [aberto, setAberto] = useState(false);
-  if (!pedidoId) return null;
+  const pode = usePermissaoAcaoOuSuperAdmin("acao.pedido_clonar_vd");
+  if (!pedidoId || !pode.permitido) return null;
   return (
     <>
       <Button size={size} variant="outline" onClick={() => setAberto(true)}>

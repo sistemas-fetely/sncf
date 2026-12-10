@@ -1,0 +1,1 @@
+- The Garantias tab, its counter and the small icon on returns all read one `useGarantiaCasos` query of `vw_garantia_caso`; filters live in the tested `src/lib/devolucao/garantiasAba.ts`, and the case URL is `?aba=garantias&caso=<id>`.

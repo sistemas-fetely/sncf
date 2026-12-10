@@ -18,6 +18,9 @@ import { Link } from "react-router-dom";
 import { agruparAbertasPorCaso, fmtPrazoCurto, useProcessoTarefas } from "@/hooks/processos/useProcessoTarefas";
 import { SeloProcessoTarefa } from "@/components/processos/SeloProcessoTarefa";
 import { AndamentoCaso } from "@/components/processos/AndamentoCaso";
+import { GarantiasAba, useGarantiaCasos } from "@/components/devolucao/GarantiasAba";
+import { IconeGarantia } from "@/components/devolucao/IconeGarantia";
+import { garantiaAberta } from "@/lib/devolucao/garantiasAba";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -288,6 +291,10 @@ export default function RetornoDevolucao() {
   const rotuloStatus = (d: Funil) => statusMap.get(statusDe(d))?.rotulo ?? (statusDe(d) || "—");
   const pendQ = useDevolucoesRetornoPendente();
   const [abaSolicitada, setAba] = useAbaUrl("funil");
+  const permGarantias = usePodeVerAba("tela.devolucoes_garantias");
+  const garantiasQ = useGarantiaCasos(permGarantias.podeVer);
+  const garantiasAbertas = (garantiasQ.data ?? []).filter(garantiaAberta).length;
+  const garantiaPorDevolucao = useMemo(() => new Map((garantiasQ.data ?? []).filter((c) => c.devolucao_id).map((c) => [c.devolucao_id as string, c])), [garantiasQ.data]);
   const permNfRetorno = usePodeVerAba("tela.fin_devolucao");
   const nfRetornoQ = useContagemNfRetorno(permNfRetorno.podeVer && !permNfRetorno.carregando);
   const aba = abaNfRetornoPermitida(abaSolicitada, permNfRetorno.podeVer, permNfRetorno.carregando);
@@ -465,7 +472,7 @@ export default function RetornoDevolucao() {
     return <>
       <SheetHeader className="shrink-0 border-b px-4 pb-4 pt-5 pr-12 text-left sm:px-6 sm:pr-12">
         <SheetTitle className="flex flex-wrap items-center gap-2">
-          {d.numero ?? "Devolução"}<SeloProcessoTarefa tarefas={procPorCaso.get(`devolucao:${d.id}`) ?? []} />
+          {d.numero ?? "Devolução"}<IconeGarantia caso={garantiaPorDevolucao.get(d.id)} /><SeloProcessoTarefa tarefas={procPorCaso.get(`devolucao:${d.id}`) ?? []} />
         </SheetTitle>
         <SheetDescription className="break-words">Pedido {d.pedido_ref ?? "—"} · {d.cliente ?? "—"}</SheetDescription>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
@@ -707,6 +714,9 @@ export default function RetornoDevolucao() {
             <TabsTrigger value="correcoes">{rotuloFin("refaturar", "Correções de NF")}{correcoesAbertas > 0 && <Badge variant="secondary" className="ml-2 font-normal tabular-nums">{correcoesAbertas}</Badge>}</TabsTrigger>
             <TabsTrigger value="reembolso">Cancelamento sem NF{reembolsosPendentes > 0 && <Badge variant="secondary" className="ml-2 font-normal tabular-nums">{reembolsosPendentes}</Badge>}</TabsTrigger>
             <TabsTrigger value="reembolsos-loja">Reembolsos da loja{reembolsosLojaSemDevolucao > 0 && <Badge variant="secondary" className="ml-2 font-normal tabular-nums">{reembolsosLojaSemDevolucao}</Badge>}</TabsTrigger>
+            <AbaPermitida slug="tela.devolucoes_garantias">
+              <TabsTrigger value="garantias">Garantias{garantiasAbertas > 0 && <Badge variant="secondary" className="ml-2 font-normal tabular-nums">{garantiasAbertas}</Badge>}</TabsTrigger>
+            </AbaPermitida>
             <AbaPermitida slug="tela.fin_devolucao">
               <TabsTrigger value="nf-retorno">NF de retorno{(nfRetornoQ.data ?? 0) > 0 && <Badge variant="secondary" className="ml-2 font-normal tabular-nums">{nfRetornoQ.data}</Badge>}</TabsTrigger>
             </AbaPermitida>
@@ -815,7 +825,7 @@ export default function RetornoDevolucao() {
                       <TableCell>{aberto ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</TableCell>
                       <TableCell>
                         <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
-                          <span className="font-medium">{d.numero ?? "—"}</span>
+                          <span className="font-medium">{d.numero ?? "—"}</span><IconeGarantia caso={garantiaPorDevolucao.get(d.id)} />
                           {d.canal === "b2c" && <Badge variant="outline" className="font-normal">B2C</Badge>}
                           {d.canal === "site_sp" && <Badge variant="outline" className="font-normal">Site SP</Badge>}
                           <SeloProcessoTarefa tarefas={procPorCaso.get(`devolucao:${d.id}`) ?? []} />
@@ -881,6 +891,9 @@ export default function RetornoDevolucao() {
               {nfRetornoQ.isError && <Alert variant="destructive" className="mb-4"><AlertDescription>{formatError(nfRetornoQ.error)}</AlertDescription></Alert>}
               <NfRetornoTab />
             </ConteudoAba>
+          </TabsContent>
+          <TabsContent value="garantias" className="mt-4">
+            <ConteudoAba slug="tela.devolucoes_garantias"><GarantiasAba /></ConteudoAba>
           </TabsContent>
           <TabsContent value="reembolsos-loja" className="mt-4">
             <ReembolsosLojaTab />

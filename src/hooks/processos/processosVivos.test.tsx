@@ -161,4 +161,6 @@ it("abre rastreio por nota em Entregas com a referência na busca", () => {
   expect(linkDoCaso({ caso_tipo: "rastreio_nf", caso_ref: "NF 874" } as ProcessoTarefa)).toBe("/logistica?aba=entregas&and_busca=NF%20874");
   expect(linkDoCaso({ caso_tipo: "rastreio", caso_ref: "AP123BR" } as ProcessoTarefa)).toBe("/logistica?aba=entregas&and_busca=AP123BR");
   expect(linkDoCaso({ caso_tipo: "rastreio_nf", caso_ref: null } as ProcessoTarefa)).toBeNull();
+  expect(linkDoCaso({ caso_tipo: "garantia", caso_id: "c1", caso_ref: "SHP-1 → VD-2" } as ProcessoTarefa)).toBe("/devolucoes?aba=garantias&caso=c1");
+  expect(linkDoCaso({ caso_tipo: "garantia", caso_id: null } as ProcessoTarefa)).toBeNull();
 });

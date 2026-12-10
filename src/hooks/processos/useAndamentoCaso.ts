@@ -8,6 +8,8 @@ export interface CasoAndamento {
   pedidoId?: string | null;
   devolucaoId?: string | null;
   tarefaId?: string | null;
+  /** Caso de garantia sem tarefa aberta (vigia): registra por garantia_registrar_andamento. */
+  garantiaCasoId?: string | null;
 }
 export interface ProcessoAndamento {
   id: string; caso_tipo: string; caso_id: string | null; caso_ref: string | null;
@@ -46,6 +48,13 @@ export function useRegistrarAndamento() {
   return useMutation({
     mutationFn: async ({ caso, texto, retomarEm }: { caso: CasoAndamento; texto: string; retomarEm: string }) => {
       if (!podeRegistrarAndamento(texto, retomarEm)) throw new Error("Informe ao menos 3 caracteres e uma data que não esteja no passado.");
+      if (!caso.tarefaId && caso.garantiaCasoId) {
+        const { data, error } = await supabase.rpc("garantia_registrar_andamento" as never, {
+          p_caso_id: caso.garantiaCasoId, p_texto: texto.trim(), p_retomar_em: retomarEm || null,
+        } as never);
+        if (error) throw error;
+        return data as unknown as string;
+      }
       if (!caso.tarefaId && !caso.devolucaoId) throw new Error("Informe a tarefa ou a devolução.");
       const { data, error } = await supabase.rpc("processo_andamento_registrar" as never, {
         p_texto: texto.trim(), p_tarefa_id: caso.tarefaId ?? null,

@@ -71,6 +71,7 @@ export const fmtPrazoCurto = (d: string | null) => (d ? d.slice(5, 10).split("-"
 /** Link para o caso, usando os parâmetros de URL já existentes das telas. */
 export function linkDoCaso(r: ProcessoTarefa): string | null {
   if (r.caso_tipo === "devolucao" && r.caso_id) return `/devolucoes?detalhe=${encodeURIComponent(r.caso_id)}${r.caso_ref ? `&q=${encodeURIComponent(r.caso_ref)}` : ""}`;
+  if (r.caso_tipo === "garantia" && r.caso_id) return `/devolucoes?aba=garantias&caso=${encodeURIComponent(r.caso_id)}`;
   if ((r.caso_tipo === "rastreio" || r.caso_tipo === "rastreio_nf") && r.caso_ref) return `/logistica?aba=entregas&and_busca=${encodeURIComponent(r.caso_ref)}`;
   return null;
 }

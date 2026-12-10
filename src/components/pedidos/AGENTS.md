@@ -1,3 +1,4 @@
 # Order controls
 - BotaoTrocaCd keeps drawer behavior in its default text variant; the list icon uses existing row facts only for initial triage and a disabled query with explicit hover/focus/click refetch, so lists never issue one eligibility RPC per mounted row and the database remains authoritative before opening the shared dialog.
 - Reposição em garantia: the case lives only in `garantia_caso`, advanced by `fn_garantia_caso_avancar` (facts) and surfaced as F-POP-006 tasks through `fn_processo_devolucao_devidas` (caso_tipo `garantia`); the drawer block `GarantiaPedido` only calls the `garantia_*` RPCs, so no second process engine exists and transitions stay in the database.
+- Garantia actions and the clone are gated by catalog slugs (`acao.garantia_*`, `acao.pedido_clonar_vd`, aba `tela.devolucoes_garantias`) checked in the RPCs with `tem_permissao`; the front only hides buttons, so access is granted in the console, never in code.

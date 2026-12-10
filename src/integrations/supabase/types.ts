@@ -176365,11 +176365,13 @@ export type Database = {
       vw_garantia_caso: {
         Row: {
           canal: string | null
+          cliente_nome: string | null
           cliente_recebeu_dois_em: string | null
           contestacao_protocolo: string | null
           contestacao_respondida_em: string | null
           contestacao_resposta: string | null
           criado_em: string | null
+          custo_concessao: number | null
           desfecho: string | null
           devolucao_id: string | null
           devolucao_numero: string | null
@@ -176380,7 +176382,10 @@ export type Database = {
           motivo_codigo: string | null
           motivo_nome: string | null
           origem_id_externo: string | null
+          passo_area: string | null
+          passo_atrasado: boolean | null
           passo_atual: string | null
+          passo_prazo: string | null
           pedido_origem_id: string | null
           pedido_reposicao_id: string | null
           recolhimento_modo: string | null
@@ -176389,6 +176394,7 @@ export type Database = {
           status: string | null
           status_em: string | null
           variacao: string | null
+          vigia_dias_restantes: number | null
         }
         ComputedFields: never
         Relationships: [
@@ -230373,6 +230379,10 @@ export type Database = {
       garantia_concluir_recolhimento: {
         Args: { p_caso_id: string; p_modo: string; p_nota: string }
         Returns: Json
+      }
+      garantia_registrar_andamento: {
+        Args: { p_caso_id: string; p_retomar_em?: string; p_texto: string }
+        Returns: string
       }
       garantia_registrar_resposta_correios: {
         Args: { p_caso_id: string; p_nota?: string; p_resposta: string }

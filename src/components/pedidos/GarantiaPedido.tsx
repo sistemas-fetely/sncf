@@ -12,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { formatBRL, formatDateBR } from "@/lib/format-currency";
 import { rawMessage } from "@/lib/format-error";
+import { usePermissaoAcaoOuSuperAdmin } from "@/hooks/usePermissaoAcao";
 
 /** DEV-REPOSICAO-GARANTIA: caso da esteira (vw_garantia_caso). O banco decide; a tela só registra os fatos humanos. */
 export interface GarantiaCaso {
@@ -20,19 +21,22 @@ export interface GarantiaCaso {
   reposicao_entregue_em: string | null; contestacao_protocolo: string | null; contestacao_resposta: "extravio" | "entrega_confirmada" | null;
   cliente_recebeu_dois_em: string | null; recolhimento_modo: string | null; indenizacao_resultado: string | null; indenizacao_valor: number | null;
   desfecho: string | null; devolucao_id: string | null; devolucao_numero: string | null; passo_atual: string | null; criado_em: string;
+  motivo_codigo: string | null; encerrado_em: string | null; cliente_nome: string | null; passo_area: string | null; passo_prazo: string | null;
+  passo_atrasado: boolean; vigia_dias_restantes: number | null; custo_concessao: number | null;
 }
 
-const CHAVE = "garantia-caso";
-const VARIACAO: Record<string, string> = { nao_recebeu: "Cliente não recebeu", avariado_errado: "Recebeu avariado ou errado" };
-const DESFECHO: Record<string, string> = {
+export const CHAVE_GARANTIA = "garantia-caso";
+const CHAVE = CHAVE_GARANTIA;
+export const VARIACAO: Record<string, string> = { nao_recebeu: "Cliente não recebeu", avariado_errado: "Recebeu avariado ou errado" };
+export const DESFECHO: Record<string, string> = {
   duplicado_recolhido: "Duplicado recolhido", original_retornou: "Original voltou ao remetente",
   extravio_indenizado: "Extravio indenizado", extravio_negado: "Extravio com indenização negada",
 };
 
 const sb = supabase as unknown as { from: (t: string) => any; rpc: (f: string, a: Record<string, unknown>) => any };
 
-async function lerCasos(filtro: string): Promise<GarantiaCaso[]> {
-  const { data, error } = await sb.from("vw_garantia_caso").select("*").or(filtro).order("criado_em", { ascending: false });
+export async function lerCasos(filtro: string | null): Promise<GarantiaCaso[]> {
+  const { data, error } = await (filtro ? sb.from("vw_garantia_caso").select("*").or(filtro) : sb.from("vw_garantia_caso").select("*")).order("criado_em", { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as GarantiaCaso[];
 }
@@ -94,8 +98,12 @@ function AcaoGarantia({ caso, acao, onFechar }: { caso: GarantiaCaso; acao: Acao
   );
 }
 
-function CartaoCaso({ caso, pedidoId }: { caso: GarantiaCaso; pedidoId?: string }) {
+export function CartaoCaso({ caso, pedidoId }: { caso: GarantiaCaso; pedidoId?: string }) {
   const [acao, setAcao] = useState<Acao | null>(null);
+  const podeResposta = usePermissaoAcaoOuSuperAdmin("acao.garantia_registrar_resposta_correios").permitido;
+  const podeDois = usePermissaoAcaoOuSuperAdmin("acao.garantia_cliente_recebeu_os_dois").permitido;
+  const podeRecolher = usePermissaoAcaoOuSuperAdmin("acao.garantia_concluir_recolhimento").permitido;
+  const podeIndenizar = usePermissaoAcaoOuSuperAdmin("acao.garantia_concluir_indenizacao").permitido;
   const ehOrigem = pedidoId === caso.pedido_origem_id;
   const outro = ehOrigem ? { id: caso.pedido_reposicao_id, ext: caso.reposicao_id_externo, papel: "Reposição" } : { id: caso.pedido_origem_id, ext: caso.origem_id_externo, papel: "Pedido original" };
   const vigiando = caso.status === "aberto" && caso.variacao === "nao_recebeu";
@@ -115,10 +123,10 @@ function CartaoCaso({ caso, pedidoId }: { caso: GarantiaCaso; pedidoId?: string 
       {caso.devolucao_id && <p>Devolução: <span className="font-medium">{caso.devolucao_numero}</span> (sem reembolso)</p>}
       {caso.status !== "encerrado" && (
         <div className="flex flex-wrap gap-2 pt-1">
-          {vigiando && !caso.contestacao_resposta && <Button size="sm" variant="outline" onClick={() => setAcao("resposta")}>Registrar resposta dos Correios</Button>}
-          {vigiando && <Button size="sm" variant="outline" onClick={() => setAcao("recebeu_dois")}>Cliente recebeu os dois</Button>}
-          {caso.status === "duplicado" && <Button size="sm" variant="outline" onClick={() => setAcao("recolher")}>Concluir recolhimento</Button>}
-          {caso.status === "indenizacao" && <Button size="sm" variant="outline" onClick={() => setAcao("indenizacao")}>Concluir indenização</Button>}
+          {vigiando && podeResposta && !caso.contestacao_resposta && <Button size="sm" variant="outline" onClick={() => setAcao("resposta")}>Registrar resposta dos Correios</Button>}
+          {vigiando && podeDois && <Button size="sm" variant="outline" onClick={() => setAcao("recebeu_dois")}>Cliente recebeu os dois</Button>}
+          {caso.status === "duplicado" && podeRecolher && <Button size="sm" variant="outline" onClick={() => setAcao("recolher")}>Concluir recolhimento</Button>}
+          {caso.status === "indenizacao" && podeIndenizar && <Button size="sm" variant="outline" onClick={() => setAcao("indenizacao")}>Concluir indenização</Button>}
         </div>
       )}
       {acao && <AcaoGarantia caso={caso} acao={acao} onFechar={() => setAcao(null)} />}
