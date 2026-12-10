@@ -8083,6 +8083,76 @@ export type Database = {
         }
         Relationships: []
       }
+      backup_concessao_vd0254_20261210: {
+        Row: {
+          autorizado_por: string | null
+          autorizado_por_nome: string | null
+          causa_status: string | null
+          criado_em: string | null
+          criado_por: string | null
+          custo_total: number | null
+          custo_unitario: number | null
+          haver_id: string | null
+          id: string | null
+          instrumento: string | null
+          motivo_id: string | null
+          observacao: string | null
+          parceiro_id: string | null
+          pedido_id: string | null
+          pedido_origem_id: string | null
+          quantidade: number | null
+          sku: string | null
+          status_cobranca: string | null
+          valor_bonificado: number | null
+          valor_referencia_tabela: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          autorizado_por?: string | null
+          autorizado_por_nome?: string | null
+          causa_status?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          custo_total?: number | null
+          custo_unitario?: number | null
+          haver_id?: string | null
+          id?: string | null
+          instrumento?: string | null
+          motivo_id?: string | null
+          observacao?: string | null
+          parceiro_id?: string | null
+          pedido_id?: string | null
+          pedido_origem_id?: string | null
+          quantidade?: number | null
+          sku?: string | null
+          status_cobranca?: string | null
+          valor_bonificado?: number | null
+          valor_referencia_tabela?: number | null
+        }
+        Update: {
+          autorizado_por?: string | null
+          autorizado_por_nome?: string | null
+          causa_status?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          custo_total?: number | null
+          custo_unitario?: number | null
+          haver_id?: string | null
+          id?: string | null
+          instrumento?: string | null
+          motivo_id?: string | null
+          observacao?: string | null
+          parceiro_id?: string | null
+          pedido_id?: string | null
+          pedido_origem_id?: string | null
+          quantidade?: number | null
+          sku?: string | null
+          status_cobranca?: string | null
+          valor_bonificado?: number | null
+          valor_referencia_tabela?: number | null
+        }
+        Relationships: []
+      }
       backup_consumidor_orfao_20260915: {
         Row: {
           ativo: boolean | null
@@ -9479,6 +9549,22 @@ export type Database = {
           def?: string | null
           nome?: string | null
           salvo_em?: string | null
+        }
+        Relationships: []
+      }
+      backup_fn_cancel_bonificado_20261210: {
+        Row: {
+          def: string | null
+          nome: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          def?: string | null
+          nome?: string | null
+        }
+        Update: {
+          def?: string | null
+          nome?: string | null
         }
         Relationships: []
       }
@@ -88173,6 +88259,8 @@ export type Database = {
           desconto_campanha_pct: number | null
           desconto_celebra_valor: number
           desconto_pct: number | null
+          despachado_em: string | null
+          despachado_fonte: string | null
           destino_centro_id: string | null
           destino_interno: string | null
           encerrado_em: string | null
@@ -88308,6 +88396,8 @@ export type Database = {
           desconto_campanha_pct?: number | null
           desconto_celebra_valor?: number
           desconto_pct?: number | null
+          despachado_em?: string | null
+          despachado_fonte?: string | null
           destino_centro_id?: string | null
           destino_interno?: string | null
           encerrado_em?: string | null
@@ -88442,6 +88532,8 @@ export type Database = {
           desconto_campanha_pct?: number | null
           desconto_celebra_valor?: number
           desconto_pct?: number | null
+          despachado_em?: string | null
+          despachado_fonte?: string | null
           destino_centro_id?: string | null
           destino_interno?: string | null
           encerrado_em?: string | null
@@ -226631,6 +226723,7 @@ export type Database = {
         Args: { p_eventos: Json }
         Returns: Json
       }
+      fn_corrida_aplicar_datas: { Args: { p_pedido_id: string }; Returns: Json }
       fn_corrida_checar_rateio: {
         Args: { p_corrida: string }
         Returns: undefined
@@ -228152,6 +228245,10 @@ export type Database = {
         Returns: Json
       }
       fn_mesa_sp_nf_emitida: { Args: { p_pedido_id: string }; Returns: string }
+      fn_mesa_sp_parado_no_despacho: {
+        Args: { p_pedido_id: string }
+        Returns: boolean
+      }
       fn_mesa_sp_pedir_nf_nova: { Args: { p_pedido_id: string }; Returns: Json }
       fn_mesa_sp_peso_estimado: {
         Args: {

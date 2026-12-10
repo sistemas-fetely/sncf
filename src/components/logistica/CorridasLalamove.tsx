@@ -26,7 +26,16 @@ const CLASSES: Record<string, { l: string; c: string }> = {
   a_classificar: { l: "A classificar", c: "border-warning/40 bg-warning/10 text-warning" },
 };
 
-interface Candidato { pedido_id: string; id_externo: string; valor_liquido: number | null; ja_vinculado: boolean }
+interface Candidato { pedido_id: string; id_externo: string; valor_liquido: number | null; ja_vinculado: boolean; na_mesa?: boolean }
+interface ResultadoVinculo { despachados?: number; entregues?: number; datas_corrigidas?: number; avisos?: string[] }
+function avisarVinculo(r: ResultadoVinculo, base: string) {
+  const partes = [base];
+  if (r.despachados) partes.push(`${r.despachados} despachado(s)`);
+  if (r.entregues) partes.push(`${r.entregues} entregue(s)`);
+  if (r.datas_corrigidas) partes.push("datas ajustadas");
+  toast.success(partes.join(" · "));
+  if (r.avisos?.length) toast.warning(r.avisos.join("\n"));
+}
 interface Sugestao { corrida_id: string; sugestao: "pedido" | "a_classificar" | "sem_candidato"; motivo: string; candidatos: Candidato[] }
 interface Corrida {
   id: string; codigo_externo: string; status: string; criada_em: string; veiculo: string | null; distancia_km: number | null;
@@ -114,20 +123,27 @@ export function CorridasLalamove({ transportadoraId }: { transportadoraId?: stri
     const criterio = classificacao !== "pedido" ? "unico" : pedidos.length === 1 ? "unico" : "valor_pedido";
     const { data, error } = await sb.rpc("fn_corrida_vincular", { p_corrida_id: c.id, p_pedidos: pedidos, p_criterio: criterio, p_classificacao: classificacao, p_origem: origem });
     if (error) throw error;
-    return data;
+    return data as ResultadoVinculo | null;
   }
   async function acao(c: Corrida, fn: () => Promise<unknown>, ok: string) {
     setOcupado(c.id);
-    try { await fn(); toast.success(ok); } catch (e) { toast.error(erroMsg(e)); } finally { setOcupado(null); await atualizar(); }
+    try {
+      const r = await fn();
+      if (r && typeof r === "object" && "despachados" in r) avisarVinculo(r as ResultadoVinculo, ok);
+      else toast.success(ok);
+    } catch (e) { toast.error(erroMsg(e)); } finally { setOcupado(null); await atualizar(); }
   }
   async function aceitarTodas() {
     setOcupado("lote");
     let feitas = 0;
+    const soma: Required<ResultadoVinculo> = { despachados: 0, entregues: 0, datas_corrigidas: 0, avisos: [] };
+    const somar = (r: ResultadoVinculo | null) => { if (!r) return; soma.despachados += r.despachados ?? 0; soma.entregues += r.entregues ?? 0; soma.datas_corrigidas += r.datas_corrigidas ?? 0; soma.avisos.push(...(r.avisos ?? [])); };
     try {
-      for (const c of unicas) { await vincular(c, [sugestoes.data![c.id].candidatos[0].pedido_id], "pedido", "auto"); feitas++; }
-      toast.success(`${feitas} corrida(s) vinculada(s)`);
+      for (const c of unicas) { somar(await vincular(c, [sugestoes.data![c.id].candidatos[0].pedido_id], "pedido", "auto")); feitas++; }
+      avisarVinculo(soma, `${feitas} corrida(s) vinculada(s)`);
     } catch (e) {
       toast.error(`Parou depois de ${feitas}: ${erroMsg(e)}`);
+      if (soma.avisos.length) toast.warning(soma.avisos.join("\n"));
     } finally { setOcupado(null); await atualizar(); }
   }
 
@@ -215,7 +231,7 @@ export function CorridasLalamove({ transportadoraId }: { transportadoraId?: stri
                           <div className="mt-0.5">{c.vinculos.map((v) => <div key={v.pedido_id}>{v.pedidos?.id_externo ?? v.pedido_id} · {formatBRL(Number(v.valor_rateado))}</div>)}</div>
                         ) : s && c.classificacao === "a_classificar" ? (
                           <div className="mt-0.5 text-muted-foreground">
-                            {s.candidatos.length > 0 && <span className="text-foreground">{s.candidatos.map((k) => k.id_externo).join(" + ")} · </span>}{s.motivo}
+                            {s.candidatos.length > 0 && <span className="text-foreground">{s.candidatos.map((k, i) => <span key={k.pedido_id}>{i > 0 && " + "}{k.id_externo}{k.na_mesa && <span className="text-[10px] text-muted-foreground"> (parado no Despacho)</span>}</span>)} · </span>}{s.motivo}
                           </div>
                         ) : null}
                       </td>
