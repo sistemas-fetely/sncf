@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Truck } from "lucide-react";
+import { Loader2, Route } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatError } from "@/lib/format-error";
@@ -32,7 +32,7 @@ export function BotaoAlterarEntregaVD({ campo, onAbrir, variante = "botao" }: { 
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Alterar entrega" onClick={onAbrir}><Truck className="h-4 w-4" /></Button>
+          <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Alterar entrega" onClick={onAbrir}><Route className="h-4 w-4" /></Button>
         </TooltipTrigger>
         <TooltipContent>Alterar entrega</TooltipContent>
       </Tooltip>
@@ -44,7 +44,7 @@ export function BotaoAlterarEntregaVD({ campo, onAbrir, variante = "botao" }: { 
       <Tooltip>
         <TooltipTrigger asChild>
           <span tabIndex={campo?.pode ? -1 : 0}>
-            <Button size="sm" variant="outline" disabled={!campo?.pode} onClick={onAbrir}><Truck className="mr-1 h-3.5 w-3.5" />Alterar entrega</Button>
+            <Button size="sm" variant="outline" disabled={!campo?.pode} onClick={onAbrir}><Route className="mr-1 h-3.5 w-3.5" />Alterar entrega</Button>
           </span>
         </TooltipTrigger>
         <TooltipContent className="max-w-xs">{dica}</TooltipContent>
