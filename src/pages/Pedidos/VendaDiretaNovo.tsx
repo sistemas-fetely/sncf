@@ -50,6 +50,7 @@ import type { LinhaVD } from "@/components/venda-direta/AcoesVendaDireta";
 import { useJanelaEdicaoVD } from "@/components/venda-direta/useJanelaEdicaoVD";
 import { BlocosEdicaoVD } from "@/components/venda-direta/BlocosEdicaoVD";
 import { avisoTotalVD, campoVD, meioParaGravarVD } from "@/lib/pedidos/janelaEdicaoVD";
+import { lerFinalidadeClone, motivoInicialDaFinalidade, motivosDaFinalidade, pagamentoInicialDaFinalidade, pagamentoTravadoEmBonificacao, tituloFinalidade, type MotivoConcessao } from "@/lib/pedidos/finalidadeClone";
 import { enderecoDoClone, itensDoClone, ordemTrocaBonificacao, pagamentoDoPedidoVD, valorItensBonificacao } from "@/lib/pedidos/clonarPedidoVD";
 
 const soDigitos = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
@@ -155,6 +156,8 @@ export default function VendaDiretaNovo() {
   // VD-CLONAR-PEDIDO: ?clonar=<pedido_id> pré-preenche o Novo pedido (cliente, itens a varejo atual, endereço).
   const [searchParams, setSearchParams] = useSearchParams();
   const clonarId = !edicao ? searchParams.get("clonar") : null;
+  const finalidadeClone = clonarId ? lerFinalidadeClone(searchParams.get("finalidade")) : null;
+  const pagamentoTravado = pagamentoTravadoEmBonificacao(finalidadeClone);
   const [motivo, setMotivo] = useState("");
   const [tentouSalvar, setTentouSalvar] = useState(false);
   const motivoRef = useRef<HTMLTextAreaElement>(null);
@@ -201,9 +204,9 @@ export default function VendaDiretaNovo() {
     queryKey: ["motivos-concessao-ativos"],
     enabled: bonif,
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from("motivos_concessao").select("codigo, nome").eq("ativo", true).order("nome");
+      const { data, error } = await (supabase as any).from("motivos_concessao").select("codigo, nome, cobravel_de_terceiro, responsavel_tipo").eq("ativo", true).order("nome");
       if (error) throw new Error(error.message);
-      return (data ?? []) as { codigo: string; nome: string }[];
+      return (data ?? []) as MotivoConcessao[];
     },
   });
   // Vendedora do pedido: sem pré-seleção (decisão do Flavio — escolhe sempre).
@@ -356,6 +359,10 @@ export default function VendaDiretaNovo() {
     if (d.cliente) selecionarCliente(d.cliente);
     setItens(d.itens);
     if (d.endereco) { setEndereco(d.endereco); setEnderecoEditado(true); }
+    const pg = pagamentoInicialDaFinalidade(finalidadeClone);
+    if (pg) setPagamento(pg);
+    const mt = motivoInicialDaFinalidade(finalidadeClone);
+    if (mt) setBonifMotivo(mt);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cloneQ.data]);
 
@@ -718,7 +725,7 @@ export default function VendaDiretaNovo() {
         ...(expectativaCliente ? { p_data_expectativa_cliente: expectativaCliente } : {}),
         ...(bonif ? { p_bonificacao: { autorizado_por: bonifAutorizado.trim(), motivo: bonifMotivo, observacao: bonifObs.trim() || null } } : {}),
         ...(haverAtivo && !bonif ? { p_usar_haver: true } : {}),
-        ...(clonarId && cloneQ.data ? { p_pedido_origem_id: cloneQ.data.id } : {}),
+        ...(clonarId && cloneQ.data ? { p_pedido_origem_id: cloneQ.data.id, ...(finalidadeClone ? { p_finalidade_clone: finalidadeClone } : {}) } : {}),
       });
       if (error) throw error;
       if (!data) throw new Error("A criação do pedido não devolveu resultado.");
@@ -767,7 +774,7 @@ export default function VendaDiretaNovo() {
   });
 
   const limparTudo = () => {
-    if (clonarId) setSearchParams((sp) => { const n = new URLSearchParams(sp); n.delete("clonar"); return n; }, { replace: true });
+    if (clonarId) setSearchParams((sp) => { const n = new URLSearchParams(sp); n.delete("clonar"); n.delete("finalidade"); return n; }, { replace: true });
     setInstrucaoExpedicao(""); criadoAguardandoInstrucao.current = null;
     setTermo(""); setCliente(null); setNovo(null); setItens([]); setModo("retirada"); setTransportadoraId(null); setEndereco(ENDERECO_VAZIO);
     setEnderecoEditado(false); setBeneficio(BENEFICIO_VAZIO); setPagamento("pix_safra"); setBonifAutorizado(""); setBonifMotivo("brinde"); setBonifObs(""); setObservacao(""); setVendedorId(null);
@@ -945,7 +952,8 @@ export default function VendaDiretaNovo() {
           {cloneQ.isLoading ? <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Carregando o pedido de origem…</span>
             : cloneQ.isError ? <span className="text-destructive">Não foi possível clonar: {rawMessage(cloneQ.error)}</span>
             : <>
-                <p className="font-medium">Clonando {cloneQ.data?.id_externo ?? "pedido"} — revise CD, entrega e pagamento</p>
+                <p className="font-medium">Clonando {cloneQ.data?.id_externo ?? "pedido"}{finalidadeClone ? ` · ${tituloFinalidade(finalidadeClone)}` : ""} — revise CD, entrega e pagamento</p>
+                {pagamentoTravado && <p className="text-muted-foreground">Reposição em garantia: sai como bonificação com motivo de prejuízo e abre o caso de garantia do pedido de origem.</p>}
                 {(cloneQ.data?.foraDoCatalogo.length ?? 0) > 0 && (
                   <p className="flex items-start gap-2 text-warning-strong"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     Ficaram de fora (sem cadastro ativo ou sem preço de varejo): {cloneQ.data!.foraDoCatalogo.join(", ")}</p>
@@ -1207,7 +1215,7 @@ export default function VendaDiretaNovo() {
               {haverCobreTudo && <p className="text-muted-foreground">Pedido coberto pelo crédito — sem cobrança</p>}
             </div>
           )}
-          <RadioGroup disabled={haverCobreTudo || !meioLivre} value={pagamento} onValueChange={(v) => setPagamento(v as typeof pagamento)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <RadioGroup disabled={haverCobreTudo || !meioLivre || pagamentoTravado} value={pagamento} onValueChange={(v) => setPagamento(v as typeof pagamento)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {!edicao && socioQ.data === true && <label className="flex items-start gap-2 text-sm"><RadioGroupItem value="conta_corrente_socio" /><span>Conta Corrente Sócio</span></label>}
             <label className="flex items-start gap-2 text-sm">
               <RadioGroupItem value="pix_safra" className="mt-0.5" />
@@ -1261,7 +1269,7 @@ export default function VendaDiretaNovo() {
                   <Select value={bonifMotivo} onValueChange={setBonifMotivo}>
                     <SelectTrigger><SelectValue placeholder={motivosBonifQ.isLoading ? "Carregando…" : "Escolha"} /></SelectTrigger>
                     <SelectContent>
-                      {(motivosBonifQ.data ?? []).map((m) => <SelectItem key={m.codigo} value={m.codigo}>{m.nome}</SelectItem>)}
+                      {motivosDaFinalidade(finalidadeClone, motivosBonifQ.data ?? []).map((m) => <SelectItem key={m.codigo} value={m.codigo}>{m.nome}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   {motivosBonifQ.isError && <p className="text-xs text-destructive">{(motivosBonifQ.error as Error).message}</p>}

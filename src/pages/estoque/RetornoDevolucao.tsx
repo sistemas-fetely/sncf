@@ -5,6 +5,7 @@ import { useEstadoTela, useFocoAoVoltar } from "@/lib/navegacao";
  * na dimensão `devolucao_etapa`. A conferência física é uma etapa do funil
  * (ConferirRetornoDialog, inalterado).
  */
+import { GarantiaDaDevolucao } from "@/components/pedidos/GarantiaPedido";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -607,6 +608,7 @@ export default function RetornoDevolucao() {
                                 </>
                               ) : <div className="text-muted-foreground">Ainda não recebida</div>}
                             </div>
+                              <GarantiaDaDevolucao devolucaoId={d.id} />
                               {(d.fiscal_acao || d.nf_vinculo_sugerido_id || d.nf_vinculo_confirmado) && (
                                 <div className="min-w-0 space-y-2 border-t pt-4">
                                   <div className="text-xs font-medium text-muted-foreground">Fiscal</div>

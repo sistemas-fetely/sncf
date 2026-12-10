@@ -422,3 +422,4 @@
 
 - [ ] CANCELAR TIKTOK-IMPORTA-STATUS: telas, arquivos, testes e gatilhos revertidos; 0277 revogou acessos e marcou os objetos como descontinuados, com zero lotes/linhas. Exclusão física das três tabelas, visão, cinco funções e quatro colunas aguarda o usuário permitir migrations incompatíveis em Configurações → Permissões do agente; 0205/0273 preservados, sem publicação.
 - [x] DESPACHAR-JUNTO: migrations 0278/0279, selos, Embalar junto, DANFE dos irmãos, desfazer; aguardando validação na prévia (sem publicar).
+- [x] DEV-REPOSICAO-GARANTIA F1: migrations 0280/0281, finalidade do clone, caso VD-0239 aberto; registrar botões novos no censo de ações (pendente).

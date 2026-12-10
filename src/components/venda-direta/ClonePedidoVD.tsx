@@ -1,18 +1,42 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FINALIDADES_CLONE } from "@/lib/pedidos/finalidadeClone";
 import { supabase } from "@/integrations/supabase/client";
 import { rawMessage } from "@/lib/format-error";
 
 /** VD-CLONAR-PEDIDO: abre o Novo pedido VD pré-preenchido a partir deste pedido (qualquer estágio). */
 export function BotaoClonarVD({ pedidoId, size = "sm" }: { pedidoId: string | null | undefined; size?: "sm" | "default" }) {
   const navigate = useNavigate();
+  const [aberto, setAberto] = useState(false);
   if (!pedidoId) return null;
   return (
-    <Button size={size} variant="outline" onClick={() => navigate(`/pedidos/venda-direta/novo?clonar=${pedidoId}`)}>
-      <Copy className="mr-1 h-3.5 w-3.5" />Clonar como Venda Direta
-    </Button>
+    <>
+      <Button size={size} variant="outline" onClick={() => setAberto(true)}>
+        <Copy className="mr-1 h-3.5 w-3.5" />Clonar como Venda Direta
+      </Button>
+      <Dialog open={aberto} onOpenChange={setAberto}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Para que é este clone?</DialogTitle>
+            <DialogDescription>A escolha define o pagamento e os motivos aceitos no novo pedido.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {FINALIDADES_CLONE.map((f) => (
+              <button key={f.valor} type="button"
+                className="rounded-md border p-3 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => { setAberto(false); navigate(`/pedidos/venda-direta/novo?clonar=${pedidoId}&finalidade=${f.valor}`); }}>
+                <span className="block font-medium">{f.titulo}</span>
+                <span className="block text-xs text-muted-foreground">{f.detalhe}</span>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

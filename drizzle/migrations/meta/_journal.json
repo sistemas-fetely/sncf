@@ -1961,6 +1961,20 @@
       "when": 1796866039354,
       "tag": "0279_despachar_junto_grant_chave",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1796867168088,
+      "tag": "0280_dev_reposicao_garantia_f1",
+      "breakpoints": true
+    },
+    {
+      "idx": 281,
+      "version": "7",
+      "when": 1796867242923,
+      "tag": "0281_garantia_contestar_so_enquanto_vigia",
+      "breakpoints": true
     }
   ]
 }

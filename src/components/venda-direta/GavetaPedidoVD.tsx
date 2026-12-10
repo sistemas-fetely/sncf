@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { GarantiaPedido } from "@/components/pedidos/GarantiaPedido";
 import { SeloMesmaClientePedido } from "@/components/pedidos/SeloMesmaCliente";
 import { CodProduto } from "@/components/produto/CodProduto";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -213,6 +214,7 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
           <div className="flex-1 space-y-5 overflow-y-auto p-4">
             <TrocaCdAndamentoPainel pedidoId={l.id} onMudou={() => invalidarVendaDireta(qc)} />
             <VinculoClonePedido pedidoId={l.id} />
+            <GarantiaPedido pedidoId={l.id} />
             <SeloMesmaClientePedido pedidoId={l.id} />
             <ExpectativaClienteVD key={`exp-${l.id}`} pedidoId={l.id} data={l.data_expectativa_cliente} estagio={l.estagio}
               cancelado={!!l.cancelado_em} podeEditar={podeEditar} despacho={l} />
