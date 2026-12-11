@@ -18,6 +18,9 @@ import { VisaoCustoFrete } from "@/components/logistica/VisaoCustoFrete";
 import { CorridasLalamove } from "@/components/logistica/CorridasLalamove";
 import { AbaPermitida } from "@/components/AbaGate";
 import { ParametrosFreteFetely } from "@/components/logistica/ParametrosFreteFetely";
+import { usePerfilDe } from "@/hooks/logistica/useTransportadoraPerfil";
+import { useCorridaEntregas } from "@/hooks/logistica/useCorridaEntregas";
+import { emAndamento } from "@/lib/logistica/corridaPainel";
 import { EscopoLogistica } from "@/components/logistica/EscopoLogistica";
 import { parametrosEscopo } from "@/lib/logistica/escopo";
 import { nomeExibicao } from "@/lib/parceiros/nome";
@@ -45,7 +48,12 @@ export default function Logistica() {
   const aba = ABAS_LOGISTICA.some((a) => a.value === abaUrl) ? abaUrl : "painel";
   const { data: resumo } = useLogisticaPainel({ canal: "total" });
   const filaContagem = useListaPaginada({ relacao: "mv_logistica_fila_atencao", tamanho: 1, colunas: ["pedido_id"] });
-  const exigeAcao = resumo?.fila_atencao.exige_acao_nossa ?? 0;
+  const exigeAcaoGeral = resumo?.fila_atencao.exige_acao_nossa ?? 0;
+  // LALAMOVE-PAINEL-ENTREGAS: com escopo numa transportadora por corrida, o badge conta as entregas em andamento dela.
+  const perfilEscopo = usePerfilDe(transportadoraId);
+  const porCorrida = perfilEscopo?.modo_custo === "relatorio_corridas";
+  const corridasQ = useCorridaEntregas(transportadoraId, porCorrida);
+  const exigeAcao = porCorrida ? (corridasQ.data ?? []).filter(emAndamento).length : exigeAcaoGeral;
 
   const setParam = (mut: (p: URLSearchParams) => void) =>
     setParams((p) => { const n = new URLSearchParams(p); mut(n); return n; }, { replace: true });
@@ -83,7 +91,7 @@ export default function Logistica() {
                   <TabsTrigger key={a.value} value={a.value} className="gap-1.5 whitespace-nowrap">
                     {a.label}
                     {a.value === "entregas" && exigeAcao > 0 && (
-                      <Badge variant="destructive" className="h-4 px-1.5 text-[10px]">{exigeAcao}</Badge>
+                      <Badge variant={porCorrida ? "secondary" : "destructive"} className="h-4 px-1.5 text-[10px]">{exigeAcao}</Badge>
                     )}
                   </TabsTrigger>
                 ))}

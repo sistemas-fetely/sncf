@@ -8,6 +8,8 @@ import { ImportarRastreioDialog } from "./ImportarRastreioDialog";
 import { ImportarFretesDialog } from "./ImportarFretesDialog";
 import { ImportarCteXmlDialog } from "./ImportarCteXmlDialog";
 import { PainelRemessas } from "./PainelRemessas";
+import { PainelCorridas } from "./PainelCorridas";
+import { EntregasCorridas } from "./EntregasCorridas";
 import { CustosFaturasTransportadora, TabelasCotacaoTransportadora } from "./ConteudoPorPerfil";
 import { useUltimaSincronizacao } from "@/hooks/logistica/useUltimaSincronizacao";
 import { useSaudeIntegracao, ehFalhaAutenticacao } from "@/hooks/logistica/useSaudeIntegracao";
@@ -172,6 +174,7 @@ export function AbaTransportadora({ transportadora, aba }: { transportadora: Tra
   const { data: perfis, isLoading: carregandoPerfil } = useTransportadoraPerfis();
   const cadastrado = perfis?.[transportadora.id] ?? null;
   const perfil = cadastrado ?? { transportadora_id: transportadora.id, ...PERFIL_SEM_CADASTRO };
+  const porCorrida = perfil.modo_custo === "relatorio_corridas";
   const [abrirRastreio, setAbrirRastreio] = useState(false);
   const [abrirFatura, setAbrirFatura] = useState(false);
   const [abrirCte, setAbrirCte] = useState(false);
@@ -222,8 +225,10 @@ export function AbaTransportadora({ transportadora, aba }: { transportadora: Tra
         </div>
       </div>
 
-      {aba === "painel" && <PainelRemessas escopo={{ canal: "total", transportadoraId: transportadora.id }} mostrarPorTransportadora={false} />}
-      {aba === "entregas" && <EntregasRemessas transportadoraId={transportadora.id} />}
+      {/* LALAMOVE-PAINEL-ENTREGAS: transportadora por corrida lê as views de corrida (decisão pelo perfil). */}
+      {aba === "painel" && (porCorrida ? <PainelCorridas transportadoraId={transportadora.id} />
+        : <PainelRemessas escopo={{ canal: "total", transportadoraId: transportadora.id }} mostrarPorTransportadora={false} />)}
+      {aba === "entregas" && (porCorrida ? <EntregasCorridas transportadoraId={transportadora.id} /> : <EntregasRemessas transportadoraId={transportadora.id} />)}
       {aba === "custos" && <CustosFaturasTransportadora id={transportadora.id} nome={nome} />}
       {aba === "tabelas" && <TabelasCotacaoTransportadora id={transportadora.id} />}
 

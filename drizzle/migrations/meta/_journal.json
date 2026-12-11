@@ -2045,6 +2045,13 @@
       "when": 1796947822534,
       "tag": "0291_fn_pedido_nada_pago",
       "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1796947972767,
+      "tag": "0292_corrida_painel_entregas",
+      "breakpoints": true
     }
   ]
 }
