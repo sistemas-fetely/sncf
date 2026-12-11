@@ -2024,6 +2024,13 @@
       "when": 1796947268336,
       "tag": "0288_frete_fetely_parametros",
       "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "7",
+      "when": 1796947562328,
+      "tag": "0289_corrida_rateio_gatilho_definer",
+      "breakpoints": true
     }
   ]
 }
