@@ -2087,6 +2087,27 @@
       "when": 1796951059414,
       "tag": "0297_tiktok_aguarda_pagamento",
       "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1796951596286,
+      "tag": "0298_tiktok_corte_coleta",
+      "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1796951697302,
+      "tag": "0299_fila_cancelado_tratar_evento",
+      "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1796951804352,
+      "tag": "0300_risco_coleta_sem_cancelado_marketplace",
+      "breakpoints": true
     }
   ]
 }
