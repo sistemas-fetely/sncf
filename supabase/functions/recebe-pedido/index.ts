@@ -1115,6 +1115,8 @@ if (body.tipo === "dimensoes_produto") {
       p_premissas: body.premissas ?? null,
       p_observacao_pedido: body.observacao_pedido ?? null,
       p_observacao_cliente: body.observacao_cliente ?? null,
+      // INSTRUCAO-EXPEDICAO-TODOS-CANAIS: só manda quando veio com texto.
+      p_instrucao_expedicao: typeof body.instrucao_expedicao === "string" && body.instrucao_expedicao.trim() ? body.instrucao_expedicao.trim() : null,
     });
 
     if (error) {

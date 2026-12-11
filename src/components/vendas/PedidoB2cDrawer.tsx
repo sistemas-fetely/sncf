@@ -1,3 +1,4 @@
+import { InstrucaoExpedicaoPedido } from "@/components/pedidos/InstrucaoExpedicaoPedido";
 import { CodProduto } from "@/components/produto/CodProduto";
 import { GarantiaPedido } from "@/components/pedidos/GarantiaPedido";
 import { SeloMesmaClientePedido } from "@/components/pedidos/SeloMesmaCliente";
@@ -110,6 +111,7 @@ export function PedidoB2cDrawer({ pedido, open, onOpenChange, onTrocarCd, onMudo
           {pedido?.pedido_id && <VinculoClonePedido pedidoId={pedido.pedido_id} />}
           {pedido?.pedido_id && <GarantiaPedido pedidoId={pedido.pedido_id} />}
           {pedido?.pedido_id && <SeloMesmaClientePedido pedidoId={pedido.pedido_id} />}
+          {pedido?.pedido_id && <InstrucaoExpedicaoPedido key={`instr-${pedido.pedido_id}`} pedidoId={pedido.pedido_id} />}
           {/* Pedido */}
           <Bloco titulo="Pedido">
             <div className="rounded-md border border-border">

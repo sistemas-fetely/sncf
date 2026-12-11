@@ -224898,6 +224898,16 @@ export type Database = {
             }
             Returns: Json
           }
+      _fn_pedido_instrucao_gravar: {
+        Args: {
+          p_ator_origem: string
+          p_ator_tipo: string
+          p_operador: string
+          p_pedido_id: string
+          p_texto: string
+        }
+        Returns: Json
+      }
       _gerar_pix_provisao_core: {
         Args: { p_provisao_id: string }
         Returns: Json
@@ -230098,6 +230108,10 @@ export type Database = {
         Returns: string
       }
       fn_pedido_gera_titulo: { Args: { p_pedido_id: string }; Returns: boolean }
+      fn_pedido_instrucao_janela: {
+        Args: { p_pedido_id: string }
+        Returns: Json
+      }
       fn_pedido_irmao_cd: { Args: { p_pedido_id: string }; Returns: Json }
       fn_pedido_lastro_lote: {
         Args: { p_pedido_id?: string }
@@ -232762,6 +232776,7 @@ export type Database = {
           p_forma_solicitada: string
           p_id_externo: string
           p_inscricao_estadual?: string
+          p_instrucao_expedicao?: string
           p_isento_ie?: boolean
           p_itens_json?: Json
           p_logradouro?: string

@@ -1,3 +1,5 @@
+import { useInstrucoesLista } from "@/hooks/pedidos/useInstrucaoExpedicao";
+import { IconeObservacaoVD } from "@/components/venda-direta/ObservacoesPedidoVD";
 import { filtrosOrdemFila } from "@/lib/pedidos/filaLista";
 import { mostrarProvaOperacao } from "@/lib/pedidos/provaOperacao";
 import { AtualizacaoFila } from "@/components/pedidos/AtualizacaoFila";
@@ -742,6 +744,8 @@ export function FilaPedidosPorArea({
   const totalPaginas = Math.max(1, Math.ceil(totalLinhas / pageSize));
   const paginaAtual = Math.min(pagina, totalPaginas);
   const pageItems = data;
+  const instrucoesQ = useInstrucoesLista(pageItems.map((p) => p.id));
+  if (instrucoesQ.error) throw instrucoesQ.error;
   useEffect(() => { if (!fila.isPlaceholderData && fila.data && pagina > totalPaginas) setPagina(totalPaginas); }, [fila.isPlaceholderData, fila.data, pagina, totalPaginas]);
   useFocoAoVoltar({
     pronto: !isLoading,
@@ -990,6 +994,7 @@ export function FilaPedidosPorArea({
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <p className="text-sm font-mono font-medium text-foreground flex items-center gap-1 min-w-0">
                       <span className="truncate" title={p.id_externo}>{p.id_externo}</span>
+                      {instrucoesQ.data?.get(p.id) && <IconeObservacaoVD instrucao={instrucoesQ.data.get(p.id)} />}
                       {condicaoPendenteSet?.has(p.id) && (
                         <span title="Condição a confirmar" aria-label="Condição a confirmar" className="shrink-0">
                           <AlertTriangle className="h-3.5 w-3.5 text-warning-strong" />

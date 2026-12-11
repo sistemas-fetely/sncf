@@ -6,6 +6,8 @@ import { useRestaurarScroll } from "@/lib/navegacao/useRestaurarScroll";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useIrmaosExpedicao } from "@/hooks/pedidos/useIrmaosExpedicao";
+import { useInstrucoesLista } from "@/hooks/pedidos/useInstrucaoExpedicao";
+import { IconeObservacaoVD } from "@/components/venda-direta/ObservacoesPedidoVD";
 import { SeloMesmaCliente } from "@/components/pedidos/SeloMesmaCliente";
 import { AlertTriangle, Ban, Copy, ExternalLink, Loader2, MapPin, RotateCcw } from "lucide-react";
 import { CorrigirEnderecoXpmDialog } from "@/components/vendas/CorrigirEnderecoXpmDialog";
@@ -845,6 +847,8 @@ export default function ShopifyB2c() {
   const paginaItens = lista;
   // DESPACHAR-JUNTO: selo de pedidos da mesma cliente, lido em lote só para a página.
   const irmaosB2c = useIrmaosExpedicao(paginaItens.map((p) => p.pedido_id ?? ""));
+  const instrucoesB2c = useInstrucoesLista(paginaItens.map((p) => p.pedido_id ?? ""));
+  if (instrucoesB2c.error) throw instrucoesB2c.error;
   useEffect(() => { setMarcados(new Set()); }, [pagina, buscaEfetiva, uf, alerta, estagioParam, cdFiltro]);
 
   useFocoAoVoltar({
@@ -1140,6 +1144,9 @@ export default function ShopifyB2c() {
                               </TableCell>
                               <TableCell className="whitespace-nowrap">
                                 <span className="font-mono text-xs">{txt(p.order_name)}</span>
+                                {p.pedido_id && instrucoesB2c.data?.get(p.pedido_id) && (
+                                  <span className="ml-1 inline-flex align-middle"><IconeObservacaoVD instrucao={instrucoesB2c.data.get(p.pedido_id)} /></span>
+                                )}
                                 {p.pedido_id && irmaosB2c.data?.get(p.pedido_id) && (
                                   <div className="mt-1"><SeloMesmaCliente grupo={irmaosB2c.data.get(p.pedido_id)} /></div>
                                 )}
