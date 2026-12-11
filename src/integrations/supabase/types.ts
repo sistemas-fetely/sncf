@@ -157564,14 +157564,19 @@ export type Database = {
           custo_km: number | null
           custo_total: number | null
           custo_trocas: number | null
+          frete_cobrado_sobre_venda_pct: number | null
+          frete_sobre_venda_pct: number | null
           km_total: number | null
           margem_entregas: number | null
           mes: string | null
           pago_entregas: number | null
           pago_medio_pedido: number | null
           pedidos: number | null
+          recuperacao_pct: number | null
           resultado: number | null
+          subsidio_sobre_venda_pct: number | null
           transportadora_id: string | null
+          venda: number | null
         }
         ComputedFields: never
         Relationships: [

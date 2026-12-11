@@ -52,11 +52,12 @@ export function PainelCorridas({ transportadoraId }: { transportadoraId: string 
   }
 
   const r = resumoPeriodo(data.meses);
+  const pct = (v: number | null | undefined, casas: number) => v == null ? "—" : `${Number(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
   const veiculos = agregarVeiculos(data.veiculos, de);
   return (
     <div className="space-y-4">
       {cabecalho}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
         <Indicador titulo="Custo total" valor={brl(r.custo)} />
         <Indicador titulo="Corridas" valor={r.corridas} />
         <Indicador titulo="Km rodados" valor={km(r.km)} />
@@ -69,13 +70,19 @@ export function PainelCorridas({ transportadoraId }: { transportadoraId: string 
           <div className={cn("text-xl font-medium tabular-nums", cor(r.resultado))}>{brl(r.resultado)}</div>
           <div className="text-xs text-muted-foreground">cobrado − custo total</div>
         </div>
+        <Indicador titulo="Recuperação" valor={pct(r.recuperacaoPct, 1)} subtexto="frete cobrado ÷ pago em entregas" />
+        <Indicador titulo="Frete sobre a venda" valor={pct(r.freteSobreVendaPct, 2)} subtexto="pago em entregas ÷ venda dos pedidos" />
+        <Indicador titulo="Peso do subsídio" valor={pct(r.subsidioSobreVendaPct, 2)} subtexto={`frete cobrado = ${pct(r.freteCobradoSobreVendaPct, 2)} da venda`} />
       </div>
+      {r.aClassificar > 0 && (
+        <p className="text-xs text-muted-foreground">{r.aClassificar} corridas ({brl(r.custoAClassificar)}) ainda sem pedido ficam fora dos percentuais</p>
+      )}
 
       <section className="space-y-2">
         <h4 className="text-sm font-medium">Mês a mês</h4>
         <div className="overflow-x-auto rounded-lg border bg-card"><Table className="text-xs">
           <TableHeader><TableRow>
-            {["Mês", "Corridas", "Km", "Custo/km", "Pedidos", "Cobrado", "Pago em entregas", "Margem das entregas", "Trocas/reenvios", "Internas", "A classificar", "Resultado"].map((h, i) =>
+            {["Mês", "Corridas", "Km", "Custo/km", "Pedidos", "Cobrado", "Pago em entregas", "Margem das entregas", "Recuperação", "Frete/venda", "Trocas/reenvios", "Internas", "A classificar", "Resultado"].map((h, i) =>
               <TableHead key={h} className={cn(i > 0 && "text-right")}>{h}</TableHead>)}
           </TableRow></TableHeader>
           <TableBody>{data.meses.map((m) => (
@@ -88,6 +95,8 @@ export function PainelCorridas({ transportadoraId }: { transportadoraId: string 
               <TableCell className="text-right tabular-nums">{brl(m.cobrado)}</TableCell>
               <TableCell className="text-right tabular-nums">{brl(m.pago_entregas)}</TableCell>
               <TableCell className={cn("text-right tabular-nums", cor(Number(m.margem_entregas)))}>{brl(m.margem_entregas)}</TableCell>
+              <TableCell className="text-right tabular-nums">{pct(m.recuperacao_pct, 1)}</TableCell>
+              <TableCell className="text-right tabular-nums">{pct(m.frete_sobre_venda_pct, 2)}</TableCell>
               <TableCell className="text-right tabular-nums">{brl(m.custo_trocas)}</TableCell>
               <TableCell className="text-right tabular-nums">{brl(m.custo_internas)}</TableCell>
               <TableCell className="text-right tabular-nums">{m.corridas_a_classificar > 0

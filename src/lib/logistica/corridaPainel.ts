@@ -5,6 +5,8 @@ export interface MesCorrida {
   mes: string; corridas: number; km_total: number | null; custo_total: number | null; pedidos: number;
   cobrado: number; pago_entregas: number; margem_entregas: number; custo_trocas: number; custo_internas: number;
   corridas_a_classificar: number; custo_a_classificar: number; resultado: number;
+  venda?: number | null; recuperacao_pct?: number | null; frete_sobre_venda_pct?: number | null;
+  frete_cobrado_sobre_venda_pct?: number | null; subsidio_sobre_venda_pct?: number | null;
 }
 export interface VeiculoMes { mes: string | null; veiculo: string | null; corridas: number | null; km_total: number | null; custo_total: number | null }
 export interface EntregaCorrida {
@@ -29,13 +31,19 @@ export function resumoPeriodo(meses: MesCorrida[]) {
   const s = meses.reduce((t, r) => ({
     custo: t.custo + n(r.custo_total), corridas: t.corridas + n(r.corridas), km: t.km + n(r.km_total),
     pedidos: t.pedidos + n(r.pedidos), cobrado: t.cobrado + n(r.cobrado), pago: t.pago + n(r.pago_entregas),
-  }), { custo: 0, corridas: 0, km: 0, pedidos: 0, cobrado: 0, pago: 0 });
+    venda: t.venda + n(r.venda), aClassificar: t.aClassificar + n(r.corridas_a_classificar), custoAClassificar: t.custoAClassificar + n(r.custo_a_classificar),
+  }), { custo: 0, corridas: 0, km: 0, pedidos: 0, cobrado: 0, pago: 0, venda: 0, aClassificar: 0, custoAClassificar: 0 });
   return {
     ...s,
     custoKm: s.km > 0 ? s.custo / s.km : null,
     pagoMedio: s.pedidos > 0 ? s.pago / s.pedidos : null,
     cobradoMedio: s.pedidos > 0 ? s.cobrado / s.pedidos : null,
     resultado: s.cobrado - s.custo,
+    // Percentuais do período saem das SOMAS dos meses, nunca da média dos percentuais; só entregas.
+    recuperacaoPct: s.pago > 0 ? (100 * s.cobrado) / s.pago : null,
+    freteSobreVendaPct: s.venda > 0 ? (100 * s.pago) / s.venda : null,
+    freteCobradoSobreVendaPct: s.venda > 0 ? (100 * s.cobrado) / s.venda : null,
+    subsidioSobreVendaPct: s.venda > 0 ? (100 * (s.pago - s.cobrado)) / s.venda : null,
   };
 }
 

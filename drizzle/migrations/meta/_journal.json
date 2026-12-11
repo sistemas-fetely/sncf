@@ -2066,6 +2066,13 @@
       "when": 1796949411442,
       "tag": "0294_tiktok_ts_fuso",
       "breakpoints": true
+    },
+    {
+      "idx": 295,
+      "version": "7",
+      "when": 1796950293522,
+      "tag": "0295_corrida_painel_recuperacao",
+      "breakpoints": true
     }
   ]
 }

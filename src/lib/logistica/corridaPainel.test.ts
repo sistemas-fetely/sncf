@@ -28,3 +28,24 @@ describe("corridaPainel", () => {
     expect(totaisEntregues([ent({ cobrado: 20, pago_entrega: 35, diferenca: -15 }), ent({ cobrado: 0, pago_troca: 10, diferenca: -10 })])).toEqual({ cobrado: 20, pago: 35, troca: 10, diferenca: -25 });
   });
 });
+
+describe("percentuais do período pelas somas", () => {
+  it("bate com os meses reais de out-dez/2026", () => {
+    const base = { corridas: 0, km_total: 0, custo_total: 0, pedidos: 0, margem_entregas: 0, custo_trocas: 0, custo_internas: 0, corridas_a_classificar: 0, custo_a_classificar: 0, resultado: 0 };
+    const r = resumoPeriodo([
+      { ...base, mes: "2026-10-01", cobrado: 9.94, pago_entregas: 103.64, venda: 931.87, recuperacao_pct: 9.6 },
+      { ...base, mes: "2026-11-01", cobrado: 254.98, pago_entregas: 503.02, venda: 3173.45, recuperacao_pct: 50.7, corridas_a_classificar: 2, custo_a_classificar: 40 },
+      { ...base, mes: "2026-12-01", cobrado: 89.41, pago_entregas: 136.24, venda: 1758.44, recuperacao_pct: 65.6 },
+    ]);
+    expect(r.venda).toBeCloseTo(5863.76, 2);
+    expect(r.recuperacaoPct!.toFixed(1)).toBe("47.7");
+    expect(r.freteSobreVendaPct!.toFixed(2)).toBe("12.67");
+    expect(r.subsidioSobreVendaPct!.toFixed(2)).toBe("6.63");
+    expect(r.aClassificar).toBe(2);
+  });
+  it("sem venda nem pago, percentuais nulos", () => {
+    const r = resumoPeriodo([]);
+    expect(r.recuperacaoPct).toBeNull();
+    expect(r.freteSobreVendaPct).toBeNull();
+  });
+});
