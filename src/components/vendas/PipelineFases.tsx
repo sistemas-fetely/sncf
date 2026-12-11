@@ -16,13 +16,15 @@ export interface FasePipeline {
   alertaSemCd?: number;
 }
 const fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-export function PipelineFases({ fases, estagioAtivo, onClickEstagio, onLimparFiltro, carregando, erro }: {
+export function PipelineFases({ fases, estagioAtivo, onClickEstagio, onLimparFiltro, carregando, erro, compactarVazias = false }: {
   fases: FasePipeline[];
   estagioAtivo?: string | null;
   onClickEstagio?: (estagio: string) => void;
   onLimparFiltro?: () => void;
   carregando?: boolean;
   erro?: string | null;
+  /** B2C-TELA-ENXUTA: fase com 0 vira um chip pequeno e apagado, sem o peso de um card. */
+  compactarVazias?: boolean;
 }) {
   if (erro) {
     return (
@@ -67,6 +69,20 @@ export function PipelineFases({ fases, estagioAtivo, onClickEstagio, onLimparFil
         const isAtivo = estagioAtivo === f.codigo;
         const desvio = !!f.eh_desvio;
         const semCd = (f.alertaSemCd ?? 0) > 0;
+        if (compactarVazias && qtd === 0 && !isAtivo && !desvio) {
+          return (
+            <button
+              key={f.codigo}
+              type="button"
+              onClick={() => onClickEstagio?.(f.codigo)}
+              title={`${f.rotulo ?? f.codigo}: nenhum pedido`}
+              className="flex max-w-[96px] shrink-0 flex-col items-center justify-center rounded-md border border-dashed border-border px-2 py-1 text-muted-foreground opacity-60 transition-opacity hover:opacity-100"
+            >
+              <span className="max-w-full truncate text-[10px] uppercase tracking-wide">{f.rotulo ?? f.codigo}</span>
+              <span className="text-xs tabular-nums">0</span>
+            </button>
+          );
+        }
         return (
           <button
             key={f.codigo}

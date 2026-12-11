@@ -38,6 +38,8 @@ import { CdCoberturaTag } from "@/components/estoque/CdCoberturaTag";
 import { cn } from "@/lib/utils";
 import { divergeDaSugestao, trocaCdValida } from "@/lib/b2c-cd";
 import { BotaoTrocaCd } from "@/components/pedidos/BotaoTrocaCd";
+import { ToggleVisaoLista } from "@/components/pedidos/ToggleVisaoLista";
+import { ESTAGIOS_HISTORICO, lerVisaoLista, linhaSituacao } from "@/lib/pedidos/listaEnxuta";
 import { AvisoPosDescidaTrocaCd } from "@/components/pedidos/TrocaCdAvisos";
 import { useTrocaCdEstado } from "@/components/pedidos/useTrocaCdEstado";
 import { mensagemResultadoTrocaCd, type ResultadoTrocaCd } from "@/lib/pedidos/trocaCd";
@@ -47,7 +49,7 @@ import { EncerrarCasoB2c } from "@/components/vendas/EncerrarCasoB2c";
 import { ExportarB2cButton } from "@/components/vendas/ExportarB2cButton";
 import { DashB2c } from "@/components/vendas/DashB2c";
 import { CabecalhoOrdenavel, LINHA_CABECALHO_COLADO, type DirecaoOrdenacao } from "@/components/tabela/CabecalhoOrdenavel";
-import { RodapePaginacao, lerTamanhoPaginaSalvo, type PageSizeOption } from "@/components/tabela/RodapePaginacao";
+import { RodapePaginacao, type PageSizeOption } from "@/components/tabela/RodapePaginacao";
 import {
   usePedidosB2c, usePedidoAlertaDim, useCentrosB2c, desfazerEscolhaCd, useSincStatusBling,
   useSinalB2c, sinalMudou, reprocessarFilaB2c,
@@ -308,7 +310,7 @@ export default function ShopifyB2c() {
 
   // TELA-LEMBRA-ONDE-EU-ESTAVA: filtros, ordem e página vivem na URL.
   const [estadoTela, setEstadoTela] = useEstadoTela(
-    { busca: "", uf: "todas", alerta: "todos", cd: "todos", ordem: "", pagina: 1 },
+    { busca: "", uf: "todas", alerta: "todos", cd: "todos", ordem: "", pagina: 1, visao: "andamento" },
     { replaceKeys: ["busca"] },
   );
   const { busca, uf, alerta, cd: cdFiltro, pagina } = estadoTela;
@@ -368,10 +370,14 @@ export default function ShopifyB2c() {
     return () => ro.disconnect();
   }, [abaEfetiva]);
 
-  const [tamanhoPagina, setTamanhoPagina] = useState(() => lerTamanhoPaginaSalvo(CHAVE_PAGINA_B2C));
+  const [tamanhoPagina, setTamanhoPagina] = useState<PageSizeOption>(50);
+  const visao = lerVisaoLista(estadoTela.visao);
   const buscaEfetiva = useDebounceValor(busca);
   const filtrosLista: FiltroLista[] = [];
-  if (!buscaEfetiva.trim() && estagioParam !== "cancelado") filtrosLista.push({ c: "estagio", op: "nin", v: ["cancelado", "aguardando_pagamento"] });
+  // B2C-TELA-ENXUTA: abre em "Em andamento"; Histórico = entregue/encerrado/cancelado. Busca livre e estágio escolhido indexam tudo.
+  if (!buscaEfetiva.trim() && !estagioParam) filtrosLista.push(visao === "historico"
+    ? { c: "estagio", op: "in", v: [...ESTAGIOS_HISTORICO] }
+    : { c: "estagio", op: "nin", v: [...ESTAGIOS_HISTORICO, "aguardando_pagamento"] });
   if (estagioParam) filtrosLista.push({ c: "estagio", op: "eq", v: estagioParam });
   if (uf !== "todas") filtrosLista.push({ c: "shipping_province", op: "eq", v: uf });
   if (alerta !== "todos") filtrosLista.push({ c: "alerta", op: "eq", v: alerta });
@@ -776,6 +782,14 @@ export default function ShopifyB2c() {
     return Object.fromEntries((pipelineQ.data?.facetas.estagio ?? []).map(f => [String(f.valor ?? ""), { qtd: f.contagem, valor: valores.get(String(f.valor ?? "")) ?? 0, alerta: Math.max(0, (alertas.get(String(f.valor ?? "")) ?? 0) - (suprimidos.get(String(f.valor ?? "")) ?? 0)) }])) as Record<string, ContagemEstagio>;
   }, [cdFiltro, pipelineQ.data]);
   const alertaSemCd = numeroAgregado(pipelineQ.data?.agregados, "semCd");
+  const contagemVisao = useMemo(() => {
+    if (!pipelineQ.data) return { andamento: null, historico: null };
+    let andamento = 0, historico = 0;
+    for (const f of pipelineQ.data.facetas.estagio ?? []) {
+      if ((ESTAGIOS_HISTORICO as readonly string[]).includes(String(f.valor ?? ""))) historico += f.contagem; else andamento += f.contagem;
+    }
+    return { andamento, historico };
+  }, [pipelineQ.data]);
 
   /**
    * Devolve os pedidos travados para `pendente` via fn_fila_b2c_reprocessar.
@@ -905,15 +919,24 @@ export default function ShopifyB2c() {
             ref={pipelineRef}
             className="sticky top-16 z-20 -mx-6 space-y-2 border-b border-border bg-background px-6 py-2"
           >
-            <ToggleCdB2c centros={centros} valor={cdFiltro} onChange={setCdFiltro} />
-            <PipelineB2c
+            <div className="flex flex-wrap items-center gap-3">
+              <ToggleVisaoLista valor={visao} onChange={(v) => {
+                const next = new URLSearchParams(searchParams);
+                if (v === "andamento") next.delete("visao"); else next.set("visao", v);
+                next.delete("estagio"); next.delete("pagina");
+                setSearchParams(next);
+              }} andamento={contagemVisao.andamento} historico={contagemVisao.historico} />
+              <ToggleCdB2c centros={centros} valor={cdFiltro} onChange={setCdFiltro} />
+            </div>
+            {visao === "andamento" && <PipelineB2c
+              ocultarEstagios={ESTAGIOS_HISTORICO}
               estagioAtivo={estagioParam}
               onClickEstagio={(e) => setEstagio(e)}
               onLimparFiltro={() => setEstagio(null)}
               reducaoAlerta={reducaoAlerta}
               contagens={contagensPorEstagio}
               alertaSemCd={alertaSemCd}
-            />
+            />}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -929,7 +952,7 @@ export default function ShopifyB2c() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="todos">Estágio: todos</SelectItem>
-                {gruposAgregado(resumoQ.data?.agregados, "estagios").filter(g => g.estagio).map(g => (
+                {gruposAgregado(resumoQ.data?.agregados, "estagios").filter(g => g.estagio).sort((a, b) => String(a.estagio_rotulo ?? a.estagio).localeCompare(String(b.estagio_rotulo ?? b.estagio), "pt-BR")).map(g => (
                   <SelectItem key={String(g.estagio)} value={String(g.estagio)}>
                     {String(g.estagio_rotulo ?? g.estagio)}
                   </SelectItem>
@@ -955,7 +978,7 @@ export default function ShopifyB2c() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="todos">Alerta: todos</SelectItem>
-                {alertas.map((a) => (
+                {[...alertas].sort((a, b) => rotuloDoAlerta(a).localeCompare(rotuloDoAlerta(b), "pt-BR")).map((a) => (
                   <SelectItem key={a} value={a}>
                     {rotuloDoAlerta(a)}
                   </SelectItem>
@@ -1036,7 +1059,7 @@ export default function ShopifyB2c() {
           )}
 
           {!isError && (
-            <Card>
+            <Card className="border-border bg-card shadow-sm">
               <CardContent className="p-0">
                 {/* SENTINELA-B2C: contêiner de altura ZERO e sticky — a pílula flutua
                     sobre o canto da tabela sem empurrar filtros nem linhas. */}
@@ -1061,7 +1084,11 @@ export default function ShopifyB2c() {
                   )}
                 </div>
                 <TooltipProvider>
-                    <Table containerClassName="overflow-visible">
+                    <Table containerClassName="overflow-visible" className="table-fixed [&_td]:px-2 [&_td]:py-1.5 [&_th]:px-2 [&_th]:text-xs">
+                      <colgroup>
+                        <col style={{ width: 32 }} /><col style={{ width: "9%" }} /><col style={{ width: "10%" }} /><col style={{ width: "10%" }} />
+                        <col /><col style={{ width: "7%" }} /><col style={{ width: "8%" }} /><col style={{ width: "26%" }} /><col style={{ width: 120 }} />
+                      </colgroup>
                       <TableHeader>
                         <TableRow className={LINHA_CABECALHO_COLADO}>
                           <TableHead className="w-8">
@@ -1087,30 +1114,25 @@ export default function ShopifyB2c() {
                             )}
                           </TableHead>
                           <CabecalhoOrdenavel rotulo="Pedido" dir={ordenacao?.coluna === "pedido" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("pedido")} />
-                          <CabecalhoOrdenavel rotulo="Bling" dir={ordenacao?.coluna === "bling" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("bling")} />
+                          <CabecalhoOrdenavel rotulo="Bling / NF" dir={ordenacao?.coluna === "bling" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("bling")} />
                           <CabecalhoOrdenavel rotulo="Data / Idade" dir={ordenacao?.coluna === "data" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("data")} />
                           <CabecalhoOrdenavel rotulo="Cliente" dir={ordenacao?.coluna === "cliente" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("cliente")} />
                           <CabecalhoOrdenavel rotulo="CD" dir={ordenacao?.coluna === "cd" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("cd")} />
                           <CabecalhoOrdenavel rotulo="Valor" className="text-right" alinharDireita dir={ordenacao?.coluna === "valor" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("valor")} />
-                          <CabecalhoOrdenavel rotulo="Estágio" dir={ordenacao?.coluna === "estagio" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("estagio")} />
-                          <CabecalhoOrdenavel rotulo="Dono" dir={ordenacao?.coluna === "dono" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("dono")} />
-                          <CabecalhoOrdenavel rotulo="Próxima ação" dir={ordenacao?.coluna === "proxima_acao" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("proxima_acao")} />
-                          <CabecalhoOrdenavel rotulo="Financeiro" dir={ordenacao?.coluna === "financeiro" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("financeiro")} />
-                          <CabecalhoOrdenavel rotulo="Rastreio" dir={ordenacao?.coluna === "rastreio" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("rastreio")} />
-                          <TableHead className="w-8" />
-                          <TableHead className="w-8" />
+                          <CabecalhoOrdenavel rotulo="Situação" dir={ordenacao?.coluna === "estagio" ? ordenacao.dir : null} onOrdenar={() => ordenarPor("estagio")} />
+                          <TableHead className="text-right">Ações</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {isLoading ? (
                           <TableRow>
-                            <TableCell colSpan={14} className="py-8 text-center">
+                            <TableCell colSpan={9} className="py-8 text-center">
                               <Skeleton className="mx-auto h-4 w-32" />
                             </TableCell>
                           </TableRow>
                         ) : filtrados.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={14} className="py-8 text-center text-muted-foreground">
+                            <TableCell colSpan={9} className="py-8 text-center text-muted-foreground">
                               Nenhum pedido nesta seleção.
                             </TableCell>
                           </TableRow>
@@ -1142,13 +1164,13 @@ export default function ShopifyB2c() {
                                   />
                                 )}
                               </TableCell>
-                              <TableCell className="whitespace-nowrap">
+                              <TableCell className="truncate">
                                 <span className="font-mono text-xs">{txt(p.order_name)}</span>
                                 {p.pedido_id && instrucoesB2c.data?.get(p.pedido_id) && (
                                   <span className="ml-1 inline-flex align-middle"><IconeObservacaoVD instrucao={instrucoesB2c.data.get(p.pedido_id)} /></span>
                                 )}
                                 {p.pedido_id && irmaosB2c.data?.get(p.pedido_id) && (
-                                  <div className="mt-1"><SeloMesmaCliente grupo={irmaosB2c.data.get(p.pedido_id)} /></div>
+                                  <span className="ml-1 inline-flex align-middle"><SeloMesmaCliente grupo={irmaosB2c.data.get(p.pedido_id)} /></span>
                                 )}
                                 {p.alerta && !alertaSuprimidoPorFila(p) && (
                                   <div className="mt-1">
@@ -1330,14 +1352,26 @@ export default function ShopifyB2c() {
                                 <CelulaCdEfetivo pedido={p} />
                               </TableCell>
                               <TableCell className="whitespace-nowrap text-right text-xs tabular-nums">
+                                {/* Financeiro: só aparece quando há problema real. */}
+                                {p.coerencia_status === "divergente" && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <span className="inline-flex text-warning">
+                                        <AlertTriangle className="h-3.5 w-3.5" />
+                                      </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent>Itens não batem com o total do pedido</TooltipContent>
+                                  </Tooltip>
+                                )}
                                 <Tooltip>
                                   <TooltipTrigger asChild>
-                                    <span>{formatBRL(p.total)}</span>
+                                    <span className="ml-1">{formatBRL(p.total)}</span>
                                   </TooltipTrigger>
                                   <TooltipContent>Frete: {formatBRL(p.shipping_cost)}</TooltipContent>
                                 </Tooltip>
                               </TableCell>
-                              <TableCell className="whitespace-nowrap">
+                              <TableCell className="text-xs">
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                                 {(() => {
                                   const selo = (
                                     <Selo estado={p.estagio === "cancelado" ? "destructive" : p.eh_final ? "success" : "info"}>
@@ -1389,11 +1423,6 @@ export default function ShopifyB2c() {
                                     selo
                                   );
                                 })()}
-                              </TableCell>
-                              <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                                {txt(p.area_responsavel)}
-                              </TableCell>
-                              <TableCell className="min-w-[260px] text-xs">
                                 {(() => {
                                   if (p.fila_status === "aguardando_destino") {
                                     return (
@@ -1410,7 +1439,7 @@ export default function ShopifyB2c() {
                                     return (
                                       <Tooltip>
                                         <TooltipTrigger asChild>
-                                          <span className="line-clamp-2 cursor-help text-destructive">
+                                          <span className="block truncate cursor-help text-destructive">
                                             {truncarErro(p.fila_ultimo_erro)}
                                           </span>
                                         </TooltipTrigger>
@@ -1422,25 +1451,16 @@ export default function ShopifyB2c() {
                                   }
                                   if (p.fila_status === "pausado") {
                                     return (
-                                      <span className="line-clamp-2 text-muted-foreground">
+                                      <span className="block truncate text-muted-foreground">
                                         {proximaAcaoExibida(p)}
                                       </span>
                                     );
                                   }
-                                  return (
-                                    <span className="line-clamp-2">
-                                      {txt(proximaAcaoExibida(p))}
-                                    </span>
-                                  );
+                                  const linha = linhaSituacao(p.estagio_rotulo, proximaAcaoExibida(p));
+                                  return linha ? (
+                                    <span className="min-w-0 max-w-full truncate text-muted-foreground" title={linha}>{linha}</span>
+                                  ) : null;
                                 })()}
-                                {p.pedido_id && (
-                                  <BotaoTrocaCd
-                                    pedidoId={p.pedido_id}
-                                    className="mt-1 h-7 px-2 text-xs"
-                                    disabled={gravandoCd || trocandoCd}
-                                    onTrocar={() => { setNovoCd(""); setMotivoTrocaCd(""); setTrocaCd(p); }}
-                                  />
-                                )}
                                 {p.bloqueio_motivo && !alertaSuprimidoPorFila(p) && (
                                   (() => {
                                     const partes = p.bloqueio_motivo
@@ -1449,7 +1469,7 @@ export default function ShopifyB2c() {
                                       .filter(Boolean);
                                     if (partes.length > 1) {
                                       return (
-                                        <ul className="mt-1 list-disc list-inside text-xs text-destructive">
+                                        <ul className="list-disc list-inside text-xs text-destructive">
                                           {partes.map((parte, idx) => (
                                             <li key={idx}>{parte}</li>
                                           ))}
@@ -1457,18 +1477,10 @@ export default function ShopifyB2c() {
                                       );
                                     }
                                     return (
-                                      <p className="mt-1 text-xs text-destructive">{partes[0]}</p>
+                                      <p className="truncate text-xs text-destructive" title={partes[0]}>{partes[0]}</p>
                                     );
                                   })()
                                 )}
-                              </TableCell>
-                              <TableCell className="whitespace-nowrap">
-                                <div className="flex items-center gap-1">
-                                  <Selo estado={p.tem_nf ? "success" : "muted"}>NF</Selo>
-                                  <Selo estado={p.tem_recebimento ? "success" : "muted"}>MP</Selo>
-                                </div>
-                              </TableCell>
-                              <TableCell className="whitespace-nowrap">
                                 {(() => {
                                   const selo = seloRastreio(p);
                                   const codigo = p.tracking_number ? (
@@ -1498,10 +1510,8 @@ export default function ShopifyB2c() {
                                         </a>
                                       )}
                                     </div>
-                                  ) : (
-                                    <span className="text-xs text-muted-foreground">—</span>
-                                  );
-                                  if (!selo) return codigo;
+                                  ) : null;
+                                  if (!selo || !codigo) return codigo;
                                   // CONFIRMACAO-DUPLA-DE-ENTREGA (30/09/2026): o
                                   // chip ganha tooltip com o último evento dos
                                   // Correios e a fonte que confirmou a entrega;
@@ -1521,12 +1531,12 @@ export default function ShopifyB2c() {
                                       ? `Entrega confirmada por ${fonteEntrega} em ${fmtDataHora(p.rastreio_confirmado_em)}`
                                       : null,
                                   ].filter((l): l is string => !!l);
-                                  const chip = <Selo estado={selo.estado}>{selo.rotulo}</Selo>;
+                                  const chip = linhaSituacao(p.estagio_rotulo, selo.rotulo) ? <Selo estado={selo.estado}>{selo.rotulo}</Selo> : null;
                                   return (
-                                    <div className="space-y-1">
+                                    <div className="flex flex-wrap items-center gap-x-2">
                                       {codigo}
                                       <div className="flex items-center gap-1.5">
-                                        {tooltipLinhas.length > 0 ? (
+                                        {chip && tooltipLinhas.length > 0 ? (
                                           <Tooltip>
                                             <TooltipTrigger asChild>
                                               <span className="inline-flex">{chip}</span>
@@ -1566,9 +1576,18 @@ export default function ShopifyB2c() {
                                     </div>
                                   );
                                 })()}
+                                </div>
                               </TableCell>
-                              <TableCell className="w-8" onClick={(e) => e.stopPropagation()}>
-                                <div className="flex items-center gap-0.5">
+                              <TableCell onClick={(e) => e.stopPropagation()}>
+                                <div className="flex flex-wrap items-center justify-end gap-0.5">
+                                {p.pedido_id && (
+                                  <BotaoTrocaCd
+                                    variante="icone"
+                                    pedidoId={p.pedido_id}
+                                    disabled={gravandoCd || trocandoCd}
+                                    onTrocar={() => { setNovoCd(""); setMotivoTrocaCd(""); setTrocaCd(p); }}
+                                  />
+                                )}
                                 <EncerrarCasoB2c pedido={p} />
                                 {temNivel(4) && p.pedido_id && (
                                   <Tooltip>
@@ -1617,18 +1636,6 @@ export default function ShopifyB2c() {
                                    </Tooltip>
                                 )}
                                 </div>
-                              </TableCell>
-                              <TableCell className="w-8">
-                                {p.coerencia_status === "divergente" && (
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <span className="inline-flex text-warning">
-                                        <AlertTriangle className="h-3.5 w-3.5" />
-                                      </span>
-                                    </TooltipTrigger>
-                                    <TooltipContent>Itens não batem com o total do pedido</TooltipContent>
-                                  </Tooltip>
-                                )}
                               </TableCell>
                             </TableRow>
                           ))

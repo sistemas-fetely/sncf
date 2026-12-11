@@ -34,6 +34,8 @@ interface Props {
   contagens?: Record<string, ContagemEstagio> | null;
   /** Pedidos parados em Recebido há mais de 2h sem CD escolhido. */
   alertaSemCd?: number;
+  /** B2C-TELA-ENXUTA: estágios de histórico ficam fora dos cards. */
+  ocultarEstagios?: readonly string[];
 }
 
 export function PipelineB2c({
@@ -43,11 +45,12 @@ export function PipelineB2c({
   reducaoAlerta,
   contagens,
   alertaSemCd = 0,
+  ocultarEstagios = [],
 }: Props) {
   const { data, isLoading, isError, error } = usePipelineB2c();
 
   return <PipelineFases
-    fases={(data ?? []).filter(f => f.visivel_no_pipeline).map(f => {
+    fases={(data ?? []).filter(f => f.visivel_no_pipeline && !ocultarEstagios.includes(f.estagio)).map(f => {
       const c = contagens ? contagens[f.estagio] ?? { qtd: 0, valor: 0, alerta: 0 } : undefined;
       return {
         codigo: f.estagio,
@@ -65,6 +68,7 @@ export function PipelineB2c({
     onClickEstagio={onClickEstagio}
     onLimparFiltro={onLimparFiltro}
     carregando={isLoading}
+    compactarVazias
     erro={isError ? `Erro ao carregar o pipeline do B2C: ${(error as Error)?.message ?? "erro desconhecido"}` : null}
   />;
 }

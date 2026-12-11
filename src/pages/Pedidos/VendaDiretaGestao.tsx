@@ -28,7 +28,7 @@ import { useEstadoTela, useFocoAoVoltar, useRestaurarScroll, abrirDetalhe } from
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { abrirImpressaoVD } from "@/components/venda-direta/ImpressaoPedidoVD";
 import {
-  AlertTriangle, Ban, CheckCircle2, Copy, Link2, ExternalLink, List, PackageCheck, Plus, QrCode,
+  AlertTriangle, Ban, MoreHorizontal, Copy, Link2, ExternalLink, List, PackageCheck, Plus, QrCode,
   Pencil, Printer, RefreshCw, RotateCcw, Settings, Truck, Wallet, Paperclip, type LucideIcon, } from "lucide-react";
 import { AvisarClienteButton, ConfiguracoesVDDialog } from "@/components/venda-direta/MensagensVendaDireta";
 import {
@@ -76,6 +76,9 @@ import { GavetaPedidoVD, useProdutosPorSku } from "@/components/venda-direta/Gav
 import { BotaoClonarVD } from "@/components/venda-direta/ClonePedidoVD";
 import { TrocarCdVDDialog } from "@/components/venda-direta/TrocarCdVDDialog";
 import { BotaoTrocaCd, motivoInicialTrocaCd } from "@/components/pedidos/BotaoTrocaCd";
+import { ToggleVisaoLista } from "@/components/pedidos/ToggleVisaoLista";
+import { ehEstagioHistorico, lerVisaoLista, linhaSituacao } from "@/lib/pedidos/listaEnxuta";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DEVOLUCAO_ATIVA, QK_VD_DEVOLUCOES, useDevolucoesVD } from "@/components/venda-direta/DevolucaoVendaDireta";
 
 // `situacao` segue alimentando só as AÇÕES; exibição (fase/etapa/rótulo/quem age) vem da view + dimensões.
@@ -179,7 +182,8 @@ export default function VendaDiretaGestao() {
   const devolucaoPorPedido = useMemo(() => new Map((devolucoesQ.data ?? []).map((d) => [d.pedido_id, d])), [devolucoesQ.data]);
   useEffect(() => { if (devolucoesQ.error) toast.error(rawMessage(devolucoesQ.error)); }, [devolucoesQ.error]);
   // TELA-LEMBRA-ONDE-EU-ESTAVA: filtros de lista vivem na URL.
-  const [nav, setNav] = useEstadoTela({ filtro: "", cd: "todos", vendedora: "todas", pagamento: "todos", ordem: "", busca: "", pagina: 1 });
+  const [nav, setNav] = useEstadoTela({ filtro: "", cd: "todos", vendedora: "todas", pagamento: "todos", ordem: "", busca: "", pagina: 1, visao: "" });
+  const visao = lerVisaoLista(nav.visao);
   const filtro = useMemo(() => lerFiltroVD(nav.filtro), [nav.filtro]);
   const setFiltro = (f: FiltroVD | null) => setNav({ filtro: f ? `${f.tipo}:${f.codigo}` : "", pagina: 1 });
   const ordenacao = useMemo(() => lerOrdemGestaoVD(nav.ordem), [nav.ordem]);
@@ -206,7 +210,7 @@ export default function VendaDiretaGestao() {
   const setBusca = (v: string) => setNav({ busca: v });
   const pagina = nav.pagina;
   const setPagina = (v: number) => setNav({ pagina: v });
-  const [tamanho, setTamanho] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [tamanho, setTamanho] = useState<number>(50);
   const [confManual, setConfManual] = useState<Linha | null>(null);
   const [retirada, setRetirada] = useState<Linha | null>(null);
   const [entrega, setEntrega] = useState<Linha | null>(null);
@@ -293,12 +297,19 @@ export default function VendaDiretaGestao() {
   const centrosPorPedido = useMemo(() => cdPedidoQ.data?.porPedido ?? new Map<string, string>(), [cdPedidoQ.data]);
   const visiveis = useMemo(() => recentesGestaoVD(q.data ?? []), [q.data]);
   const baseCd = useMemo(() => porCdGestaoVD(visiveis, nav.cd, centrosPorPedido), [visiveis, nav.cd, centrosPorPedido]);
-  const fases = useMemo(() => fasesGestaoVD(dimQ.data?.fases ?? [], baseCd).map((f) => {
+  const fasesHistorico = useMemo(() => new Set((dimQ.data?.fases ?? []).filter((f) => ehEstagioHistorico(f.codigo, f.terminal)).map((f) => f.codigo)), [dimQ.data]);
+  const fasesTodas = useMemo(() => fasesGestaoVD(dimQ.data?.fases ?? [], baseCd).map((f) => {
     const Icon = iconeFase(f.icone);
     return { ...f, icone: <Icon className="h-4 w-4" />, eh_desvio: f.fora_do_fluxo };
   }), [dimQ.data, baseCd]);
+  // B2C-TELA-ENXUTA: cards só das fases em andamento; Entregue/Encerrado/Cancelado viram o Histórico.
+  const fases = useMemo(() => fasesTodas.filter((f) => !fasesHistorico.has(f.codigo)), [fasesTodas, fasesHistorico]);
+  const contagemVisao = useMemo(() => ({
+    andamento: fasesTodas.filter((f) => !fasesHistorico.has(f.codigo)).reduce((n, f) => n + f.qtd, 0),
+    historico: fasesTodas.filter((f) => fasesHistorico.has(f.codigo)).reduce((n, f) => n + f.qtd, 0),
+  }), [fasesTodas, fasesHistorico]);
   const devolvidos = useMemo(() => new Set((devolucoesQ.data ?? []).filter((d) => d.status === "concluida").map((d) => d.pedido_id)), [devolucoesQ.data]);
-  const linhas = useMemo(() => ordenarGestaoVD(filtrarGestaoVD(baseCd, { busca, filtro, vendedora: nav.vendedora, pagamento: nav.pagamento }, devolvidos), ordenacao, centrosPorPedido, devolvidos), [baseCd, busca, filtro, nav.vendedora, nav.pagamento, devolvidos, ordenacao, centrosPorPedido]);
+  const linhas = useMemo(() => ordenarGestaoVD(filtrarGestaoVD(baseCd, { busca, filtro, vendedora: nav.vendedora, pagamento: nav.pagamento, visao, fasesHistorico }, devolvidos), ordenacao, centrosPorPedido, devolvidos), [baseCd, busca, filtro, nav.vendedora, nav.pagamento, visao, fasesHistorico, devolvidos, ordenacao, centrosPorPedido]);
   const vendedoras = useMemo(() => [...new Map((q.data ?? []).flatMap((l) => l.vendedor_id && l.vendedor_nome ? [[l.vendedor_id, l.vendedor_nome] as const] : [])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR")), [q.data]);
   const fasesAlfabeticas = useMemo(() => [...(dimQ.data?.fases ?? [])].sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR")), [dimQ.data]);
   const andamento = baseCd.filter((l) => l.fase !== "cancelado" && l.fase !== "entregue");
@@ -307,7 +318,7 @@ export default function VendaDiretaGestao() {
   useEffect(() => {
     if (primeiraRender.current) { primeiraRender.current = false; return; }
     setPagina(1);
-  }, [nav.filtro, busca, nav.cd, nav.vendedora, nav.pagamento]);
+  }, [nav.filtro, busca, nav.cd, nav.vendedora, nav.pagamento, nav.visao]);
   const pag = linhas.slice((pagina - 1) * tamanho, pagina * tamanho);
   // DESPACHAR-JUNTO: pedidos da mesma cliente, em lote só para a página.
   const irmaosVD = useIrmaosExpedicao(pag.map((l) => l.id));
@@ -392,11 +403,14 @@ export default function VendaDiretaGestao() {
       <TooltipProvider>
         <div className="space-y-4" style={{ "--fila-topo-colado": `${64 + alturaPipeline}px` } as CSSProperties}>
           <div ref={pipelineRef} className="sticky top-16 z-20 -mx-6 space-y-2 border-b border-border bg-background px-6 py-2 max-md:static max-md:[&>div]:flex-wrap max-md:[&>div:last-child>button]:min-w-0 max-md:[&>div:last-child>button]:basis-[calc(33.333%-0.5rem)] max-md:[&>div:first-child>button]:whitespace-normal max-md:[&>div:first-child>button]:max-w-full">
-            <ToggleCdB2c centros={cdPedidoQ.data?.centros ?? []} valor={nav.cd} onChange={(cd) => setNav({ cd, pagina: 1 })} />
-            <PipelineFases fases={fases} estagioAtivo={filtro?.tipo === "fase" ? filtro.codigo : null}
+            <div className="flex flex-wrap items-center gap-3">
+              <ToggleVisaoLista valor={visao} onChange={(v) => setNav({ visao: v === "andamento" ? "" : v, filtro: "", pagina: 1 })} andamento={contagemVisao.andamento} historico={contagemVisao.historico} />
+              <ToggleCdB2c centros={cdPedidoQ.data?.centros ?? []} valor={nav.cd} onChange={(cd) => setNav({ cd, pagina: 1 })} />
+            </div>
+            {visao === "andamento" && <PipelineFases fases={fases} compactarVazias estagioAtivo={filtro?.tipo === "fase" ? filtro.codigo : null}
               onClickEstagio={(codigo) => setFiltro(alternarFiltroVD(filtro, { tipo: "fase", codigo }))}
               onLimparFiltro={() => setFiltro(null)} carregando={carregando}
-              erro={erroLista ? rawMessage(erroLista) : null} />
+              erro={erroLista ? rawMessage(erroLista) : null} />}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Input placeholder="Buscar por pedido, cliente, telefone…" value={busca} onChange={(e) => setBusca(e.target.value)} className="w-[240px]" />
@@ -421,9 +435,9 @@ export default function VendaDiretaGestao() {
           {erroLista ? <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
             Erro ao carregar: {rawMessage(erroLista)}
             <Button variant="outline" size="sm" onClick={() => { void q.refetch(); void cdPedidoQ.refetch(); void dimQ.refetch(); }}>Tentar novamente</Button>
-          </div> : <Card><CardContent className="p-0">
-            <Table containerClassName="overflow-visible" className="table-fixed [&_th]:px-2 [&_th]:text-xs [&_th_button]:max-w-full [&_th_button]:whitespace-normal [&_td]:px-2 [&_td]:text-xs [&_td]:break-words max-md:block max-md:[&_colgroup]:hidden max-md:[&_thead]:hidden max-md:[&_tbody]:block max-md:[&_tr]:grid max-md:[&_tr]:grid-cols-2 max-md:[&_td]:block max-md:[&_td]:min-w-0 max-md:[&_td]:py-2 max-md:[&_td:before]:mb-1 max-md:[&_td:before]:block max-md:[&_td:before]:text-[10px] max-md:[&_td:before]:text-muted-foreground max-md:[&_td:before]:content-[attr(data-coluna)]">
-              <colgroup>{COLUNAS_GESTAO_VD.map((c) => <col key={c.coluna} style={{ width: c.largura }} />)}<col style={{ width: "10%" }} /></colgroup>
+          </div> : <Card className="border-border bg-card shadow-sm"><CardContent className="p-0">
+            <Table containerClassName="overflow-visible" className="table-fixed [&_td]:py-1.5 [&_th]:px-2 [&_th]:text-xs [&_th_button]:max-w-full [&_th_button]:whitespace-normal [&_td]:px-2 [&_td]:text-xs [&_td]:break-words max-md:block max-md:[&_colgroup]:hidden max-md:[&_thead]:hidden max-md:[&_tbody]:block max-md:[&_tr]:grid max-md:[&_tr]:grid-cols-2 max-md:[&_td]:block max-md:[&_td]:min-w-0 max-md:[&_td]:py-2 max-md:[&_td:before]:mb-1 max-md:[&_td:before]:block max-md:[&_td:before]:text-[10px] max-md:[&_td:before]:text-muted-foreground max-md:[&_td:before]:content-[attr(data-coluna)]">
+              <colgroup>{COLUNAS_GESTAO_VD.map((c) => <col key={c.coluna} style={{ width: c.largura }} />)}<col style={{ width: 176 }} /></colgroup>
               <TableHeader><TableRow className={LINHA_CABECALHO_COLADO}>
                 {COLUNAS_GESTAO_VD.map((c) => <CabecalhoOrdenavel key={c.coluna} rotulo={c.rotulo}
                   dir={ordenacao?.coluna === c.coluna ? ordenacao.dir : null} onOrdenar={() => ordenarPor(c.coluna)}
@@ -431,8 +445,8 @@ export default function VendaDiretaGestao() {
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow></TableHeader>
               <TableBody>
-                {carregando ? <TableRow><TableCell colSpan={12} className="py-8 text-center"><Skeleton className="mx-auto h-4 w-32" /></TableCell></TableRow>
-                : pag.length === 0 ? <TableRow><TableCell colSpan={12} className="py-8 text-center text-muted-foreground">{q.data?.length ? "Nenhum pedido para esse filtro." : "Nenhum pedido do Site SP ainda."}</TableCell></TableRow>
+                {carregando ? <TableRow><TableCell colSpan={8} className="py-8 text-center"><Skeleton className="mx-auto h-4 w-32" /></TableCell></TableRow>
+                : pag.length === 0 ? <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">{q.data?.length ? "Nenhum pedido para esse filtro." : "Nenhum pedido do Site SP ainda."}</TableCell></TableRow>
                 : pag.map((l) => {
                   const controlesCd = controlesCdLinhaVD(l.etapa, podeEditar, false);
                   const etapa = acoesEtapa(l, false);
@@ -460,21 +474,28 @@ export default function VendaDiretaGestao() {
                         {!l.marcos?.bling_numero && !l.marcos?.nf_numero && <span className="text-muted-foreground">—</span>}
                       </div>
                     </TableCell>
-                    <TableCell data-coluna="Data / Idade">{fmtDataHora(l.recebido_em)}<div className="text-xs text-muted-foreground">na fase há {tempoDesde(l.entrou_na_fase_em)}</div><SeloDespachoVD d={l} expectativa={l.data_expectativa_cliente} /></TableCell>
+                    <TableCell data-coluna="Data / Idade"><div className="truncate">{fmtDataHora(l.recebido_em)}</div><div className="truncate text-xs"><span className="text-muted-foreground" title="Tempo na fase atual">{tempoDesde(l.entrou_na_fase_em)}</span> <SeloDespachoVD d={l} expectativa={l.data_expectativa_cliente} className="inline" /></div></TableCell>
                     <TableCell data-coluna="Cliente">
                       {l.cliente_id ? <Tooltip><TooltipTrigger asChild><Button variant="link" className="h-auto max-w-full whitespace-normal p-0 text-left text-xs" onClick={() => {
                         if (l.cliente_id) setClienteSheet({ parceiroId: l.cliente_id, pedidoId: l.id, filaId: l.fila_erro ? l.fila_id ?? undefined : undefined, filaErro: l.fila_erro });
                       }}>{l.cliente_nome ?? "—"}</Button></TooltipTrigger><TooltipContent>Editar cliente</TooltipContent></Tooltip> : <div>{l.cliente_nome ?? "—"}</div>}
-                      <div className="text-xs tabular-nums text-muted-foreground">{l.cliente_telefone}</div>
-                      <div className="text-xs text-muted-foreground">{l.vendedor_nome}</div>
+                      <div className="truncate text-xs text-muted-foreground" title={[l.cliente_telefone, l.vendedor_nome].filter(Boolean).join(" · ")}>{[l.vendedor_nome, l.cliente_telefone].filter(Boolean).join(" · ")}</div>
                     </TableCell>
                     <TableCell data-coluna="CD">{abreviarCd(centrosPorPedido.get(l.id))}</TableCell>
                     <TableCell data-coluna="Valor" className="text-right tabular-nums">
-                      {formatBRL(l.valor_liquido)}
+                      <div className="flex items-center justify-end gap-1">
+                        {/* Financeiro: só aparece quando há problema real (pagamento pendente). */}
+                        {!reembolsoConcluido && !l.pagamento_confirmado_em && l.pagamento !== "bonificacao" && l.pagamento !== "conta_corrente_socio" && (
+                          <Tooltip><TooltipTrigger asChild><AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning-strong" aria-label="Aguardando pagamento" /></TooltipTrigger>
+                            <TooltipContent>Aguardando pagamento · {pagamentoLabel(l.pagamento)} · há {tempoDesde(l.recebido_em)}{l.pagamento === "cartao_maquininha" && seloSafrapayVD(safrapayQ.data?.get(l.id)) ? ` · ${seloSafrapayVD(safrapayQ.data?.get(l.id))?.texto}` : ""}</TooltipContent></Tooltip>
+                        )}
+                        <span>{formatBRL(l.valor_liquido)}</span>
+                      </div>
+                      {reembolsoConcluido && <div className="text-xs text-muted-foreground">Devolvido {formatBRL(devolucao.valor)}</div>}
                       {Number(l.credito_aplicado ?? 0) > 0 && <div className="text-xs text-muted-foreground">Crédito −{formatBRL(Number(l.credito_aplicado))} · A pagar {formatBRL(Number(l.valor_a_pagar ?? 0))}</div>}
                       {l.frete && <Tooltip><TooltipTrigger asChild><span className="block cursor-help text-xs text-muted-foreground">{l.frete.gratis || Number(l.frete.cobrado ?? 0) === 0 ? "frete grátis" : `frete ${formatBRL(l.frete.cobrado)}`}</span></TooltipTrigger><TooltipContent>Custo {l.frete.custo != null ? formatBRL(l.frete.custo) : "—"} · fonte {l.frete.fonte ? (FONTE_LABEL[l.frete.fonte] ?? l.frete.fonte) : "—"}</TooltipContent></Tooltip>}
                     </TableCell>
-                    <TableCell data-coluna="Estágio">
+                    <TableCell data-coluna="Situação">
                           {naoMapeada(l) ? (
                             <Selo className="max-w-full whitespace-normal" estado="destructive">Situação não mapeada — avisar Sistemas</Selo>
                           ) : reembolsoAtivo && !cancelNfAberto ? (
@@ -489,11 +510,8 @@ export default function VendaDiretaGestao() {
                           ) : (
                             <Selo className="max-w-full whitespace-normal" estado={estadoDoTom(l.etapa_tom)}>{l.etapa_rotulo}</Selo>
                           )}
-                    </TableCell>
-                    <TableCell data-coluna="Dono" className="text-xs text-muted-foreground">{l.responsavel_rotulo ?? "—"}</TableCell>
-                    <TableCell data-coluna="Próxima ação">
-                      <div>{l.proxima_acao}</div>
-                      <div className="mt-1 space-y-0.5 text-xs">
+                      {(() => { const linha = linhaSituacao(l.etapa_rotulo, l.proxima_acao); return linha ? <div className="mt-0.5 truncate text-muted-foreground" title={linha}>{linha}</div> : null; })()}
+                      <div className="space-y-0.5 text-xs">
                         {l.etapa_detalhe && <div className={l.etapa_tom === "critico" ? "text-destructive-strong" : "text-muted-foreground"}>{l.etapa_detalhe}</div>}
                         {controlesCd.mostrarEscolha && <EscolhaCdLinhaVD pedido={l} podeEditar={podeEditar} />}
                             {temAlerta(l, ALERTA_FALTA) && (
@@ -509,60 +527,25 @@ export default function VendaDiretaGestao() {
                               </Tooltip>
                             )}
                       </div>
-                    </TableCell>
-                        <TableCell data-coluna="Pagamento">
-                          {reembolsoConcluido ? (
-                            <div>
-                              <div className="text-muted-foreground">Devolvido</div>
-                              <div className="text-xs tabular-nums text-muted-foreground">{formatBRL(devolucao.valor)}</div>
-                            </div>
-                          ) : l.pagamento === "conta_corrente_socio" ? (
-                            <Badge variant="outline" className="max-w-full whitespace-normal">Conta corrente sócio</Badge>
-                          ) : l.pagamento === "bonificacao" ? (
-                            <div>
-                              <Badge variant="outline" className="max-w-full whitespace-normal border-info/50 bg-info/10 text-foreground">Bonificação</Badge>
-                              <div className="text-xs text-muted-foreground">sem cobrança</div>
-                            </div>
-                          ) : l.pagamento_confirmado_em ? (
-                            <div>
-                              <div className="flex items-center gap-1 font-medium text-foreground"><CheckCircle2 className="h-4 w-4 text-success" />Pago</div>
-                              <div className="text-xs tabular-nums text-muted-foreground">{pagamentoLabel(l.pagamento)} · {dataPagamento(l.pagamento_confirmado_em)}</div>
-                            </div>
-                          ) : (
-                            <div>
-                              <div className="text-muted-foreground">Aguardando</div>
-                              <div className="text-xs text-muted-foreground">{pagamentoLabel(l.pagamento)} · há {tempoDesde(l.recebido_em)}</div>
-                              {l.pagamento === "cartao_maquininha" && (() => {
-                                const selo = seloSafrapayVD(safrapayQ.data?.get(l.id));
-                                return selo ? (
-                                  <Badge variant="outline" className={selo.tom === "atencao" ? "mt-1 max-w-full whitespace-normal border-warning/50 bg-warning/10 text-warning-strong" : "mt-1 max-w-full whitespace-normal border-info/50 bg-info/10 text-foreground"}>{selo.texto}</Badge>
-                                ) : null;
-                              })()}
-                            </div>
-                          )}
-                        </TableCell>
-                    <TableCell data-coluna="Rastreio" className="text-xs text-muted-foreground">
-                      <div>{modalLabelLinha(l, l.rastreio_servico ?? l.modal)}</div>
-                      {l.codigo_rastreio && <span className="break-all font-mono">{l.codigo_rastreio}</span>}
+                      {l.codigo_rastreio && <Button variant="ghost" title={`Copiar rastreio · ${modalLabelLinha(l, l.rastreio_servico ?? l.modal)}`} className="h-auto max-w-full gap-1 p-0 font-mono text-xs text-muted-foreground hover:text-gold" onClick={(e) => { e.stopPropagation(); void copiar(l.codigo_rastreio ?? "", "Código de rastreio"); }}><span className="truncate">{l.codigo_rastreio}</span><Copy className="h-3 w-3 shrink-0" /></Button>}
                     </TableCell>
                         <TableCell data-coluna="Ações" className="text-right">
-                          <div className="flex flex-wrap items-center justify-end gap-0.5">
+                          <div className="flex flex-wrap items-center justify-end gap-0 [&_button]:h-7 [&_button]:w-7">
                             {aviso}
                             {etapa.map((a) => <BotaoIcone key={a.k} a={a} />)}
-                            {(aviso || etapa.length > 0) && <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />}
                             {podeEditar && <BotaoTrocaCd variante="icone" pedidoId={l.id} motivoInicial={motivoInicialTrocaCd(l)} onTrocar={() => setTrocaCd(l)} />}
                             {podeEditar && <BotaoAlterarEntregaVD variante="icone" campo={janelasSncfQ.data ? campoVD(janelasSncfQ.data.get(l.id), "entrega") : null} onAbrir={() => setTrocaEntrega(l)} />}
-                            <BotaoIcone a={{ k: "itens", label: "Ver itens", icon: List, onClick: () => setGavetaId(l.id) }} />
-                            <BotaoIcone a={{ k: "imprimir", label: "Imprimir", icon: Printer, onClick: () => abrirImpressaoVD(l.id) }} />
-                            {podeCancelar(l) && <BotaoIcone a={{ k: "cancel", label: rotuloCancelar(l), icon: l.pagamento_confirmado_em || l.nf_numero ? RotateCcw : Ban, onClick: () => tentarCancelar(l), destrutiva: true }} />}
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button size="icon" variant="ghost" className="h-8 w-8" asChild>
-                                  <Link to={`/pedidos/${l.id}`} aria-label="Abrir pedido" onClick={(e) => { e.preventDefault(); abrirPedido(l.id); }}><ExternalLink className="h-4 w-4" /></Link>
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>Abrir pedido</TooltipContent>
-                            </Tooltip>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Mais ações"><MoreHorizontal className="h-4 w-4" /></Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => abrirPedido(l.id)}><ExternalLink className="mr-2 h-4 w-4" />Abrir pedido</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setGavetaId(l.id)}><List className="mr-2 h-4 w-4" />Ver itens</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => abrirImpressaoVD(l.id)}><Printer className="mr-2 h-4 w-4" />Imprimir</DropdownMenuItem>
+                                {podeCancelar(l) && <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => tentarCancelar(l)}>{l.pagamento_confirmado_em || l.nf_numero ? <RotateCcw className="mr-2 h-4 w-4" /> : <Ban className="mr-2 h-4 w-4" />}{rotuloCancelar(l)}</DropdownMenuItem>}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </TableCell>
                   </TableRow>;

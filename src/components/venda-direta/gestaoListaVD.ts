@@ -1,6 +1,7 @@
 import type { ClassificacaoVD, VdFase } from "./FunilVD";
 import { correspondeFiltroVD, type FiltroGestaoVD } from "./filtroGestaoVD";
 import { esconderEntreguesNaLista } from "@/lib/pedidos/entregues";
+import type { VisaoLista } from "@/lib/pedidos/listaEnxuta";
 
 export interface PedidoGestaoVD extends ClassificacaoVD {
   id: string;
@@ -20,18 +21,15 @@ export interface PedidoGestaoVD extends ClassificacaoVD {
 }
 
 export type ColunaGestaoVD = "pedido" | "bling" | "data" | "cliente" | "cd" | "valor" | "estagio" | "dono" | "proxima_acao" | "pagamento" | "rastreio";
+// B2C-TELA-ENXUTA: mesmas colunas da Loja B2C; Dono, Pagamento e Rastreio entram em Situação/Valor.
 export const COLUNAS_GESTAO_VD: { coluna: ColunaGestaoVD; rotulo: string; inicial: "asc" | "desc"; largura: string }[] = [
-  { coluna: "pedido", rotulo: "Pedido", inicial: "desc", largura: "7%" },
-  { coluna: "bling", rotulo: "Bling", inicial: "desc", largura: "6%" },
-  { coluna: "data", rotulo: "Data / Idade", inicial: "desc", largura: "9%" },
-  { coluna: "cliente", rotulo: "Cliente", inicial: "asc", largura: "12%" },
-  { coluna: "cd", rotulo: "CD", inicial: "asc", largura: "4%" },
-  { coluna: "valor", rotulo: "Valor", inicial: "desc", largura: "8%" },
-  { coluna: "estagio", rotulo: "Estágio", inicial: "asc", largura: "9%" },
-  { coluna: "dono", rotulo: "Dono", inicial: "asc", largura: "6%" },
-  { coluna: "proxima_acao", rotulo: "Próxima ação", inicial: "asc", largura: "14%" },
-  { coluna: "pagamento", rotulo: "Pagamento", inicial: "desc", largura: "8%" },
-  { coluna: "rastreio", rotulo: "Rastreio", inicial: "asc", largura: "7%" },
+  { coluna: "pedido", rotulo: "Pedido", inicial: "desc", largura: "10%" },
+  { coluna: "bling", rotulo: "Bling / NF", inicial: "desc", largura: "8%" },
+  { coluna: "data", rotulo: "Data / Idade", inicial: "desc", largura: "11%" },
+  { coluna: "cliente", rotulo: "Cliente", inicial: "asc", largura: "15%" },
+  { coluna: "cd", rotulo: "CD", inicial: "asc", largura: "6%" },
+  { coluna: "valor", rotulo: "Valor", inicial: "desc", largura: "10%" },
+  { coluna: "estagio", rotulo: "Situação", inicial: "asc", largura: "25%" },
 ];
 
 export function lerOrdemGestaoVD(texto: string): { coluna: ColunaGestaoVD; dir: "asc" | "desc" } | null {
@@ -64,19 +62,29 @@ export function fasesGestaoVD(fases: VdFase[], linhas: PedidoGestaoVD[]) {
   });
 }
 
-export function filtrarGestaoVD<T extends PedidoGestaoVD>(linhas: T[], filtros: { busca: string; filtro: FiltroGestaoVD | null; vendedora: string; pagamento: string }, devolvidos: ReadonlySet<string>): T[] {
+export function filtrarGestaoVD<T extends PedidoGestaoVD>(linhas: T[], filtros: { busca: string; filtro: FiltroGestaoVD | null; vendedora: string; pagamento: string; visao?: VisaoLista; fasesHistorico?: ReadonlySet<string> }, devolvidos: ReadonlySet<string>): T[] {
   const termo = filtros.busca.trim().toLocaleLowerCase("pt-BR");
   const digitos = termo.replace(/\D/g, "");
   const esconderEntregues = esconderEntreguesNaLista({ mostrarEntregues: false, temBusca: !!termo, filtroDeEntregue: filtros.filtro?.tipo === "fase" && filtros.filtro.codigo === "entregue" });
+  const historicos = filtros.fasesHistorico ?? new Set<string>(["entregue", "encerrado", "cancelado"]);
   return linhas.filter((l) => {
+    // B2C-TELA-ENXUTA: Histórico mostra só entregue/encerrado/cancelado; busca e fase escolhida passam por cima.
+    if (filtros.visao === "historico" && !termo && !filtros.filtro) return historicos.has(l.fase ?? "") && correspondeOutros(l);
     if (esconderEntregues && l.fase === "entregue") return false;
     if (!termo && l.fase === "cancelado" && !(filtros.filtro?.tipo === "fase" && filtros.filtro.codigo === "cancelado")) return false;
     if (!correspondeFiltroVD(l, filtros.filtro)) return false;
     if (filtros.vendedora !== "todas" && l.vendedor_id !== filtros.vendedora) return false;
     if (filtros.pagamento !== "todos" && pagamentoGestaoVD(l, devolvidos) !== filtros.pagamento) return false;
     if (!termo) return true;
-    return [l.id_externo, l.cliente_nome, l.cliente_telefone, l.vendedor_nome, l.marcos?.bling_numero, l.bling_pedido_numero, l.marcos?.nf_numero, l.nf_numero, l.codigo_rastreio].some((v) => String(v ?? "").toLocaleLowerCase("pt-BR").includes(termo)) || (digitos.length >= 3 && (l.cliente_telefone ?? "").replace(/\D/g, "").includes(digitos));
+    return correspondeTermo(l);
   });
+  function correspondeOutros(l: T): boolean {
+    if (filtros.vendedora !== "todas" && l.vendedor_id !== filtros.vendedora) return false;
+    return filtros.pagamento === "todos" || pagamentoGestaoVD(l, devolvidos) === filtros.pagamento;
+  }
+  function correspondeTermo(l: T): boolean {
+    return [l.id_externo, l.cliente_nome, l.cliente_telefone, l.vendedor_nome, l.marcos?.bling_numero, l.bling_pedido_numero, l.marcos?.nf_numero, l.nf_numero, l.codigo_rastreio].some((v) => String(v ?? "").toLocaleLowerCase("pt-BR").includes(termo)) || (digitos.length >= 3 && (l.cliente_telefone ?? "").replace(/\D/g, "").includes(digitos));
+  }
 }
 
 export function ordenarGestaoVD<T extends PedidoGestaoVD>(linhas: T[], ordem: ReturnType<typeof lerOrdemGestaoVD>, centros: ReadonlyMap<string, string>, devolvidos: ReadonlySet<string>): T[] {
