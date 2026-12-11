@@ -166,7 +166,7 @@ export function CasaTopNav({ className }: { className?: string }) {
   };
 
   return (
-    <nav className={cn("flex items-center gap-2", className)} aria-label="Apps da Casa Fetély">
+    <nav className={cn("flex items-center gap-0 2xl:gap-2", className)} aria-label="Apps da Casa Fetély">
       {visibleApps.map((app) => {
         const isActive = estaAtivo(app);
         return (
@@ -175,7 +175,7 @@ export function CasaTopNav({ className }: { className?: string }) {
             to={destinoDoApp(app)}
             end={app.chave === "casa"}
             className={cn(
-              "px-4 py-2.5 text-[13px] uppercase tracking-[2px] transition-colors relative",
+              "px-2 2xl:px-4 py-2.5 text-[12px] xl:text-[13px] uppercase tracking-[1px] 2xl:tracking-[2px] whitespace-nowrap transition-colors relative",
               "hover:text-foreground",
               isActive
                 ? "text-gold font-medium"
@@ -186,7 +186,7 @@ export function CasaTopNav({ className }: { className?: string }) {
             {isActive && (
               <span
                 aria-hidden="true"
-                className="absolute -bottom-[12px] left-4 right-4 h-[1.5px] bg-gold"
+                className="absolute -bottom-[12px] left-2 right-2 2xl:left-4 2xl:right-4 h-[1.5px] bg-gold"
               />
             )}
           </NavLink>

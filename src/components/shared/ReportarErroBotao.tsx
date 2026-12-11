@@ -138,11 +138,12 @@ export function ReportarErroBotao() {
         onClick={() => setOpen(true)}
         size="sm"
         variant="ghost"
-        className="h-9 gap-1.5 rounded-xl px-2 md:px-3 hover:bg-accent"
+        className="h-9 gap-1.5 rounded-xl px-2 2xl:px-3 hover:bg-accent"
         title="Reportar erro ou sugestão"
+        aria-label="Reportar erro ou sugestão"
       >
         <MessageSquareWarning className="h-4 w-4" />
-        <span className="hidden md:inline text-sm font-medium">Reportar</span>
+        <span className="hidden 2xl:inline text-sm font-medium">Reportar</span>
       </Button>
 
       <Dialog

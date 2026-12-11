@@ -55,11 +55,12 @@ export function RecentesEFavoritos() {
         <Button
           variant="ghost"
           size="sm"
-          className="relative h-9 gap-2 rounded-xl px-2 md:px-3 hover:bg-accent"
+          className="relative h-9 gap-2 rounded-xl px-2 2xl:px-3 hover:bg-accent"
           title="Favoritos e recentes"
+          aria-label="Favoritos e recentes"
         >
           <Star className={cn("h-4 w-4", favoritos.length > 0 && "fill-gold text-gold")} />
-          <span className="hidden md:inline text-sm font-medium">Favoritos</span>
+          <span className="hidden 2xl:inline text-sm font-medium">Favoritos</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="end">
