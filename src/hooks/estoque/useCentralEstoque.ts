@@ -10,7 +10,7 @@ const sb = supabase;
 /** Chaves de estoque/conciliação que a Central também derruba depois de qualquer ação. */
 export async function invalidarEstoque(qc: QueryClient) {
   await Promise.all(
-    ["central-estoque", "central-estoque-canais", "reposicao-sp", "estoque-cockpit", "vw_estoque_cockpit", "conciliacao-estoque", "estoque-centro", "shopify-estoque-retido"]
+    ["central-estoque", "central-estoque-canais", "central-estoque-reservas", "reposicao-sp", "estoque-cockpit", "vw_estoque_cockpit", "conciliacao-estoque", "estoque-centro", "shopify-estoque-retido"]
       .map((k) => qc.invalidateQueries({ queryKey: [k] })),
   );
   await qc.invalidateQueries({ queryKey: ["lista", "vw_central_estoque_produto"] });
@@ -93,4 +93,27 @@ export function useRetencaoCanal() {
     onError: (e) => toast.error(`Falha ao liberar: ${formatError(e)}`),
   });
   return { reter, liberar };
+}
+
+export type ReservaDetalhe = {
+  fonte: string; pedido_id: string | null; shopify_id: string | null; id_externo: string | null;
+  canal: string | null; estagio: string | null; quantidade: number | null; data_ref: string | null;
+};
+
+/** Pedidos que compõem o "Reserv." de um SKU num CD — mesma fonte da vw_estoque_centro. */
+export function useReservasCentro(sku: string | null, centro: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ["central-estoque-reservas", sku, centro],
+    enabled: enabled && !!sku && !!centro,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("vw_estoque_reserva_detalhe")
+        .select("fonte, pedido_id, shopify_id, id_externo, canal, estagio, quantidade, data_ref")
+        .eq("sku", sku!)
+        .eq("centro_codigo", centro!)
+        .order("data_ref", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as ReservaDetalhe[];
+    },
+  });
 }

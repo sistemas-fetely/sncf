@@ -165682,6 +165682,24 @@ export type Database = {
           },
         ]
       }
+      vw_estoque_reserva_detalhe: {
+        Row: {
+          aguarda_produto: boolean | null
+          canal: string | null
+          centro_codigo: string | null
+          centro_id: string | null
+          data_ref: string | null
+          estagio: string | null
+          fonte: string | null
+          id_externo: string | null
+          pedido_id: string | null
+          quantidade: number | null
+          shopify_id: string | null
+          sku: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       vw_estoque_shopify_retido: {
         Row: {
           diff_estimado: number | null

@@ -2108,6 +2108,13 @@
       "when": 1796951804352,
       "tag": "0300_risco_coleta_sem_cancelado_marketplace",
       "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1796952084299,
+      "tag": "0301_reserva_b2c_cd_unico",
+      "breakpoints": true
     }
   ]
 }

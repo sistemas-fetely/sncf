@@ -22,6 +22,7 @@ import { classeStatus, rotuloStatus } from "./statusVisual";
 import { AcoesAlertasEstoque } from "@/components/estoque/AcoesAlertasEstoque";
 import type { AlertaProduto } from "@/lib/estoque/filaOperacionalEstoque";
 import { formatBRL } from "@/lib/format-currency";
+import { ReservasDoCentro } from "./ReservasDoCentro";
 
 const fmt = (v: number | null | undefined) => (v == null ? "—" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
 const CANAIS = [
@@ -82,7 +83,7 @@ export function GavetaProdutoEstoque({ produto, alerta, onFechar }: { produto: P
                     <TableCell className="px-2 text-right tabular-nums">{fmt(l.contabil)}</TableCell>
                     <TableCell className="px-2 text-right tabular-nums">{fmt(l.vendavel)}</TableCell>
                     <TableCell className="px-2 text-right tabular-nums">{fmt(l.bloqueado)}</TableCell>
-                    <TableCell className="px-2 text-right tabular-nums">{fmt(l.reservado)}</TableCell>
+                    <TableCell className="px-2 text-right tabular-nums">{Number(l.reservado ?? 0) > 0 ? <ReservasDoCentro sku={produto.sku} centro={l.centro} total={fmt(l.reservado)} /> : fmt(l.reservado)}</TableCell>
                     <TableCell className="px-2 text-right tabular-nums">{fmt(l.a_caminho)}</TableCell>
                     <TableCell className="px-2 text-right tabular-nums whitespace-nowrap" title={l.papel === "mae" ? "Foto da API do armazém" : "Última contagem"}>
                       {fmt(l.real_centro)}{l.papel !== "mae" && <span className="block text-[10px] text-muted-foreground">{l.contagem_em ? fmtData(l.contagem_em) : "sem contagem"}</span>}
