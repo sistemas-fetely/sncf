@@ -28,7 +28,7 @@ import { desfechoAoMudarContexto, faltaParaConfirmar, faltaParaPrevia, opcoesDes
 type Tipo = "total" | "parcial";
 type Esteira = { tipo: Tipo; esteira: string; rotulo: string; permitido: boolean; implementado: boolean; rpc_alvo: string | null; o_que_acontece: string | null; lacuna: string | null };
 type Momento = {
-  ok: boolean; erro?: string; pedido_id: string; id_externo: string; origem: string; canal?: string; canal_devolucao: "b2b" | "b2c" | "site_sp" | "interno";
+  ok: boolean; erro?: string; pedido_id: string; id_externo: string; origem: string; canal?: string; canal_rotulo?: string | null; canal_devolucao: "b2b" | "b2c" | "site_sp" | "interno" | "marketplace";
   estagio: string; momento: string; momento_rotulo: string;
   shopify_id?: string | null;
   nf: { id: string; numero: string } | null;
@@ -37,8 +37,8 @@ type Momento = {
 };
 type ItemNf = { codigo: string; descricao: string; quantidade: number; valor: number };
 
-const CANAL: Record<string, string> = { b2b: "B2B", b2c: "B2C Shopify", site_sp: "Site SP" };
-const ACAO_HUMANA: Record<string, string> = { "cancelar-expedicao-xpm": "Depois, corta a separação na XPM" };
+const CANAL: Record<string, string> = { b2b: "B2B", b2c: "B2C Shopify", site_sp: "Site SP", marketplace: "Marketplace" };
+const ACAO_HUMANA: Record<string, string> = { "cancelar-expedicao-xpm": "Depois, corta a separação na XPM", xpm_cancelamento_manual: "XPM: cancelar a expedição e devolver o volume ao estoque (ação manual)" };
 const GRUPO: Record<string, string> = { cliente: "Cliente", fetely: "Fetely", transportadora: "Transportadora" };
 
 function fmtData(v: string | null | undefined) {
@@ -321,6 +321,7 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
       }
       const d = await rpc("declarar_cancelamento", args(false));
       if (d?.ok === false) { setErroExec(d.erro ?? "Execução recusada"); return; }
+      if (d?.executado !== true) { setPrevia(d); setErroExec((d?.pendencias ?? []).join(" · ") || "Execução recusada"); return; }
       console.info("[declarar_cancelamento execução]", { esteira: d?.esteira, rpc: d?.rpc, resultado: d?.resultado });
       let falhaXpm: string | null = null;
       if ((d?.acoes_complementares ?? []).includes("cancelar-expedicao-xpm")) {
@@ -329,6 +330,9 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
       }
       const dev = d?.resultado?.devolucao_numero ?? d?.resultado?.devolucao?.devolucao_numero;
       toast.success(dev ? `${dev} aberta` : `Pedido ${d?.pedido ?? m?.id_externo} cancelado`);
+      if ((d?.acoes_complementares ?? []).includes("xpm_cancelamento_manual")) {
+        toast.warning(ACAO_HUMANA.xpm_cancelamento_manual, { duration: 15000 });
+      }
       // NF de entrada no Bling (27/10/2026): mesma edge da Mesa de Devoluções.
       const fiscal = d?.resultado?.devolucao?.gerar_nf_no_bling === true ? d.resultado.devolucao
         : d?.resultado?.gerar_nf_no_bling === true ? d.resultado : null;
@@ -343,7 +347,8 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
       } else if (fiscalAcao === "cancelar_nf") {
         toast.warning("NF com menos de 24h: cancele a NF no Bling em até 24h.", { duration: 15000 });
       }
-      await Promise.all([
+      if (m?.canal_devolucao === "marketplace") await qc.invalidateQueries();
+      else await Promise.all([
         qc.invalidateQueries({ queryKey: ["vw_devolucao_funil"] }),
         qc.invalidateQueries({ queryKey: ["fn_pedido_momento"] }),
         qc.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes(selId!) }),
@@ -404,7 +409,7 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
             <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-3">
               <span className="font-semibold">{m.id_externo}</span>
               <span className="text-muted-foreground">·</span>
-              <span className="text-sm">{CANAL[m.canal_devolucao] ?? m.canal_devolucao}</span>
+              <span className="text-sm">{m.canal_rotulo ?? CANAL[m.canal_devolucao] ?? m.canal_devolucao}</span>
               <Badge variant="secondary">{m.momento_rotulo}</Badge>
               {m.nf?.numero && <span className="text-sm text-muted-foreground">NF nº {m.nf.numero}</span>}
               {m.canal_devolucao === "b2c" && blingNumeroQ.data && <span className="text-sm text-muted-foreground">Bling nº {blingNumeroQ.data}</span>}

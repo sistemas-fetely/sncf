@@ -2115,6 +2115,27 @@
       "when": 1796952084299,
       "tag": "0301_reserva_b2c_cd_unico",
       "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1796956135471,
+      "tag": "0302_marketplace_cancelar_nao_entregue",
+      "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1796956272259,
+      "tag": "0303_marketplace_cancelamento_limpar_atencao",
+      "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1796956379323,
+      "tag": "0304_marketplace_cancelamento_momento_proprio",
+      "breakpoints": true
     }
   ]
 }

@@ -19,6 +19,7 @@ import { podeAbrirDevolucao, podeIrMesaSp, temAlertaMarketplace } from './regras
 import { useDetalheMarketplace, type PedidoMarketplace } from './useMarketplace';
 import { estimativaDifere, type RecebivelMarketplacePedido } from '@/lib/financeiro/recebivelMarketplace';
 import { StatusRecebivelMarketplace } from '@/components/financeiro/RecebiveisMarketplaceTab';
+import { DeclararCancelamentoDialog } from '@/components/devolucao/DeclararCancelamentoDialog';
 
 const dinheiro = (v: number | null | undefined) => v == null ? '—' : formatBRL(v);
 const vazio = (v: unknown) => v == null || v === '' || v === '—';
@@ -119,7 +120,9 @@ export function MarketplaceDrawer({ pedido: p, recebivel, onClose, onTransporte,
     <div className="flex flex-wrap gap-2 border-t pt-4">
       <Button variant="outline" onClick={() => ir(`/pedidos/${p.pedido_id}`)}><ExternalLink className="mr-2 h-4 w-4" />Abrir pedido</Button>
       <Button variant="outline" disabled={!transporte.permitido} title={transporte.permitido ? undefined : 'Sem permissão para registrar transporte'} onClick={onTransporte}><Truck className="mr-2 h-4 w-4" />Registrar transporte</Button>
-      {podeAbrirDevolucao(p) && <Button variant="outline" disabled={!temNivel(4)} onClick={onDevolucao}><RotateCcw className="mr-2 h-4 w-4" />Abrir devolução</Button>}
+      {podeAbrirDevolucao(p) && (p.entregue_em || p.estagio === 'entregue'
+        ? <Button variant="outline" disabled={!temNivel(4)} onClick={onDevolucao}><RotateCcw className="mr-2 h-4 w-4" />Abrir devolução</Button>
+        : temNivel(4) && <DeclararCancelamentoDialog pedidoId={p.pedido_id} onConcluido={onClose} />)}
       {podeIrMesaSp(p) && <Button variant="outline" onClick={() => ir('/logistica/expedicao-sp')}><ArrowRight className="mr-2 h-4 w-4" />Ir para a Mesa SP</Button>}
     </div>
   </PedidoCanalDrawer>;
