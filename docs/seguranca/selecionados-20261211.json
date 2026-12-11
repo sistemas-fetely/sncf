@@ -1,0 +1,1787 @@
+[
+  {
+    "internal_id": "lov_db_function_definer_executable_v1_97148111cefdbfc0",
+    "objeto": "public|fn_auditoria_rodar|text,uuid,text,int4",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_function_definer_executable_v1_c5d103d1dc99ca12",
+    "objeto": "public|processar_exclusao_dados_usuario|uuid",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_function_definer_executable_v1_d8e04cb201717420",
+    "objeto": "public|fn_auditoria_regra_testar|text,int4",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_function_definer_executable_v1_fdbd23375f1f957b",
+    "objeto": "public|fn_fila_vencimento|text",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_0d3ac6cdddf62cdb",
+    "objeto": "public|b2c_roteamento_regra",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_10a2e7167514f1c8",
+    "objeto": "public|bling_pedido_fila_b2c",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_18b198d9a1fd0e9d",
+    "objeto": "public|fila_severidade_prazo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_21b9d8a90ce39535",
+    "objeto": "public|processo_passo_sugerido",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_235763c12f2dd6d5",
+    "objeto": "public|reembolso_regras_alcada",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_2443efe4807fa205",
+    "objeto": "public|reembolso_termos_vedados",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_273f55590a774645",
+    "objeto": "public|historico_tarefas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_37526e7b8189449e",
+    "objeto": "public|radar_destinatarios",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_3a6500b3d8bacbba",
+    "objeto": "public|concessao_ocorrencia",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_47b255fb57c3975d",
+    "objeto": "public|ged_documento_vinculos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_4f8cf53f362aa728",
+    "objeto": "public|reembolso_categorias",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_573a534bf29bb8f8",
+    "objeto": "public|b2c_troca_cd",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_5c0a3bd52f698fd7",
+    "objeto": "public|reembolso_parametros",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_655b268549c8b7a7",
+    "objeto": "public|reembolso_regras_catalogo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_85f798f91c94dcdf",
+    "objeto": "public|radar_eventos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_bad504983802fd8f",
+    "objeto": "public|xpm_pedido_fila_b2c",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_de946766ec2548e2",
+    "objeto": "public|b2c_modal_entrega",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_authenticated_only_v1_efccd7fb07371fbd",
+    "objeto": "public|b2c_modal_regra",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_disabled_v1_ab81aa42da74fbf6",
+    "objeto": "public|backup_concessao_vd0254_20261210",
+    "estado": "corrigido_confirmado_rescan"
+  },
+  {
+    "internal_id": "lov_db_rls_disabled_v1_c61a430904e0e675",
+    "objeto": "public|backup_fn_cancel_bonificado_20261210",
+    "estado": "corrigido_confirmado_rescan"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_01da1b8ebd2301b7",
+    "objeto": "public|oportunidade_temperatura_peso",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_02336e7232bbf892",
+    "objeto": "public|processos_tags_sistemas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_02bd648cd041d392",
+    "objeto": "public|pagamento_link",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_03596f9aba244b1f",
+    "objeto": "public|consignado_bonificacao_nf_config",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_03fb5ccf7878405f",
+    "objeto": "public|acao_snapshot",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_06740ac2a4928e37",
+    "objeto": "public|shopify_sku_troca_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_0821f4249f69b6e4",
+    "objeto": "public|nf_natureza_excecao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_09da5481fed45c72",
+    "objeto": "public|venda_fora_contrato_param",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_09ec88194756cc9a",
+    "objeto": "public|parceiro_documento_pagamento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_0a85f8fedcece2a4",
+    "objeto": "public|email_modelo_autorizacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_0a9db027a03104e8",
+    "objeto": "public|movimentacao_classe",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_0b3d168262e9db85",
+    "objeto": "public|cargos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_0c83d663d562b4d1",
+    "objeto": "public|processos_tags_departamentos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_0cacdc231250cb9b",
+    "objeto": "public|tarefas_campos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_0cf2057d9705c51f",
+    "objeto": "public|tiktok_importacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_0d19c3531eedf950",
+    "objeto": "public|fop_departamentos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_0feb8985df6e43d8",
+    "objeto": "public|embalagem_calibracao_execucao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_10134fbdcd370415",
+    "objeto": "public|cartorio_codigo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_1364e4eece639cf6",
+    "objeto": "public|regras_automaticas_ofx",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_13ae524aa61043ed",
+    "objeto": "public|produto_agrupamento_eixo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_147952051a05b5e7",
+    "objeto": "public|embalagem_caixa_centro",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_14adb4982b627b27",
+    "objeto": "public|xpm_pendencia_tipo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_15332983d3f2fa6f",
+    "objeto": "public|venda_fora_lancamento_mes",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_167709b7ebfc3bef",
+    "objeto": "public|bling_contatos_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_16adafca21f895fc",
+    "objeto": "public|nf_cartao_recusa",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_16c8e74be15d1293",
+    "objeto": "public|processo_area_pessoa",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_173a0900feefbac3",
+    "objeto": "public|dre_refresh_estado",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_175bc7f2f76a29da",
+    "objeto": "public|tarefas_campos_projeto",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_177c0020b1fbeea4",
+    "objeto": "public|pessoa_departamentos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_1a394362e533d8c6",
+    "objeto": "public|transportadora_corrida",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_1c9a98ca85c41ece",
+    "objeto": "public|xpm_custo_rateio",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_1ccee185337a08a5",
+    "objeto": "public|shopify_inventory_item",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_1ce823044c7cb1a0",
+    "objeto": "public|correios_prepostagem",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_1daad79374798619",
+    "objeto": "public|skills_catalogo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_1dcf11cc22059370",
+    "objeto": "public|compra_categoria",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_1e9c76b5c2e0776a",
+    "objeto": "public|solicitacoes_documento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_1fc1699faa522854",
+    "objeto": "public|venda_fora_lancamento_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_20568f22993d756c",
+    "objeto": "public|processo_regra_historico",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_20ab1c307681c206",
+    "objeto": "public|processos_ligacoes",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_21b9d8a90ce39535",
+    "objeto": "public|processo_passo_sugerido",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_21c3a2ef844e3e5e",
+    "objeto": "public|pedido_transportadora_origem",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_2262b66e7aa67d64",
+    "objeto": "public|parceiro_eventos_externos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_22acadbdfb5d4120",
+    "objeto": "public|nf_parceiro_declarado",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_22bed10773f4d84c",
+    "objeto": "public|entrega_estado_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_2487bc15cf023e8a",
+    "objeto": "public|venda_fora_unidade",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_26777f644fea9b43",
+    "objeto": "public|processo_passo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_269f4d90d3086a0b",
+    "objeto": "public|grupos_parceiros_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_27a8e141baf8c8c0",
+    "objeto": "public|transp_tabela_tarifas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_27b4525772cb26bc",
+    "objeto": "public|venda_fora_estoque_foto",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_27b747c5887245cf",
+    "objeto": "public|pedido_eventos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_288e723cf2bfd358",
+    "objeto": "public|processos_sugestoes",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_28e2911bca85328d",
+    "objeto": "public|chamado_historico",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_2a13e6e7cfccdec5",
+    "objeto": "public|socios_parceiro",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_2ae9b1f3b86c7115",
+    "objeto": "public|venda_fora_liquidacao_mov",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_2cb0515c59101464",
+    "objeto": "public|venda_fora_pagador",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_2d38b90385e95ef3",
+    "objeto": "public|xpm_projecao_param",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_2e0788c5ed74dd75",
+    "objeto": "public|rotina_prova_extrato",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_2ef2296af8a2eeb8",
+    "objeto": "public|xpm_pendencia_limite",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3175dbcab97014ad",
+    "objeto": "public|produto_fase_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_31f2e1b38eed123b",
+    "objeto": "public|importacao_divergencia_preco",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_32862dca6e2583c6",
+    "objeto": "public|chamado_mensagem",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_32e36f510f2a25ef",
+    "objeto": "public|parceiro_perfil_parcelas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_33242df229fc5373",
+    "objeto": "public|pasta_historico",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_33f57ebcc582d6ed",
+    "objeto": "public|carteira",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_347ccf36570109bb",
+    "objeto": "public|produto_agrupamento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_352faf6363e25b27",
+    "objeto": "public|macro_processo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_356299e3bd7491ea",
+    "objeto": "public|pedido_remessa",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_359184fd8b8cacb9",
+    "objeto": "public|reposicao_parametro_centro",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_372f007b2bc56ed8",
+    "objeto": "public|navegacao_saude_aceite",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_374a62371a0c518e",
+    "objeto": "public|xpm_expedicao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_375c81e19324a3ec",
+    "objeto": "public|fop_grupos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_37be576bf479f2a9",
+    "objeto": "public|snapshot_custo_aterrissagem_20260817",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3a413ee15bc641bd",
+    "objeto": "public|politica_reserva_estoque",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3a79d460a2cf0e1a",
+    "objeto": "public|venda_fora_importacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3aeebed175f81d3d",
+    "objeto": "public|pedido_travado_descarte",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3b4ce3dff8fb4a71",
+    "objeto": "public|tmp_zenlog_swagger",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3b8fe6c854882d09",
+    "objeto": "public|nf_entrada_finalidade",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3b97581a9e7447a7",
+    "objeto": "public|transportadora_corrida_pedido",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3caf9c153cc16a06",
+    "objeto": "public|transp_ocorrencia_depara",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3d60e3ffcba5f33c",
+    "objeto": "public|produto_kit_evento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3d803e4e4e027c4c",
+    "objeto": "public|credito_alcada_liberacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_3dcae52f373972a9",
+    "objeto": "public|orfao_fila_exclusao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_41eb4600d8b11476",
+    "objeto": "public|acao_superficie",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_4699d67b0a8984ad",
+    "objeto": "public|wns_fase_para_estagio",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_46cc89a0f6cecd83",
+    "objeto": "public|processo_tarefa",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_48ae88ea88f40a5a",
+    "objeto": "public|unidades",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_48e3eb8a363e2d64",
+    "objeto": "public|ti_retorno",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_49751c9a219e99ac",
+    "objeto": "public|snapshot_movimentacao_estoque_20260817",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_4cb39e47f1ed7130",
+    "objeto": "public|baixa_estoque_pendente",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_4dd8a3592bb518d7",
+    "objeto": "public|pagamento_estado_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_4deb497cda202b73",
+    "objeto": "public|ddl_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_4ebecadf1f5438c3",
+    "objeto": "public|b2c_embalagem_marcacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_4ee9bed7d5fd99b1",
+    "objeto": "public|tiktok_status_importacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_4f620839c5677754",
+    "objeto": "public|bling_cadastro_excecao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_4f7abc755290ee5f",
+    "objeto": "public|transportadora_cnpj_depara",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_4fcf0a97c55b4ee4",
+    "objeto": "public|transp_rastreio_nf",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_50c4c63253c91c1a",
+    "objeto": "public|pedido_transporte_cobranca",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_512f75fe42642d8b",
+    "objeto": "public|pi_import_stage",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5196e4eac060dc7e",
+    "objeto": "public|reposicao_colecao_regra",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_51ed40d1443e4b00",
+    "objeto": "public|produto_canal_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5207ed90f0e12c41",
+    "objeto": "public|importacao_nf_duplicata",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5217696493d5d1d5",
+    "objeto": "public|transp_cotacao_api",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5293bc1b5c478caf",
+    "objeto": "public|pedido_transporte_executado",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_52d560fe037896aa",
+    "objeto": "public|parceiro_perfil_pagamento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5323037f1c517d4e",
+    "objeto": "public|nf_destino_declarado",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_53657aa44c7c2183",
+    "objeto": "public|pedido_tarefas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_538d11589a9e301b",
+    "objeto": "public|carteira_forma",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_53ab359080cc18bc",
+    "objeto": "public|departamentos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_546341d22807c06e",
+    "objeto": "public|atribuicao_pessoa",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_54a861fef497765c",
+    "objeto": "public|xpm_motivo_pausa",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_55cdf4ad4f0e8670",
+    "objeto": "public|descritor_parceiro_depara",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_560728b5f5b811d6",
+    "objeto": "public|_diag_estoque_churn",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_57507141fc06a057",
+    "objeto": "public|produto_fase_evento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5762442744833f57",
+    "objeto": "public|processos_versoes",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_58aa16e4147049ce",
+    "objeto": "public|tarefas_tipos_processo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_592299d5b6148250",
+    "objeto": "public|shopee_anuncio_novo_geracao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_593379823f23f1ae",
+    "objeto": "public|analise_credito_transicoes",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5957a547d4dd21e5",
+    "objeto": "public|email_generico_regra",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_59ae8bb476f87172",
+    "objeto": "public|rastreio_status_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_59b72e8daf5a1b9f",
+    "objeto": "public|processos_tags_cargos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5a8079dc912cf507",
+    "objeto": "public|importacao_conferencia_fisica",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5a94a08d87284481",
+    "objeto": "public|shopify_location",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5ae30cd2455b1f44",
+    "objeto": "public|venda_direta_parametro",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5bcb42f519f84384",
+    "objeto": "public|xpm_conciliacao_diaria",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5eb4ae51c3fc947b",
+    "objeto": "public|frete_cotacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_5f42b9ef0475ff22",
+    "objeto": "public|auditoria_regra",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6055ae714b240886",
+    "objeto": "public|fop_campo_envio",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_607bfea2f13ed3cd",
+    "objeto": "public|shopify_estoque_retencao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_612e563c78aad463",
+    "objeto": "public|produto_agrupamento_sku",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6146e62a70a45f9d",
+    "objeto": "public|xpm_pendencia_fechada",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_630a8eb286d58430",
+    "objeto": "public|pasta_contratos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6421944a10ec8bc2",
+    "objeto": "public|shopify_catalogo_stage",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_658815f141f6c0a7",
+    "objeto": "public|mesa_sp_transportadora_modal",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6680c6a3942723f7",
+    "objeto": "public|wns_importacoes",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_66a65fab924602f2",
+    "objeto": "public|cron_http_chamada",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_67708e7074041a8f",
+    "objeto": "public|recebimento_fora_controle",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_68492f35e96ff9ea",
+    "objeto": "public|processo_regra",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_68ca83c6d2b51fca",
+    "objeto": "public|feriado_nacional",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_69f07b8695425c78",
+    "objeto": "public|estoque_condicao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_69f1be229696e53f",
+    "objeto": "public|acrescimo_situacao_fiscal_regra",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6ba4fce3c4074e76",
+    "objeto": "public|embalagem_parametro",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6d16b54108fc2621",
+    "objeto": "public|xpm_termo_linha",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6d2d6fc58d487580",
+    "objeto": "public|grupos_empresariais",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6d8d320183272cfb",
+    "objeto": "public|estoque_classe",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6e55f9e1e1556a3d",
+    "objeto": "public|xpm_termo_email_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6f099c1fe15f4a7c",
+    "objeto": "public|processos_tags_unidades",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6f6c13076e2403fd",
+    "objeto": "public|transportadora_agencia_cd",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_6fa0f0c3cfca8268",
+    "objeto": "public|programa_niveis_beneficios",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_716cca5eb69aae9d",
+    "objeto": "public|fop_foto",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_71b46c39ee125b6e",
+    "objeto": "public|integracoes_sync_cursor",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_729fd2057b02f963",
+    "objeto": "public|pi_coluna_sinonimo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_7429b21f3d34e434",
+    "objeto": "public|tmp_ancoragem",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_746e9bea41b9662c",
+    "objeto": "public|ml_anuncio_novo_geracao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_74f1d9d878b54632",
+    "objeto": "public|xpm_expedicao_evento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_7550b920894af9ac",
+    "objeto": "public|pedido_motivo_cancelamento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_77e70f908a232e7f",
+    "objeto": "public|profiles",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_79339ff1147e50d0",
+    "objeto": "public|mp_conta_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_7b605628bab96914",
+    "objeto": "public|dimensao_auto_provisionada",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_7b98b1f7c4a61c90",
+    "objeto": "public|transportadora_perfil",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_7bc71d497fada54a",
+    "objeto": "public|ie_formato_uf",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_802fa5664dcf48df",
+    "objeto": "public|processos_tags_tipos_colaborador",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_812b4859bcbbede6",
+    "objeto": "public|tmp_ajuste_jul",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_8171a7c5d5e469c8",
+    "objeto": "public|marketplace_transportadora_padrao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_824a9c8224d5fdf2",
+    "objeto": "public|vinculo_extras",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_82a86f0524bf236e",
+    "objeto": "public|responsabilidades_catalogo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_82b2c2fa731b8911",
+    "objeto": "public|transp_cte_componente_depara",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_82c219c94892d96f",
+    "objeto": "public|xpm_expedicao_item",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_83c3a8bf8ed70967",
+    "objeto": "public|shopify_kit_componente",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_859d99474a155262",
+    "objeto": "public|xpm_estoque_foto",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_869cdd28463a5cb0",
+    "objeto": "public|transportadora_corrida_importacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_87b62121593de92b",
+    "objeto": "public|termo_entrada",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_87b73ef9ae377910",
+    "objeto": "public|baixa_uso",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_884dc5fe1695b571",
+    "objeto": "public|grupos_economicos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_89f866627d2b3e7b",
+    "objeto": "public|tipos_usuario",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_8d11f8a29244511d",
+    "objeto": "public|estoque_veredito_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_8d16ab6e31883b1b",
+    "objeto": "public|cartorio_banco_ean",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_8f67556917a0b502",
+    "objeto": "public|divergencia_regra",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_8f85cc539d6b57ae",
+    "objeto": "public|tarefas_tarefa_etiquetas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_8f9f7876fd74fcc6",
+    "objeto": "public|estoque_prontidao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_8fa6beedb7f91ec5",
+    "objeto": "public|fiscal_uf",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_916cd1f3517d81b7",
+    "objeto": "public|encargos_parametros",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_92d9712b1ad1b968",
+    "objeto": "public|consignado_ciclo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_9376e362570d11f8",
+    "objeto": "public|qualidade_regra",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_95879900b51e433e",
+    "objeto": "public|consignado_contrato",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_95eefba2417e11df",
+    "objeto": "public|tiktok_financeiro",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_96a5b3cd2b4da16b",
+    "objeto": "public|bling_card_canonico",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_96d616ec1397a789",
+    "objeto": "public|pasta_contrato_parcelas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_97605dadb22e4939",
+    "objeto": "public|tipos_contrato",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_9969ba875df28e73",
+    "objeto": "public|xpm_expedicao_pausa",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_9bba534f5630265d",
+    "objeto": "public|centro_distribuicao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_9cb99233e7c55b86",
+    "objeto": "public|vd_edicao_contexto_campo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_9d01a52c35d1cb20",
+    "objeto": "public|auditoria_resumo_nfe_falhas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_9d97909a1b4c7ef0",
+    "objeto": "public|centro_canal",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_9f02aa663f596cb2",
+    "objeto": "public|produto_campo_alteracao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_9f74435ffb65f43b",
+    "objeto": "public|auditoria_alerta_destinatario",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_a022d9f7c6195388",
+    "objeto": "public|importacao_pedido_categoria",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_a2910fd7582072a0",
+    "objeto": "public|fiscal_uf_origem",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_a412fdcffc44825a",
+    "objeto": "public|produto_conferencia_fisica",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_a5f56b4f8e8d51e5",
+    "objeto": "public|motivos_concessao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_a6abdb57a58cab7a",
+    "objeto": "public|xpm_servico_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_a784de4ca84d66ce",
+    "objeto": "public|xpm_estoque_posicao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_a7a719f367217a72",
+    "objeto": "public|reposicao_sku_excecao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_aa531a701bfa14e5",
+    "objeto": "public|transferencia_remessa_vinculo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_abb10e2da6093020",
+    "objeto": "public|bling_pedido_fila_mkt",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ac241ed2fe71681d",
+    "objeto": "public|embalagem_banda_faixa",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ac54922fe263ab84",
+    "objeto": "public|trs_recebimento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ac62f3ef10b41204",
+    "objeto": "public|sncf_tarefas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ad2eeb68f0a0f365",
+    "objeto": "public|titulo_pagar_transicao_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ad7de6e0b9c4326d",
+    "objeto": "public|transp_tabela_atendimento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_aefa69eec8930e68",
+    "objeto": "public|sncf_glossario",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_af1fac7c621e8ab6",
+    "objeto": "public|reposicao_regua",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_af35036030d6ab59",
+    "objeto": "public|frete_canal_contratacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_af7dbe23b966a1bb",
+    "objeto": "public|ncm_nf_confirmacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b1d3fac59c7ad60b",
+    "objeto": "public|vd_edicao_campo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b2088e7c65f6da90",
+    "objeto": "public|titulo_pagar_estado_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b20dc6cb422a241c",
+    "objeto": "public|fornecedor_produto",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b2907a5e1421b030",
+    "objeto": "public|tiktok_devolucao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b2ef53a297f4a98a",
+    "objeto": "public|analise_credito_scores",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b33070d240d8ec53",
+    "objeto": "public|preco_regra_validacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b3f8df9c473b4b70",
+    "objeto": "public|venda_fora_ciclo_lancamento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b40141ac51b82039",
+    "objeto": "public|processos_tags_areas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b42bc3507d6b4876",
+    "objeto": "public|cartorio_estado_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b58df33397a13df2",
+    "objeto": "public|boleto_stage",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b6036d3e772dcdc7",
+    "objeto": "public|bling_anuncio_sync_execucao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b609f86ed3014e12",
+    "objeto": "public|devolucao_trs_auto",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b6472a6d1af25ca5",
+    "objeto": "public|preco_faixa_desconto",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b73e7675619f0587",
+    "objeto": "public|transp_fretes",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b7bb0d12a76e64c5",
+    "objeto": "public|produto_fase_sncf_evento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b7c1994cc8512a02",
+    "objeto": "public|oportunidade_status_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b8b7e976c2a3eea8",
+    "objeto": "public|processo_caso_andamento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b92517b0bbc27a84",
+    "objeto": "public|captura_cartao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b940e0f383b7d84a",
+    "objeto": "public|colecao_regra_nome",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_b9629d7808aaca87",
+    "objeto": "public|nfs_stage",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_bc1f7947900cb7e5",
+    "objeto": "public|consignado_bonificacao_nf",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_bdd30cc8b8af0f31",
+    "objeto": "public|estoque_retencao_canal",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c01c91cffb5bd449",
+    "objeto": "public|fop_preco_historico",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c0437f80818a7c3e",
+    "objeto": "public|venda_fora_payload",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c0aea52ff4b061bc",
+    "objeto": "public|rls_blindagem_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c150d8f224f6334d",
+    "objeto": "public|pedido_despacho_conjunto",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c29991f99f5fb8ab",
+    "objeto": "public|xpm_api_swagger",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c3198844d2990a64",
+    "objeto": "public|bling_item_nao_vendavel",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c337d1f92874dc44",
+    "objeto": "public|importacao_invoice_pedido",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c35fce4b0955dcf9",
+    "objeto": "public|consignado_acordo_lancamento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c414e83a1e9f9221",
+    "objeto": "public|transp_ocorrencia_tipo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c4f249a6f34cd86c",
+    "objeto": "public|processos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c57b4c70a52f871b",
+    "objeto": "public|nfs_stage_venda",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c5a6218d8687d4f1",
+    "objeto": "public|xpm_categoria_map",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c6c5728638da8421",
+    "objeto": "public|xpm_produtos_cache",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c85e85895106484c",
+    "objeto": "public|ml_planilha_geracao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_c9e34a767c935b77",
+    "objeto": "public|tarefas_filas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ca062e4d2aeb2602",
+    "objeto": "public|compra_modalidade",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ca27421771f1db06",
+    "objeto": "public|extrato_duplicada_consolidada_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_caed1c9f742edd73",
+    "objeto": "public|fop_preco_vigencia",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_cb0576c0c5e65e3b",
+    "objeto": "public|fop_colecoes",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ccfcfa45e6ca6d1e",
+    "objeto": "public|transp_tabela_generalidades",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_cd0a310020938283",
+    "objeto": "public|importacao_nf_pedido",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_cd78b81ef976c641",
+    "objeto": "public|embalagem_classe_consumo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_cdd260bc7833868b",
+    "objeto": "public|transp_cte_importacao_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ce2f37d1e1bea877",
+    "objeto": "public|xpm_recebimento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ce55e4affcc446fe",
+    "objeto": "public|sncf_relatorios",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_cf229904fe08e87c",
+    "objeto": "public|recebimento_ocorrencia",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d027718474b757d3",
+    "objeto": "public|frete_icms_uf",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d054ea7c5720b380",
+    "objeto": "public|lista_relacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d1fdd6ed8145c5d6",
+    "objeto": "public|transp_tabelas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d2c177a81086816b",
+    "objeto": "public|projeto_papel_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d2ec56057b12dbcd",
+    "objeto": "public|xpm_servico_preco",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d31f557baa746adc",
+    "objeto": "public|extras_catalogo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d3e62971dc13600f",
+    "objeto": "public|prazo_liquidacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d633233fa4629e03",
+    "objeto": "public|extrato_consolidado_padrao_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d63a6c6abdfb26e5",
+    "objeto": "public|ml_planilha_leitura",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d6824275a6d899c0",
+    "objeto": "public|sync_canal_execucao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d72416140748abeb",
+    "objeto": "public|regras_categorizacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d78b9b3b30e328bc",
+    "objeto": "public|termo_entrada_porta_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d79de60d4d9507ca",
+    "objeto": "public|nf_frete_conta_dim",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d8cb85a43b7a239e",
+    "objeto": "public|mesa_sp_modal_operacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d9491fcba8ce6966",
+    "objeto": "public|termo_restrito",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d9e2f1f8b34dd86c",
+    "objeto": "public|trs_nf_direta",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_d9fc47274f3972ca",
+    "objeto": "public|shopify_reembolso_mp_confirmacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_db6a371e2472fbb7",
+    "objeto": "public|fop_categorias",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_db8522d4c0a47ec3",
+    "objeto": "public|baixa_uso_item",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_dbb652167608359b",
+    "objeto": "public|parceiro_marcos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_dc28f3c272f23968",
+    "objeto": "public|baixa_automatica_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e1b6ce2961a45420",
+    "objeto": "public|sncf_produtos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e20d6b13e287ebf7",
+    "objeto": "public|produto_export_campo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e277fa7e4716ca04",
+    "objeto": "public|xpm_estoque_snapshot",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e401d6cbf016b0c1",
+    "objeto": "public|pedido_cd_falta_aceite",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e48b78a30bd755e1",
+    "objeto": "public|pedido_email_log",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e53188844af39efb",
+    "objeto": "public|atribuicao_catalogo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e588359b4a77cd59",
+    "objeto": "public|correios_cartao_postagem",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e6d1bd8ba2113a87",
+    "objeto": "public|safrapay_config",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e795488362d4b4d3",
+    "objeto": "public|parametros",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e7d86650dbd58b07",
+    "objeto": "public|consignado_acordo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e8146a255363a286",
+    "objeto": "public|tiktok_status_importacao_linha",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_e8e5d993a489920e",
+    "objeto": "public|backup_embalagens_expedicao_20261025",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ea07fc12d5073656",
+    "objeto": "public|xpm_recebimento_item",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ea0e992f82a53794",
+    "objeto": "public|nf_cartao_vinculo",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ea2b50d4c2fd2b30",
+    "objeto": "public|estoque_motivo_movimento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ead7567e6a3190f9",
+    "objeto": "public|sncf_navegacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ec9a30746b3022ce",
+    "objeto": "public|pi_import_lote",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ecc3b510477a9b5c",
+    "objeto": "public|venda_fora_ciclo_cpr",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ed20e7cbc318104c",
+    "objeto": "public|produto_ficha_nascimento",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_ee506961e2b2b2b6",
+    "objeto": "public|wns_skus",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_eff26399dded8591",
+    "objeto": "public|qualidade_medicao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_f21a977586b9d547",
+    "objeto": "public|centro_papel",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_f4582256e408e1fa",
+    "objeto": "public|nfs_stage_documentos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_f5502e78904e3f16",
+    "objeto": "public|mesa_sp_documento_marcacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_f5e2d81b63312c0b",
+    "objeto": "public|fop_cores",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_f6ad60e75a19c162",
+    "objeto": "public|venda_fora_liquidacao",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_f6fa29f6600e9968",
+    "objeto": "public|shopify_importacoes",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_f93cca533277b5c6",
+    "objeto": "public|regras_cadencia_credito",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_fb10d6a5cb924712",
+    "objeto": "public|tarefas_etiquetas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_fb31010214f7edca",
+    "objeto": "public|devolucao_nf_envio",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_fc023d450500a190",
+    "objeto": "public|posicoes_planejadas",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_fe620a158eea6553",
+    "objeto": "public|custo_obrigatorio",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_rls_tautology_permissive_v1_fe86df4a3bd32796",
+    "objeto": "public|shopify_itens",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_099517574a2226cd",
+    "objeto": "storage|objects|pix_qr_update_autenticada",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_2440d8ba259aa8d3",
+    "objeto": "storage|objects|Authenticated can delete ti-ativos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_2754804f3320a41f",
+    "objeto": "storage|objects|nfs-stage update authenticated",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_3ba9c49300cec4d9",
+    "objeto": "storage|objects|Authenticated can upload pedidos-compra-anexos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_42f216ff6379faa5",
+    "objeto": "storage|objects|projeto_icones_update",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_536d57de35a8ae9b",
+    "objeto": "storage|objects|Authenticated can update ti-ativos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_55c6098e7858bde7",
+    "objeto": "storage|objects|produto_fotos_escrita_interna",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_65ddc2c961c1205b",
+    "objeto": "storage|objects|Authenticated can upload ti-ativos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_7722cf6b9856bc07",
+    "objeto": "storage|objects|pix_qr_escrita_autenticada",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_8f95e0f18a6f3eb2",
+    "objeto": "storage|objects|Authenticated can read pedidos-compra-anexos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_997d6369680a7af7",
+    "objeto": "storage|objects|nfs-stage insert authenticated",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_9ad7fb184872e411",
+    "objeto": "storage|objects|projeto_icones_upload",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_a8b6574217505bbb",
+    "objeto": "storage|objects|Authenticated can read compras-registradas-anexos",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_b6c08c6bcfa98fa4",
+    "objeto": "storage|objects|nfs-stage select authenticated",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_cafecd7ee5f4b8dd",
+    "objeto": "storage|objects|nfs-stage delete authenticated",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_ccbb4e0a268bd268",
+    "objeto": "storage|objects|Authenticated users can upload report images",
+    "estado": "corrigido_confirmado_rescan"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_e646189f0e0784fa",
+    "objeto": "storage|objects|projeto_icones_delete",
+    "estado": "ativo_revisao_contextual_pendente"
+  },
+  {
+    "internal_id": "lov_db_storage_objects_owner_unbound_v1_f4124e73e8ad6cd6",
+    "objeto": "storage|objects|Authenticated can upload compras-registradas-anexos",
+    "estado": "ativo_revisao_contextual_pendente"
+  }
+]
