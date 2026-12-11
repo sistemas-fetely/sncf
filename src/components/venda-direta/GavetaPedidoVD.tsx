@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BonificacaoProvider, TagBonificadoPedido } from "@/components/pedidos/BonificacaoContexto";
 import { GarantiaPedido } from "@/components/pedidos/GarantiaPedido";
 import { SeloMesmaClientePedido } from "@/components/pedidos/SeloMesmaCliente";
 import { CodProduto } from "@/components/produto/CodProduto";
@@ -309,7 +310,7 @@ export function GavetaPedidoVD({ linha, modalLabel, onClose, acoes, devolucao, c
 
             <Secao titulo="Pagamento">
               {Number(l.credito_aplicado ?? 0) > 0 && <Par k="Crédito aplicado" v={<span className="tabular-nums">{formatBRL(l.credito_aplicado ?? 0)}</span>} />}
-              <Par k="Forma" v={l.pagamento === "conta_corrente_socio" ? "Conta corrente sócio" : l.pagamento === "bonificacao" ? "Bonificação" : l.pagamento === "cartao_maquininha" ? "Cartão maquininha" : rotuloFormaPagamento(l.pagamento)} />
+              <Par k="Forma" v={l.pagamento === "conta_corrente_socio" ? "Conta corrente sócio" : l.pagamento === "bonificacao" ? <BonificacaoProvider ids={[l.id]}><TagBonificadoPedido pedidoId={l.id} /></BonificacaoProvider> : l.pagamento === "cartao_maquininha" ? "Cartão maquininha" : rotuloFormaPagamento(l.pagamento)} />
               <Par k="Status" v={l.pagamento === "conta_corrente_socio" ? "Lançado na conta corrente" : l.pagamento === "bonificacao" ? "Sem cobrança" : l.pagamento_confirmado_em ? `Confirmado em ${dataHora(l.pagamento_confirmado_em)}` : "Aguardando"} />
               {l.pagamento === "cartao_maquininha" && !l.pagamento_confirmado_em && <SafrapayMaquininhaVD pedidoId={l.id} />}
               {(l.pagamento === "cartao" || l.pagamento === "pix_safra" || linkQ.data) && (

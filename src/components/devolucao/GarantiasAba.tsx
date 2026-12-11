@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { BonificacaoProvider, TagBonificadoPedido } from "@/components/pedidos/BonificacaoContexto";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
@@ -62,11 +63,12 @@ export function GarantiasAba() {
               <TableHead>Passo atual</TableHead><TableHead>Prazo</TableHead><TableHead>Correios</TableHead><TableHead className="text-right">Vigia</TableHead>
               <TableHead>Devolução</TableHead><TableHead>Desfecho</TableHead><TableHead className="text-right">Custo</TableHead><TableHead>Aberto / encerrado</TableHead>
             </TableRow></TableHeader>
+            <BonificacaoProvider ids={linhas.map((c) => c.pedido_reposicao_id).filter(Boolean) as string[]}>
             <TableBody>
               {linhas.map((c) => (
                 <TableRow key={c.id} data-foco-id={c.id} className="cursor-pointer text-xs" onClick={() => abrir(c.id)}>
                   <TableCell className="whitespace-nowrap font-medium" onClick={(e) => e.stopPropagation()}>
-                    <Link className="underline-offset-2 hover:underline" to={`/pedidos/${c.pedido_origem_id}`}>{c.origem_id_externo}</Link> → <Link className="underline-offset-2 hover:underline" to={`/pedidos/${c.pedido_reposicao_id}`}>{c.reposicao_id_externo}</Link>
+                    <Link className="underline-offset-2 hover:underline" to={`/pedidos/${c.pedido_origem_id}`}>{c.origem_id_externo}</Link> → <Link className="underline-offset-2 hover:underline" to={`/pedidos/${c.pedido_reposicao_id}`}>{c.reposicao_id_externo}</Link> <TagBonificadoPedido pedidoId={c.pedido_reposicao_id} />
                   </TableCell>
                   <TableCell>{c.cliente_nome ?? "—"}</TableCell>
                   <TableCell>{c.variacao === "nao_recebeu" ? "Não recebeu" : "Avariado/errado"}</TableCell>
@@ -85,7 +87,7 @@ export function GarantiasAba() {
                   <TableCell className="whitespace-nowrap">{formatDateBR(c.criado_em)}{c.encerrado_em && ` / ${formatDateBR(c.encerrado_em)}`}</TableCell>
                 </TableRow>
               ))}
-            </TableBody>
+            </TableBody></BonificacaoProvider>
           </Table>
         </div>
       )}

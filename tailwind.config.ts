@@ -19,6 +19,8 @@ export default {
       },
       colors: {
         "consignado-bonificacao": "hsl(var(--consignado-bonificacao))",
+        "bonif-marketing": "hsl(var(--bonif-marketing))",
+        "bonif-garantia": "hsl(var(--bonif-garantia))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         "input-background": "hsl(var(--input-background))",

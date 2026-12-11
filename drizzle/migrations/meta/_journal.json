@@ -2073,6 +2073,13 @@
       "when": 1796950293522,
       "tag": "0295_corrida_painel_recuperacao",
       "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1796950722200,
+      "tag": "0296_bonificado_por_natureza",
+      "breakpoints": true
     }
   ]
 }

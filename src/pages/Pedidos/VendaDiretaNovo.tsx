@@ -1,4 +1,5 @@
 import { soDigitosNsu } from "@/lib/pedidos/safrapayMaquininhaVD";
+import { BonificacaoProvider, TagBonificadoPedido } from "@/components/pedidos/BonificacaoContexto";
 import { chaveOpcaoVD, entregaTransportadoraVD } from "@/components/venda-direta/correiosScVD";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { precoItemSocio } from "@/lib/pedidos/contaCorrenteSocio";
@@ -847,7 +848,7 @@ export default function VendaDiretaNovo() {
         {cabecalho}
         <Card>
           <CardHeader>
-            <CardTitle>{r.id_externo} {edicao ? "atualizado" : "criado"} — {r.pagamento === "conta_corrente_socio" ? "enviado para faturamento" : r.pagamento === "bonificacao" ? "bonificado" : r.pagamento === "haver" ? "coberto pelo crédito do cliente" : "aguardando pagamento"}</CardTitle>
+            <CardTitle>{r.id_externo} {edicao ? "atualizado" : "criado"} — {r.pagamento === "conta_corrente_socio" ? "enviado para faturamento" : r.pagamento === "bonificacao" ? <BonificacaoProvider ids={[r.pedido_id]}><TagBonificadoPedido pedidoId={r.pedido_id} className="align-middle" /></BonificacaoProvider> : r.pagamento === "haver" ? "coberto pelo crédito do cliente" : "aguardando pagamento"}</CardTitle>
             <p className="text-2xl font-semibold tabular-nums">{formatBRL(r.valor_total)}</p>
             {Number(r.valor_haver ?? 0) > 0 && (
               <p className="text-sm text-muted-foreground">

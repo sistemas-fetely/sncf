@@ -1,4 +1,5 @@
 import { CodProduto } from "@/components/produto/CodProduto";
+import { BonificacaoProvider, TagBonificadoPedido } from "@/components/pedidos/BonificacaoContexto";
 import { SeloPostagem } from '@/components/logistica/SeloPostagem';
 import { avisoPostagem } from '@/lib/logistica/agendamentoPostagem';
 import { contaARegistrar, ordenarDespachoPorStatus, ordenarFila, seloCorte, seloStatusDespacho } from '@/lib/logistica/prioridadeMesa';
@@ -333,6 +334,7 @@ export default function ExpedicaoSp() {
   const selecionadoVaiJunto = !!grupoSelecionado?.junto_com_guia_id;
 
   return (
+    <BonificacaoProvider ids={[...(pedidosQ.data ?? []).map((p) => p.id), ...aChegar.flatMap((p) => (p.pedido_id ? [p.pedido_id] : []))]}>
     <IrmaosMesaContext.Provider value={irmaosMesa}>
     <PageShell variant="dados">
       <PageHeader
@@ -970,6 +972,7 @@ export default function ExpedicaoSp() {
       </div>
     </PageShell>
     </IrmaosMesaContext.Provider>
+    </BonificacaoProvider>
   );
 }
 
@@ -1085,6 +1088,7 @@ function LinhaPedido({
         {!ehTransferenciaMesa(pedido.canal) && <SeloIrmaoMesa pedidoId={pedido.id} />}
         <SeloPostagem pedido={pedido} />
         <SeloDespachoVD d={pedido} expectativa={pedido.data_expectativa_cliente} variante="selo" />
+        <TagBonificadoPedido pedidoId={pedido.id} />
         <SelosPrioridadeMesa pedido={pedido} />
         {cancelamento && <Selo estado="destructive">Cancelamento solicitado · {cancelamento.numero}</Selo>}
         {edicao && <Selo estado="warning">{edicao.correcao_numero ? "Editado na loja · NF nova pedida" : "Editado na loja · refazer NF"}</Selo>}
@@ -1140,6 +1144,7 @@ function QuadroBancada({
                       {pedidoEhB2B(p.canal) && <Selo estado="info">B2B</Selo>}
                       <SeloPostagem pedido={p} />
                       <SeloDespachoVD d={p} expectativa={p.data_expectativa_cliente} variante="selo" />
+                      <TagBonificadoPedido pedidoId={p.id} />
                       <SelosPrioridadeMesa pedido={p} />
                       {p.cd_codigo && p.cd_codigo !== CENTRO_SITE_SP && p.cd_rotulo && <Selo estado="info">{p.cd_rotulo}</Selo>}
                       {cancelamentos.has(p.id) && <Selo estado="destructive">Cancel.</Selo>}
@@ -1193,6 +1198,7 @@ function QuadroBancada({
                 <span className="flex flex-wrap items-center gap-0.5">
                   <span className="font-medium">{p.id_externo}</span>
                   <Selo estado="info">{ehTransferenciaMesa(p.canal) ? "Transferência" : pedidoEhVendaDireta(p.id_externo ?? "") ? "VD" : p.canal?.toUpperCase()}</Selo>
+                  <TagBonificadoPedido pedidoId={p.pedido_id} />
                   {p.com_erro && <Selo estado="warning">erro</Selo>}
                   <SeloDespachoVD d={p} expectativa={p.data_expectativa_cliente} variante="selo" />
                 </span>

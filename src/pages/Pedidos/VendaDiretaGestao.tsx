@@ -1,4 +1,5 @@
 import { useServicosCorreios, rotuloServico } from "@/hooks/pedidos/useServicosCorreios";
+import { BonificacaoProvider, TagBonificadoPedido } from "@/components/pedidos/BonificacaoContexto";
 import { rotuloTransportadoraVD } from "@/lib/pedidos/rotuloEntregaVD";
 import { Badge } from "@/components/ui/badge";
 import { AbasSiteSp } from "@/components/venda-direta/AbasSiteSp";
@@ -444,6 +445,7 @@ export default function VendaDiretaGestao() {
                   alinharDireita={c.coluna === "valor"} className={c.coluna === "valor" ? "text-right" : undefined} />)}
                 <TableHead className="text-right">Ações</TableHead>
               </TableRow></TableHeader>
+              <BonificacaoProvider ids={pag.map((x) => x.id)}>
               <TableBody>
                 {carregando ? <TableRow><TableCell colSpan={8} className="py-8 text-center"><Skeleton className="mx-auto h-4 w-32" /></TableCell></TableRow>
                 : pag.length === 0 ? <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">{q.data?.length ? "Nenhum pedido para esse filtro." : "Nenhum pedido do Site SP ainda."}</TableCell></TableRow>
@@ -463,6 +465,7 @@ export default function VendaDiretaGestao() {
                       <div className="flex flex-wrap items-center gap-1">
                         <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setGavetaId(l.id)}>{l.id_externo}</Button>
                         <IconeObservacaoVD instrucao={l.instrucao_expedicao} observacao={l.observacao_pedido} />
+                        <TagBonificadoPedido pedidoId={l.id} />
                         <SeloMesmaCliente grupo={irmaosVD.data?.get(l.id)} onAbrir={(id) => (pag.some((x) => x.id === id) ? setGavetaId(id) : navigate(`/pedidos/${id}`))} />
                         {l.fila_erro && <Tooltip><TooltipTrigger asChild><AlertTriangle className="h-4 w-4 text-destructive" aria-label="Erro na fila" /></TooltipTrigger><TooltipContent className="max-w-sm whitespace-pre-wrap">{l.fila_erro}</TooltipContent></Tooltip>}
                       </div>
@@ -550,7 +553,7 @@ export default function VendaDiretaGestao() {
                         </TableCell>
                   </TableRow>;
                 })}
-              </TableBody>
+              </TableBody></BonificacaoProvider>
             </Table>
             <RodapePaginacao total={linhas.length} pagina={pagina} tamanhoPagina={tamanho} tela="venda_direta_gestao" onPagina={setPagina} onTamanhoPagina={setTamanho} />
           </CardContent></Card>}

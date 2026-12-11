@@ -1,4 +1,5 @@
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
+import { BonificacaoProvider, TagBonificadoPedido } from "@/components/pedidos/BonificacaoContexto";
 import { SeloMesmaClientePedido } from "@/components/pedidos/SeloMesmaCliente";
 import { BotaoVerificarNfsPedido } from "@/components/bling/BotaoVerificarNfsPedido";
 import { SmartBackButton } from "@/components/SmartBackButton";
@@ -1702,7 +1703,9 @@ export default function PedidoDetalhe() {
                         setNaturezaDialogOpen(true);
                       }}
                     >
-                      <NaturezaOperacaoBadge codigo={natureza?.codigo ?? null} nome={natureza?.nome ?? null} />
+                      {natureza?.codigo === "bonificacao" && id
+                        ? <BonificacaoProvider ids={[id]}><TagBonificadoPedido pedidoId={id} /></BonificacaoProvider>
+                        : <NaturezaOperacaoBadge codigo={natureza?.codigo ?? null} nome={natureza?.nome ?? null} />}
                       <Pencil className="h-3 w-3 text-muted-foreground" />
                     </button>
                   </TooltipTrigger>

@@ -41,6 +41,8 @@
     --success-foreground: 36 50% 96%;
     --success-strong: 150 33% 26%;
     --consignado-bonificacao: 78 38% 30%;
+    --bonif-marketing: 275 40% 42%;
+    --bonif-garantia: 24 80% 40%;
     --warning: 38 70% 34%;          /* #93671A âmbar Fetély */
     --warning-foreground: 36 50% 96%;
     --warning-strong: 38 75% 26%;
@@ -124,6 +126,8 @@
     --success-foreground: 0 0% 4%;
     --success-strong: 150 30% 62%;
     --consignado-bonificacao: 78 38% 64%;
+    --bonif-marketing: 275 45% 70%;
+    --bonif-garantia: 24 80% 62%;
     --warning: 38 65% 50%;
     --warning-foreground: 0 0% 4%;
     --warning-strong: 38 70% 75%;

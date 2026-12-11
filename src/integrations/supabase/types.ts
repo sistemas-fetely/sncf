@@ -62960,6 +62960,7 @@ export type Database = {
           conta_id: string | null
           criado_em: string
           id: string
+          natureza: string
           nome: string
           responsavel_tipo: string
         }
@@ -62972,6 +62973,7 @@ export type Database = {
           conta_id?: string | null
           criado_em?: string
           id?: string
+          natureza: string
           nome: string
           responsavel_tipo: string
         }
@@ -62983,6 +62985,7 @@ export type Database = {
           conta_id?: string | null
           criado_em?: string
           id?: string
+          natureza?: string
           nome?: string
           responsavel_tipo?: string
         }
@@ -227084,6 +227087,14 @@ export type Database = {
           dia: string
           lancamentos: number
           valor: number
+        }[]
+      }
+      fn_bonificacao_natureza_pedidos: {
+        Args: { p_ids: string[] }
+        Returns: {
+          motivo_nome: string
+          natureza: string
+          pedido_id: string
         }[]
       }
       fn_brl: { Args: { p_valor: number }; Returns: string }
