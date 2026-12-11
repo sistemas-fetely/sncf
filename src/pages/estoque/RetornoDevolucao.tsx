@@ -66,6 +66,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { ItensGavetaDevolucao } from "@/components/devolucao/ItensGavetaDevolucao";
 import { rotuloFinanceiroDevolucao } from "@/lib/devolucao/gavetaDevolucao";
 import { DESFECHO_ROTULO } from "@/lib/devolucao/naoEntregue";
+import { podeSemRessarcimento } from "@/lib/devolucao/desfechoCancelamento";
 import { DeclararExtravio, NfPerdaCard, useExtravio } from "@/components/devolucao/ExtravioDevolucao";
 import { NaoEntregueControle, TitulosPedidoDevolucao, useEstadoNaoEntregue } from "@/components/devolucao/NaoEntregueDevolucao";
 import { linhaTrsRetorno, type TrsRetorno } from "@/lib/devolucao/trsRetorno";
@@ -346,6 +347,16 @@ export default function RetornoDevolucao() {
     },
   });
   const naoEntregueQ = useEstadoNaoEntregue(expandido);
+  // CANCEL-BONIFICADO: "Sem ressarcimento (nada pago)" só quando nada foi pago no pedido.
+  const nadaPagoQ = useQuery({
+    queryKey: ["fn_pedido_nada_pago", pedidoAndamentoQ.data],
+    enabled: !!pedidoAndamentoQ.data,
+    queryFn: async () => {
+      const { data, error } = await sb.rpc("fn_pedido_nada_pago", { p_pedido_id: pedidoAndamentoQ.data });
+      if (error) throw error;
+      return data === true;
+    },
+  });
   const extravioQ = useExtravio(expandido);
   const itensGavetaQ = useItensDevolucao(expandido);
   const procTarefasQ = useProcessoTarefas();
@@ -557,6 +568,9 @@ export default function RetornoDevolucao() {
                                     {DESFECHO_BOTOES.filter((b) => !b.soB2b || d.canal === "b2b").map((b) => (
                                       <Button key={b.codigo} size="sm" variant="outline" onClick={() => setDecidir({ d, desfecho: b.codigo })}>{b.rotulo}</Button>
                                     ))}
+                                    {podeSemRessarcimento({ desfecho: d.desfecho, status: d.status_efetivo ?? d.status, nadaPago: nadaPagoQ.data }) && (
+                                      <Button size="sm" variant="outline" onClick={() => setDecidir({ d, desfecho: "sem_ressarcimento" })}>{DESFECHO_ROTULO.sem_ressarcimento}</Button>
+                                    )}
                                   </div>
                                 </div>
                               )}

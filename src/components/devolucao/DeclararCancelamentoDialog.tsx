@@ -22,7 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import { interpretarListaColada, type ResultadoColagem } from "@/lib/devolucao/colarListaItens";
 import { normalizarNumeroPedido } from "@/lib/devolucao/normalizarNumeroPedido";
 import { textoMotivoCancelamento, usaMotivosTransferencia } from "@/lib/devolucao/motivoCancelamento";
-import { desfechoAoMudarContexto, OPCOES_DESFECHO_SITE_SP, podeVerPreviaSiteSp } from "@/lib/devolucao/desfechoCancelamento";
+import { desfechoAoMudarContexto, faltaParaConfirmar, faltaParaPrevia, opcoesDesfechoSiteSp, podeVerPreviaSiteSp } from "@/lib/devolucao/desfechoCancelamento";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Tipo = "total" | "parcial";
@@ -196,12 +196,19 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
     queryFn: async () => (await rpc("fn_devolucao_haver_disponivel_b2b", { p_pedido_id: selId })) as
       { pago: number; aberto: number; ja_creditado: number; disponivel: number },
   });
+  // CANCEL-BONIFICADO: Site SP com NF e nada pago → só "Sem ressarcimento".
+  const nadaPagoQ = useQuery({
+    queryKey: ["fn_pedido_nada_pago", selId],
+    enabled: open && !!selId && !!siteSpComNf,
+    queryFn: async () => (await rpc("fn_pedido_nada_pago", { p_pedido_id: selId })) === true,
+  });
+  const nadaPago = !!siteSpComNf && nadaPagoQ.data === true;
   const emAberto = b2bParcial ? Number(haverQ.data?.aberto ?? 0) : 0;
   const bloqueiaCredito = emAberto > 0;
   useEffect(() => {
-    setDesfecho((atual) => desfechoAoMudarContexto({ atual, b2bParcial, bloqueiaCredito, siteSpComNf: !!siteSpComNf }));
+    setDesfecho((atual) => desfechoAoMudarContexto({ atual, b2bParcial, bloqueiaCredito, siteSpComNf: !!siteSpComNf, nadaPago }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bloqueiaCredito, b2bParcial, siteSpComNf]);
+  }, [bloqueiaCredito, b2bParcial, siteSpComNf, nadaPago]);
   const dicaCredito = `Pedido com ${formatBRL(emAberto)} em aberto — devolução sobre dívida é abatida na parcela. Crédito/reembolso só sobre o que já foi pago.`;
 
   async function buscar() {
@@ -356,7 +363,10 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
 
   const motivoOk = motivo.trim().length >= 5;
   const parcialOk = tipo !== "parcial" || itens.length > 0;
-  const podePrevia = !!m && motivoOk && parcialOk && !!esteiraAtual?.permitido && !!esteiraAtual?.implementado && podeVerPreviaSiteSp(!!siteSpComNf, desfecho);
+  const desfechoOk = podeVerPreviaSiteSp(!!siteSpComNf, desfecho, nadaPago) && !(siteSpComNf && nadaPagoQ.isLoading);
+  const podePrevia = !!m && motivoOk && parcialOk && !!esteiraAtual?.permitido && !!esteiraAtual?.implementado && desfechoOk;
+  const faltaPrevia = m ? faltaParaPrevia({ motivoOk, parcialOk, esteiraOk: !!esteiraAtual?.permitido && !!esteiraAtual?.implementado, desfechoOk }) : null;
+  const faltaConfirmar = m ? faltaParaConfirmar({ temPrevia: !!previa, podeExecutar: previa?.pode_executar === true, devolucaoAberta: !!m.devolucao_aberta }) : null;
 
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
@@ -525,7 +535,7 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
                 {mostrarDesfecho && (
                   <div className="space-y-2">
                     <DesfechoDevolucaoCampo value={desfecho} onChange={setDesfecho}>
-                      {siteSpComNf ? OPCOES_DESFECHO_SITE_SP.map((opcao) => (
+                      {siteSpComNf ? opcoesDesfechoSiteSp(nadaPago).map((opcao) => (
                         <SelectItem key={opcao.value} value={opcao.value}>{opcao.label}</SelectItem>
                       )) : <>
                         {b2bParcial && <SelectItem value="nenhum">A definir</SelectItem>}
@@ -545,6 +555,7 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
                         ) : <SelectItem value="reembolso">Reembolso</SelectItem>}
                       </>}
                     </DesfechoDevolucaoCampo>
+                    {nadaPagoQ.isError && <p className="text-xs text-destructive">{(nadaPagoQ.error as Error).message}</p>}
                     {haverQ.isError && <p className="text-xs text-destructive">{(haverQ.error as Error).message}</p>}
                   </div>
                 )}
@@ -554,6 +565,7 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
                     {previando && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Ver o que vai acontecer
                   </Button>
                 )}
+                {!previaIniciada && !podePrevia && faltaPrevia && <p className="text-xs text-muted-foreground">{faltaPrevia}</p>}
 
                 {previando && previaIniciada && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Atualizando prévia…</div>}
                 {previaErro && <Alert variant="destructive"><AlertDescription className="whitespace-pre-wrap">{previaErro}</AlertDescription></Alert>}
@@ -589,6 +601,7 @@ export function DeclararCancelamentoDialog({ pedidoId, trigger, onConcluido, ope
 
         <DialogFooter>
           <Button variant="outline" onClick={() => { setOpen(false); reset(); }}>Fechar</Button>
+          {!erroXpm && !executando && !previando && faltaConfirmar && previaIniciada && <p className="mr-auto self-center text-xs text-muted-foreground">{faltaConfirmar}</p>}
           {!erroXpm && (
             <Button onClick={() => void confirmar()} disabled={executando || previando || previa?.pode_executar !== true || !!m?.devolucao_aberta}>
               {executando && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Confirmar

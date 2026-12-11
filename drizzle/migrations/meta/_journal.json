@@ -2031,6 +2031,20 @@
       "when": 1796947562328,
       "tag": "0289_corrida_rateio_gatilho_definer",
       "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1796947756248,
+      "tag": "0290_cancel_bonificado_sem_ressarcimento",
+      "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "7",
+      "when": 1796947822534,
+      "tag": "0291_fn_pedido_nada_pago",
+      "breakpoints": true
     }
   ]
 }

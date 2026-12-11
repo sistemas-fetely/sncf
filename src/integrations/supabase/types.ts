@@ -229976,6 +229976,7 @@ export type Database = {
         Args: { p_pedido_id: string }
         Returns: boolean
       }
+      fn_pedido_nada_pago: { Args: { p_pedido_id: string }; Returns: boolean }
       fn_pedido_natureza_alerta: {
         Args: { p_pedido_id: string }
         Returns: Json
