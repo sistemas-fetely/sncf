@@ -50018,6 +50018,46 @@ export type Database = {
         }
         Relationships: []
       }
+      frete_fetely_anel: {
+        Row: {
+          ativo: boolean
+          atualizado_em: string
+          atualizado_por: string | null
+          codigo: string
+          custo_estimado: number
+          id: string
+          nome: string
+          observacao: string | null
+          ordem: number
+          preco_cliente: number
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          atualizado_em?: string
+          atualizado_por?: string | null
+          codigo: string
+          custo_estimado: number
+          id?: string
+          nome: string
+          observacao?: string | null
+          ordem?: number
+          preco_cliente: number
+        }
+        Update: {
+          ativo?: boolean
+          atualizado_em?: string
+          atualizado_por?: string | null
+          codigo?: string
+          custo_estimado?: number
+          id?: string
+          nome?: string
+          observacao?: string | null
+          ordem?: number
+          preco_cliente?: number
+        }
+        Relationships: []
+      }
       frete_icms_uf: {
         Row: {
           aliquota_pct: number
@@ -50245,6 +50285,7 @@ export type Database = {
       }
       frete_vd_tabela: {
         Row: {
+          anel_id: string | null
           ativo: boolean
           atualizado_em: string
           atualizado_por: string | null
@@ -50260,6 +50301,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          anel_id?: string | null
           ativo?: boolean
           atualizado_em?: string
           atualizado_por?: string | null
@@ -50274,6 +50316,7 @@ export type Database = {
           preco: number
         }
         Update: {
+          anel_id?: string | null
           ativo?: boolean
           atualizado_em?: string
           atualizado_por?: string | null
@@ -50287,7 +50330,15 @@ export type Database = {
           peso_max_g?: number | null
           preco?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "frete_vd_tabela_anel_id_fkey"
+            columns: ["anel_id"]
+            isOneToOne: false
+            referencedRelation: "frete_fetely_anel"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       funcao_exposta_anon: {
         Row: {
@@ -157252,6 +157303,7 @@ export type Database = {
       vw_corrida_custo_faixa: {
         Row: {
           corridas: number | null
+          custo_estimado_tabela: number | null
           custo_medio: number | null
           diferenca: number | null
           faixa: string | null
@@ -228765,6 +228817,19 @@ export type Database = {
         }
         Returns: Json
       }
+      fn_frete_fetely_anel_do_cep: {
+        Args: { p_cep: number }
+        Returns: {
+          anel_codigo: string
+          anel_id: string
+          anel_nome: string
+          custo_estimado: number
+          faixa: string
+          preco_cliente: number
+          setor: string
+          tabela_id: string
+        }[]
+      }
       fn_frete_no_liquido: {
         Args: { p_frete_tipo: string; p_valor_frete: number }
         Returns: number
@@ -231562,6 +231627,20 @@ export type Database = {
       }
       fn_xpm_reprocessar_expedicao: {
         Args: { p_expedicao_codigo: string }
+        Returns: Json
+      }
+      frete_fetely_anel_salvar: {
+        Args: {
+          p_ativo: boolean
+          p_custo_estimado: number
+          p_id: string
+          p_observacao: string
+          p_preco_cliente: number
+        }
+        Returns: Json
+      }
+      frete_fetely_setor_mover: {
+        Args: { p_anel_id: string; p_tabela_id: string }
         Returns: Json
       }
       garantia_cliente_recebeu_os_dois: {

@@ -163,6 +163,7 @@ export const ABAS_LOGISTICA = [
   { value: "entregas", label: "Entregas" },
   { value: "custos", label: "Custos & Faturas" },
   { value: "tabelas", label: "Tabelas & Cotação" },
+  { value: "parametros", label: "Parâmetros" },
 ] as const;
 
 // PERFIL-É-DIMENSÃO: tudo que muda entre transportadoras vem de transportadora_perfil.

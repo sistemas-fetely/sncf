@@ -2017,6 +2017,13 @@
       "when": 1796946163586,
       "tag": "0287_mesa_sp_prioridade_corte",
       "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "7",
+      "when": 1796947268336,
+      "tag": "0288_frete_fetely_parametros",
+      "breakpoints": true
     }
   ]
 }

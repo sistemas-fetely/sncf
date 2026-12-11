@@ -112,7 +112,7 @@ export function CorridasLalamove({ transportadoraId }: { transportadoraId?: stri
     queryFn: async () => {
       const { data, error } = await sb.from("vw_corrida_custo_faixa").select("*").eq("transportadora_id", tid).eq("mes", ini).order("faixa");
       if (error) throw error;
-      return (data ?? []) as { faixa: string; preco_tabela: number | null; corridas: number; custo_medio: number; km_medio: number | null; frete_cobrado_medio: number | null; diferenca: number | null }[];
+      return (data ?? []) as { faixa: string; preco_tabela: number | null; custo_estimado_tabela: number | null; corridas: number; custo_medio: number; km_medio: number | null; frete_cobrado_medio: number | null; diferenca: number | null }[];
     },
   });
 
@@ -191,13 +191,14 @@ export function CorridasLalamove({ transportadoraId }: { transportadoraId?: stri
         ) : (
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground"><tr className="[&>th]:px-3 [&>th]:py-1.5 [&>th]:text-left">
-              <th>Faixa</th><th className="!text-right">Corridas</th><th className="!text-right">Custo médio</th><th className="!text-right">Km médio</th><th className="!text-right">Preço tabela</th><th className="!text-right">Frete cobrado médio</th><th className="!text-right">Diferença</th>
+              <th>Anel</th><th className="!text-right">Corridas</th><th className="!text-right">Custo real médio</th><th className="!text-right">Custo estimado</th><th className="!text-right">Preço ao cliente</th><th className="!text-right">Km médio</th><th className="!text-right">Frete cobrado médio</th><th className="!text-right">Diferença</th>
             </tr></thead>
             <tbody>{faixas.data!.map((f) => (
               <tr key={f.faixa + f.preco_tabela} className="border-t tabular-nums [&>td]:px-3 [&>td]:py-1.5">
                 <td>{f.faixa}</td><td className="text-right">{f.corridas}</td><td className="text-right">{formatBRL(Number(f.custo_medio))}</td>
-                <td className="text-right">{f.km_medio != null ? Number(f.km_medio).toLocaleString("pt-BR") : "—"}</td>
+                <td className={`text-right ${f.custo_estimado_tabela != null && Number(f.custo_medio) > Number(f.custo_estimado_tabela) ? "text-destructive" : ""}`}>{f.custo_estimado_tabela != null ? formatBRL(Number(f.custo_estimado_tabela)) : "—"}</td>
                 <td className="text-right">{f.preco_tabela != null ? formatBRL(Number(f.preco_tabela)) : "—"}</td>
+                <td className="text-right">{f.km_medio != null ? Number(f.km_medio).toLocaleString("pt-BR") : "—"}</td>
                 <td className="text-right">{f.frete_cobrado_medio != null ? formatBRL(Number(f.frete_cobrado_medio)) : "—"}</td>
                 <td className={`text-right ${Number(f.diferenca) < 0 ? "text-destructive" : "text-success"}`}>{f.diferenca != null ? formatBRL(Number(f.diferenca)) : "—"}</td>
               </tr>))}</tbody>

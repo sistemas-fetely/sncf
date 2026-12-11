@@ -16,6 +16,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { VisaoCustoFrete } from "@/components/logistica/VisaoCustoFrete";
 import { CorridasLalamove } from "@/components/logistica/CorridasLalamove";
+import { AbaPermitida } from "@/components/AbaGate";
+import { ParametrosFreteFetely } from "@/components/logistica/ParametrosFreteFetely";
 import { EscopoLogistica } from "@/components/logistica/EscopoLogistica";
 import { parametrosEscopo } from "@/lib/logistica/escopo";
 import { nomeExibicao } from "@/lib/parceiros/nome";
@@ -73,7 +75,11 @@ export default function Logistica() {
           <div className="flex min-w-0 flex-col gap-2 border-b pb-2 md:flex-row md:items-center md:justify-between">
             <Tabs value={aba} onValueChange={(nova) => setParam((n) => { nova === "painel" ? n.delete("aba") : n.set("aba", nova); })} className="min-w-0 overflow-x-auto">
               <TabsList className="w-max">
-                {ABAS_LOGISTICA.map((a) => (
+                {ABAS_LOGISTICA.map((a) => a.value === "parametros" ? (
+                  <AbaPermitida key={a.value} slug="tela.logistica_frete_fetely">
+                    <TabsTrigger value={a.value} className="gap-1.5 whitespace-nowrap">{a.label}</TabsTrigger>
+                  </AbaPermitida>
+                ) : (
                   <TabsTrigger key={a.value} value={a.value} className="gap-1.5 whitespace-nowrap">
                     {a.label}
                     {a.value === "entregas" && exigeAcao > 0 && (
@@ -88,7 +94,9 @@ export default function Logistica() {
               onChange={(novo) => setParams((p) => parametrosEscopo(p, novo), { replace: true })} />
           </div>
 
-          {transportadoraId ? (
+          {aba === "parametros" ? (
+            <ParametrosLogistica />
+          ) : transportadoraId ? (
             ativa ? (
               <AbaTransportadora key={ativa.id} transportadora={ativa} aba={aba} />
             ) : (
@@ -186,5 +194,19 @@ function SubAbasCustos({ valor, onChange }: { valor: string; onChange: (v: strin
         <TabsTrigger value="lalamove">Lalamove</TabsTrigger>
       </TabsList>
     </Tabs>
+  );
+}
+
+// Parâmetros da Logística: hoje só o Frete Fetely (sub-aba em ?param_sub= quando houver outros).
+function ParametrosLogistica() {
+  return (
+    <div className="space-y-4">
+      <Tabs value="frete_fetely">
+        <TabsList>
+          <TabsTrigger value="frete_fetely">Frete Fetely</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <ParametrosFreteFetely />
+    </div>
   );
 }
