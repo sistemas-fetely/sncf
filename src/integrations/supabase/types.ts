@@ -229300,6 +229300,15 @@ export type Database = {
         }
         Returns: undefined
       }
+      fn_marketplace_endereco_da_etiqueta: {
+        Args: { p_et: Json }
+        Returns: Json
+      }
+      fn_marketplace_endereco_vazio: { Args: { p_end: Json }; Returns: boolean }
+      fn_marketplace_tik_aguardando_reler: {
+        Args: { p_pedido_id: string; p_raw: Json }
+        Returns: Json
+      }
       fn_marketplace_transportadora_padrao_set: {
         Args: {
           p_marketplace_codigo: string

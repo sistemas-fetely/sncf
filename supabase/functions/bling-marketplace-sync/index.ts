@@ -231,5 +231,27 @@ Deno.serve(async (req) => {
       await sleep(300);
     }
   }
-  return json({ ok: resumo.erros === 0, ...resumo });
+  // TIKTOK-AGUARDA-PAGAMENTO (10/12/2026): a cada ciclo, re-lê no Bling os TIK que nasceram sem endereço
+  // (Pix pendente). A decisão (cancelar / soltar pelo Bling / soltar pelo espelho Shopify) é do banco.
+  const aguardando = { lidos: 0, liberados: 0, cancelados: 0, erros: 0 };
+  const { data: pend, error: ePend } = await sb.from("pedidos").select("id, bling_id_destino")
+    .eq("estagio", "aguardando_pagamento_marketplace").eq("recebido_via", "marketplace").limit(50);
+  if (ePend) { resumo.erros++; resumo.detalhes.push({ aguardando_pagamento: `leitura: ${ePend.message}` }); }
+  for (const pe of pend ?? []) {
+    if (Date.now() - inicio > 55_000) break;
+    try {
+      const det = (await client.get(`/pedidos/vendas/${encodeURIComponent(String(pe.bling_id_destino))}`))?.data;
+      if (!det) throw new Error("detalhe vazio");
+      const { data: r, error } = await sb.rpc("fn_marketplace_tik_aguardando_reler", { p_pedido_id: pe.id, p_raw: det });
+      if (error) throw new Error(`fn_marketplace_tik_aguardando_reler: ${error.message}`);
+      aguardando.lidos++;
+      if ((r as any)?.acao === "liberado") aguardando.liberados++;
+      if ((r as any)?.acao === "cancelado") aguardando.cancelados++;
+      if ((r as any)?.acao === "liberado" || (r as any)?.acao === "cancelado") {
+        await sb.from("bling_pedido_fila_mkt").update({ raw: det, situacao_bling: det.situacao ?? null }).eq("pedido_id", pe.id);
+      }
+    } catch (e) { aguardando.erros++; resumo.erros++; resumo.detalhes.push({ aguardando_pagamento: pe.id, erro: errMsg(e) }); }
+    await sleep(250);
+  }
+  return json({ ok: resumo.erros === 0, ...resumo, aguardando_pagamento: aguardando });
 });

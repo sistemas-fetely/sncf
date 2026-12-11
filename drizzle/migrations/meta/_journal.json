@@ -2080,6 +2080,13 @@
       "when": 1796950722200,
       "tag": "0296_bonificado_por_natureza",
       "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1796951059414,
+      "tag": "0297_tiktok_aguarda_pagamento",
+      "breakpoints": true
     }
   ]
 }
