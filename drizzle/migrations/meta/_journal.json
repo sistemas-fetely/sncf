@@ -2059,6 +2059,13 @@
       "when": 1796948389505,
       "tag": "0293_instrucao_expedicao_todos_canais",
       "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1796949411442,
+      "tag": "0294_tiktok_ts_fuso",
+      "breakpoints": true
     }
   ]
 }
