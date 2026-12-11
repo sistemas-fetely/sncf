@@ -2150,6 +2150,13 @@
       "when": 1796957054833,
       "tag": "0306_reporte_imagem_upload_do_autor",
       "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1796979195534,
+      "tag": "0307_perf_telas_b2c_site_sp",
+      "breakpoints": true
     }
   ]
 }
