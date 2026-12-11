@@ -33,7 +33,10 @@ export async function handlerFor(options: {
   rpc?: (name: string, args: Row) => Promise<Result>;
   internal?: (url: string, init: RequestInit) => Promise<Response>;
 } = {}) {
-  const tables = { correios_servico_codigo: services, ...(options.tables ?? {
+  const tables = { correios_servico_codigo: services, vd_modo_centro_tipo: [
+    { modo: "balcao", centro_tipo: "evento" },
+    { modo: "balcao", centro_tipo: "showroom" },
+  ], ...(options.tables ?? {
     vd_modo_modal: mappings,
     b2c_modal_entrega: modals,
     centro_distribuicao: [
@@ -87,7 +90,7 @@ export async function handlerFor(options: {
   return { invoke, calls, quotes };
 }
 
-for (const centro of ["SITE-SP", "FET-SP-SR"]) {
+for (const centro of ["SITE-SP"]) {
   for (const cep of ["01139000", ""]) {
     test(`${centro} ${cep ? "com" : "sem"} CEP preserva os modos atuais e passa o CD`, async () => {
       const { invoke, calls, quotes } = await handlerFor();
@@ -123,6 +126,16 @@ test("EVENTO-SP oferece só balcao com ou sem CEP e nunca cota Correios", async 
     expect(data.opcoes.map((o: { modo: string }) => o.modo)).toEqual(["balcao"]);
     expect(calls).toHaveLength(1);
     expect((calls[0].args.p_entrega as Row).centro_codigo).toBe("EVENTO-SP");
+    expect(quotes).toHaveLength(0);
+  }
+});
+
+test("FET-SP-SR (showroom) oferece só balcao via vd_modo_centro_tipo", async () => {
+  for (const cep of ["01139000", ""]) {
+    const { invoke, calls, quotes } = await handlerFor();
+    const data = await (await invoke({ tipo: "balcao_calcular", centro_codigo: "FET-SP-SR", endereco: { cep }, itens: [{ sku: "CL-EH-SAC-15-HAL", quantidade: 1 }] })).json();
+    expect(data.opcoes.map((o: { modo: string }) => o.modo)).toEqual(["balcao"]);
+    expect((calls[0].args.p_entrega as Row).centro_codigo).toBe("FET-SP-SR");
     expect(quotes).toHaveLength(0);
   }
 });

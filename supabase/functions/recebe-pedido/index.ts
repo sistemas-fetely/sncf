@@ -151,29 +151,32 @@ Deno.serve(async (req) => {
         let correios_erro: string | null = null;
         let cotacoesCorreios: any[] = [];
 
-        const [resModos, resModais, resCd, resServicos, resSite] = await Promise.all([
-          supabase.from("vd_modo_modal").select("modo, modal_codigo, centro_tipo_exigido"),
+        const [resModos, resModais, resCd, resServicos, resSite, resModoTipo] = await Promise.all([
+          supabase.from("vd_modo_modal").select("modo, modal_codigo"),
           supabase.from("b2c_modal_entrega").select("codigo, sem_despacho, ativo").eq("ativo", true),
           supabase.from("centro_distribuicao").select("cep, tipo, poder_de_terceiro").eq("codigo", centroOrigem).maybeSingle(),
           supabase.from("correios_servico_codigo").select("servico,codigo_servico,rotulo,modo,expresso,ordem").eq("ativo", true).eq("oferece_venda", true).order("ordem"),
           supabase.from("centro_distribuicao").select("cep").eq("codigo", "SITE-SP").maybeSingle(),
+          supabase.from("vd_modo_centro_tipo").select("modo, centro_tipo"),
         ]);
         if (resModos.error) return erroRpc(resModos.error);
         if (resModais.error) return erroRpc(resModais.error);
         if (resCd.error) return erroRpc(resCd.error);
         if (resServicos.error) return erroRpc(resServicos.error);
         if (resSite.error) return erroRpc(resSite.error);
+        if (resModoTipo.error) return erroRpc(resModoTipo.error);
         const cd = resCd.data;
         const saiSiteSp = !!resSite.data?.cep && String(cd?.cep ?? "").replace(/\D/g, "") === String(resSite.data.cep).replace(/\D/g, "");
         const servicosCorreios = (resServicos.data ?? []).filter((s) => !s.expresso || saiSiteSp);
         const postalPorModo = new Map(servicosCorreios.map((s) => [s.modo, s]));
         const cdArmazemTerceiro = cd?.tipo === "armazem" && cd?.poder_de_terceiro === true;
-        const modosDoTipo = (resModos.data ?? []).filter((m) =>
-          m.centro_tipo_exigido != null && m.centro_tipo_exigido === cd?.tipo
-        );
+        const modoTipo = resModoTipo.data ?? [];
+        const modosRestritos = new Set(modoTipo.map((r) => r.modo));
+        const modosDoTipoCd = new Set(modoTipo.filter((r) => r.centro_tipo === cd?.tipo).map((r) => r.modo));
+        const modosDoTipo = (resModos.data ?? []).filter((m) => modosDoTipoCd.has(m.modo));
         const modosDoCentro = modosDoTipo.length > 0
           ? modosDoTipo
-          : (resModos.data ?? []).filter((m) => m.centro_tipo_exigido == null);
+          : (resModos.data ?? []).filter((m) => !modosRestritos.has(m.modo));
         const modais = new Map((resModais.data ?? []).map((m) => [m.codigo, m]));
         const ordemAtual = ["retirada", ...servicosCorreios.map((s) => s.modo), "frete_fetely", "transportadora"];
         const modosValidos = modosDoCentro.filter((m) => {

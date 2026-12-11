@@ -2,3 +2,4 @@
 - data_expectativa_cliente (YYYY-MM-DD, optional) on balcao_criar/balcao_editar is parsed by expectativa.ts; absent on edit keeps the date, null/"" clears; past date on creation is refused by the database.
 - balcao_calcular (SITE-SP origin) adds `datas_por_cd` on non-express Correios options + top-level `sc {cobre, erro}`; SC side (fn_cobertura_por_cd + correios-cotar centro_codigo XPM-SC) never breaks the SP quote. balcao_consulta_cep returns prazo only (no price) per centro.
 - dimensoes_produto (FOP mirror) never deletes produto_ficha_nascimento rows with porta_escrita 'sncf': those fields don't exist in the FOP and used to vanish as orphans.
+- balcao_calcular picks delivery modes by CD type only from vd_modo_centro_tipo (modes listed for the CD's type, else modes absent from that table), never vd_modo_modal.centro_tipo_exigido, matching fn_vd_calcular/fn_balcao_cds.
