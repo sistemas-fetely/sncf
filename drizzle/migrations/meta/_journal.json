@@ -2136,6 +2136,20 @@
       "when": 1796956379323,
       "tag": "0304_marketplace_cancelamento_momento_proprio",
       "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1796956961094,
+      "tag": "0305_proteger_backups_tecnicos_cancelamento",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1796957054833,
+      "tag": "0306_reporte_imagem_upload_do_autor",
+      "breakpoints": true
     }
   ]
 }

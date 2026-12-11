@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Segurança / seleção atual (357 achados): proteger e testar duas cópias técnicas; revisar funções e acessos compartilhados sem ativar mapas de área não aprovados.
 - [x] MKT-CANCELAR-NAO-ENTREGUE: 0302–0304 aplicadas; porta marketplace e aviso XPM manual, quatro cenários SQL desfeitos e 152 testes passaram. TIK-0021 cancelado pela porta autorizada; três filas zeradas para o pedido, prévia/detalhe/gaveta e bloqueio fiscal conferidos no navegador; sem escrita externa/publicação.
 - [x] CORRIDA-FINALIDADE: 0286 aplicada na segunda tentativa, SQL integralmente comparado (somente lock_timeout 3s acrescentado); tipos regenerados, seleção/badges/resumos ajustados. Oito testes e lint gate passaram, compilação automática OK; tela autenticada conferida com respostas simuladas, sem vínculo real nem publicação.
 - [x] Segurança / achados selecionados: backup técnico de reposição protegido por RLS e revogação de acesso cliente em 0265; guarda SQL, consultas reais pela API como anon/authenticated e re-scan confirmam o fechamento, sem dados/telas alterados.

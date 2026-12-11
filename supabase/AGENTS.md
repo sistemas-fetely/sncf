@@ -5,3 +5,6 @@
 - Stock reservations come only from `vw_estoque_reserva_detalhe` (one centre per order/Shopify order: origem_centro_id → queue cd_sugerido while aguardando_destino → XPM-SC; Shopify pending: exclusive rule → CD-SP tag → XPM-SC); `vw_estoque_centro.reservado` aggregates it, so the drawer's per-order drill always matches the number.
 
 - Marketplace declarations use fn_pedido_momento + declarar_cancelamento for local cancellation without confirmed delivery and only cancelled/absent output NFs; confirmed deliveries use registrar_devolucao_marketplace. XPM volumes produce a manual warning, never an automatic external call.
+
+- Technical cancellation backup tables are maintenance-only (RLS, no PUBLIC/anon/authenticated grants); keep them out of UI/API consumers because they contain historical copies, not operational records.
+- Report-image INSERT requires reportes/<auth.uid()>/... and matching storage owner; keep administrative reading unchanged because upload ownership does not replace the report review role.
