@@ -2171,6 +2171,13 @@
       "when": 1796981798110,
       "tag": "0309_perf_varredura_2",
       "breakpoints": true
+    },
+    {
+      "idx": 310,
+      "version": "7",
+      "when": 1796981866647,
+      "tag": "0310_perf_varredura_3",
+      "breakpoints": true
     }
   ]
 }
