@@ -15,6 +15,7 @@ import type { ResultadoDespachoLote } from "./useMesaSp";
 import { AvisoAgenciaSncf } from "./AvisoAgenciaSncf";
 import { codigosAposLote, referenciaLoteCorreios } from "@/lib/logistica/postagemAgencia";
 import { useEtiquetasSncfColeta } from "./useMesaSp";
+import { rotuloMesmaCaixa } from "@/lib/logistica/caixasColeta";
 import { useExecutoresMesa } from "./useMesaSp";
 import { requisitosDespachoModal } from "@/lib/logistica/despachoModal";
 import { formatError } from "@/lib/format-error";
@@ -45,6 +46,8 @@ export interface CaixaAguardandoColeta {
   peso_kg: number | null;
   /** Momento do `mesa_embalado` — a espera é contada daqui. */
   embaladoEm: string;
+  /** id_externo dos irmãos que vão nesta caixa (este pedido é o guia). */
+  juntos?: string[];
 }
 
 export interface GrupoColeta {
@@ -298,6 +301,9 @@ export function EstacaoDespacho({
                         <span className="block truncate text-xs text-muted-foreground">
                           {medidas(c)}
                         </span>
+                        {!!c.juntos?.length && (
+                          <span className="block truncate text-xs text-muted-foreground">{rotuloMesmaCaixa(c.juntos)}</span>
+                        )}
                         {ehCorreiosGrupo(grupo.modalCodigo) && <AvisoAgenciaSncf pedidoId={c.pedido_id} />}
                       </div>
                       <div className="flex flex-wrap items-center gap-2">

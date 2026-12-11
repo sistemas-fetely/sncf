@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { fmtDataHora } from "@/lib/data";
 import { formatError } from "@/lib/format-error";
 import { useIrmaosExpedicao } from "@/hooks/pedidos/useIrmaosExpedicao";
+import { caixasColeta, rotuloMesmaCaixa } from "@/lib/logistica/caixasColeta";
 import { irmaosAtras, irmaosProntosParaJunto } from "@/lib/pedidos/irmaosExpedicao";
 import { IrmaosMesaContext, PainelIrmaosMesa, SeloIrmaoMesa, type IrmaosMesaValor } from "./expedicao-sp/IrmaosMesa";
 import { formatBRL } from "@/lib/format-currency";
@@ -278,7 +279,9 @@ export default function ExpedicaoSp() {
     const coleta = pedidosColetaMesa(prontosDespacho, nfEmitida,
       (id) => { const p = pedidos.find((pedido) => pedido.id === id); return p ? modalDoEmbalado(p, eventosPorPedido.get(id) ?? []) : null; },
       modaisQ.data ?? [], cancelamentos).filter((p) => !edicoes.has(p.id));
-    for (const p of coleta) {
+    // MESA-SP-COLETA-IRMAOS: irmão com guia vivo vai na caixa do guia (o banco propaga o despacho).
+    const { caixas: soCaixas, juntos } = caixasColeta(coleta, irmaosQ.data ?? new Map());
+    for (const p of soCaixas) {
       const emb = embalagemDoPedido(eventosPorPedido.get(p.id) ?? []);
       if (!emb) continue;
       const codigo = modalDoEmbalado(p, eventosPorPedido.get(p.id) ?? []) ?? "SEM_MODAL";
@@ -298,6 +301,7 @@ export default function ExpedicaoSp() {
         volumes: emb.volumes,
         peso_kg: emb.peso_kg,
         embaladoEm: emb.criado_em,
+        juntos: juntos.get(p.id) ?? [],
       });
       porModal.set(codigo, grupo);
     }
@@ -305,7 +309,7 @@ export default function ExpedicaoSp() {
     const grupos = [...porModal.values()];
     for (const g of grupos) g.caixas.sort((a, b) => a.embaladoEm.localeCompare(b.embaladoEm));
     return grupos.sort((a, b) => a.caixas[0].embaladoEm.localeCompare(b.caixas[0].embaladoEm));
-  }, [pedidos, prontosDespacho, nfEmitida, eventosPorPedido, modaisQ.data, cancelamentos, edicoes]);
+  }, [pedidos, prontosDespacho, nfEmitida, eventosPorPedido, modaisQ.data, cancelamentos, edicoes, irmaosQ.data]);
 
   const iniciarConferencia = useIniciarConferencia();
   const voltarSeparacao = useVoltarSeparacao();
@@ -553,6 +557,9 @@ export default function ExpedicaoSp() {
                               <span className="block truncate text-xs text-muted-foreground">
                                 {medidasColeta(caixa.volumes, caixa.peso_kg)} · {esperaColeta(caixa.embaladoEm)}
                               </span>
+                              {!!caixa.juntos?.length && (
+                                <span className="block truncate text-xs text-muted-foreground">{rotuloMesmaCaixa(caixa.juntos)}</span>
+                              )}
                               {(() => { const p = pedidos.find((p) => p.id === caixa.pedido_id); return p ? <SeloInstrucaoExpedicao pedido={p} /> : null; })()}
                             </button>
                           </li>
