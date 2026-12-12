@@ -43,6 +43,23 @@ export function MesaValidacao() {
       }
     },
   });
+  const ultima = useQuery({
+    queryKey: ['comissao-validacao', 'ultima'],
+    enabled: q.isSuccess && q.data.length === 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('comissao_apuracao')
+        .select('validado_em,validado_por').not('validacao_decisao', 'is', null)
+        .not('validado_em', 'is', null).order('validado_em', { ascending: false })
+        .order('id').limit(1).maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      if (!data.validado_por) return { ...data, nome: null };
+      const perfil = await supabase.from('profiles').select('full_name')
+        .eq('user_id', data.validado_por).maybeSingle();
+      if (perfil.error) throw perfil.error;
+      return { ...data, nome: perfil.data?.full_name ?? null };
+    },
+  });
   async function invalidar() {
     await Promise.all(CHAVES.map(chave => qc.invalidateQueries({ queryKey: [chave] })));
   }
@@ -86,11 +103,10 @@ export function MesaValidacao() {
     setDec({ tipo, linhas }); setMotivo(''); setErro(null);
     setValor(Number(linhas[0]?.valor_devido ?? 0).toFixed(2).replace('.', ','));
   }
-  if (q.error) return <Alert variant="destructive"><AlertDescription>Falha ao carregar validação comercial: {formatError(q.error)}</AlertDescription></Alert>;
-  if (!q.data?.length) return null;
-  const competencias = [...new Set(q.data.map(l => l.competencia).filter(Boolean))].sort().reverse();
-  const representantes = [...new Map(q.data.map(l => [l.vendedor_id ?? l.representante ?? 'sem-nome', l.representante ?? '(sem nome)'])).entries()];
-  const recorte = q.data.filter(l => (filtros.competencia === 'todos' || l.competencia === filtros.competencia)
+  const linhas = q.data ?? [];
+  const competencias = [...new Set(linhas.map(l => l.competencia).filter(Boolean))].sort().reverse();
+  const representantes = [...new Map(linhas.map(l => [l.vendedor_id ?? l.representante ?? 'sem-nome', l.representante ?? '(sem nome)'])).entries()];
+  const recorte = linhas.filter(l => (filtros.competencia === 'todos' || l.competencia === filtros.competencia)
     && (filtros.representante === 'todos' || (l.vendedor_id ?? l.representante ?? 'sem-nome') === filtros.representante));
   const grupos = new Map<string, Linha[]>();
   for (const linha of recorte) {
@@ -107,6 +123,16 @@ export function MesaValidacao() {
       <p className="text-xs text-muted-foreground">Comissão nova só entra na liberação depois de validada. Ajuste exige motivo e fica registrado.</p>
     </CardHeader>
     <CardContent className="space-y-4">
+      {q.isPending ? <p className="text-sm text-muted-foreground">Carregando validação comercial…</p>
+        : q.error ? <Alert variant="destructive"><AlertDescription>Falha ao carregar validação comercial: {formatError(q.error)}</AlertDescription></Alert>
+        : !linhas.length ? <div className="space-y-1">
+          <p className="text-sm">Nada aguardando validação</p>
+          {ultima.isPending ? <p className="text-xs text-muted-foreground">Carregando última validação…</p>
+            : ultima.error ? <Alert variant="destructive"><AlertDescription>Falha ao carregar última validação: {formatError(ultima.error)}</AlertDescription></Alert>
+            : <p className="text-xs text-muted-foreground">{ultima.data
+              ? `Última validação: ${new Date(ultima.data.validado_em!).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} por ${ultima.data.nome ?? 'Nome não disponível'}`
+              : 'Última validação: nenhuma registrada'}</p>}
+        </div> : <>
       <div className="flex flex-wrap gap-3">
         <div className="space-y-1"><Label htmlFor="validacao-competencia">Competência</Label>
           <Select value={filtros.competencia} onValueChange={competencia => setFiltros({ competencia })}><SelectTrigger id="validacao-competencia" className="w-44"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos</SelectItem>{competencias.map(c => <SelectItem key={c} value={c!}>{fmtCompetencia(c)}</SelectItem>)}</SelectContent></Select>
@@ -127,6 +153,7 @@ export function MesaValidacao() {
         </TableRow>)}
       </Fragment>)}{!recorte.length && <TableRow><TableCell colSpan={12} className="text-center text-muted-foreground">Nenhuma comissão neste filtro.</TableCell></TableRow>}</TableBody>
       <TableFooter><TableRow><TableCell colSpan={10}>Total geral</TableCell><TableCell className="text-right">{fmtBRL(total(recorte))}</TableCell><TableCell /></TableRow></TableFooter></Table>
+      </>}
     </CardContent>
     <Dialog open={!!dec} onOpenChange={aberto => { if (!aberto && !decisao.isPending) setDec(null); }}><DialogContent onEscapeKeyDown={e => { if (decisao.isPending) e.preventDefault(); }} onInteractOutside={e => { if (decisao.isPending) e.preventDefault(); }}>
       <DialogHeader><DialogTitle>{dec?.tipo === 'lote' ? 'Aprovar todos do representante?' : dec?.tipo === 'ajustar' ? 'Ajustar comissão' : 'Aprovar comissão?'}</DialogTitle><DialogDescription>

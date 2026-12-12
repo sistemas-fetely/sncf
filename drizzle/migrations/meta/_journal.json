@@ -2192,6 +2192,13 @@
       "when": 1797062055101,
       "tag": "0312_comissao_regua_taxa_fixa",
       "breakpoints": true
+    },
+    {
+      "idx": 313,
+      "version": "7",
+      "when": 1797069375640,
+      "tag": "0313_comissao_validacao_visivel",
+      "breakpoints": true
     }
   ]
 }
