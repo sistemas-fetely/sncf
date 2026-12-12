@@ -9,7 +9,7 @@ Responda sempre em português do Brasil, de forma sucinta. Comentários de códi
 
 1. Todo trabalho nasce em branch própria a partir da `main` atualizada: `git switch main && git pull && git switch -c <frente>/<descricao-curta>`.
 2. Programe, rode o portão (abaixo) e chame o agente `revisor` antes de propor merge.
-3. Merge na `main` com merge commit. A `main` é sincronizada com o Lovable: o que entra nela aparece no preview do Lovable.
+3. O merge na `main` é feito pela sessão do chat, com merge commit. A `main` é sincronizada com o Lovable: o que entra nela aparece no preview do Lovable.
 4. Publicar em produção NÃO acontece no push. Quem publica é a sessão do chat (conexão Lovable), depois do merge.
 
 Regras duras da `main`:
@@ -74,4 +74,15 @@ Menos é mais: não acrescente aviso, selo ou coluna que repete o que a tela já
 
 ## Como entregar
 
-No fim de cada tarefa, um resumo curto com: o que mudou (em linguagem de negócio), arquivos tocados, resultado do portão e dos testes, veredito do revisor, edge functions que precisam de deploy e mudanças de banco que precisam ser feitas pela sessão do chat.
+A entrega é a branch empurrada para o GitHub. A sessão do chat lê a branch de lá, revisa, faz o banco, o merge, o deploy e a publicação. Você não faz merge na `main`.
+
+1. Commits pequenos e com mensagem clara em PT-BR (`feat(mesa-sp): ...`, `fix(cobranca): ...`).
+2. Com portão, testes e revisor verdes: `git push -u origin <branch>`.
+3. O último commit da branch leva no corpo o resumo de entrega, nesta ordem:
+   - O que mudou, em linguagem de negócio
+   - Arquivos tocados
+   - Portão e testes: resultado
+   - Revisor: veredito
+   - Edge functions que precisam de deploy (ou "nenhuma")
+   - Mudanças de banco que o código pressupõe (ou "nenhuma")
+4. Termine dizendo ao Flávio o nome da branch, para ele avisar a sessão do chat.
