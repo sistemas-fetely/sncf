@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { fmtData, fmtPP, fmtPct } from "./fmt";
+import { rotuloFaixaDesconto, rotuloTaxaFixa } from "@/lib/comissao/regua";
 
 interface RegraLinha {
   id: string;
@@ -20,6 +21,7 @@ interface Faixa {
   faixa_de: number | null;
   faixa_ate: number | null;
   ajuste_pp: number | null;
+  taxa_fixa_pct: number | null;
   exige_aprovacao_diretoria: boolean | null;
   vigencia_inicio: string | null;
 }
@@ -43,7 +45,7 @@ export function AbaRegras() {
     queryFn: async (): Promise<Faixa[]> => {
       const { data, error } = await (supabase as any)
         .from("comissao_regua_desconto")
-        .select("id, faixa_de, faixa_ate, ajuste_pp, exige_aprovacao_diretoria, vigencia_inicio")
+        .select("id, faixa_de, faixa_ate, ajuste_pp, taxa_fixa_pct, exige_aprovacao_diretoria, vigencia_inicio")
         .is("vigencia_fim", null)
         .order("faixa_de");
       if (error) throw error;
@@ -109,7 +111,7 @@ export function AbaRegras() {
         <CardHeader>
           <CardTitle className="text-base">Régua de desconto</CardTitle>
           <p className="text-xs text-muted-foreground">
-            Quanto maior o desconto concedido, maior o ajuste em pontos percentuais sobre a comissão.
+            A faixa pode reduzir a comissão em pontos percentuais ou limitar todas as linhas a uma taxa fixa.
           </p>
         </CardHeader>
         <CardContent>
@@ -135,9 +137,9 @@ export function AbaRegras() {
                 {(regua.data ?? []).map((f) => (
                   <TableRow key={f.id}>
                     <TableCell className="font-medium">
-                      {fmtPct(f.faixa_de)} a {fmtPct(f.faixa_ate)}
+                      {rotuloFaixaDesconto(f.faixa_de ?? 0, f.faixa_ate)}
                     </TableCell>
-                    <TableCell className="text-right">{fmtPP(f.ajuste_pp)}</TableCell>
+                    <TableCell className="text-right">{rotuloTaxaFixa(f.taxa_fixa_pct) ?? fmtPP(f.ajuste_pp)}</TableCell>
                     <TableCell>
                       {f.exige_aprovacao_diretoria ? (
                         <Badge variant="outline">Exige diretoria</Badge>

@@ -26638,6 +26638,7 @@ export type Database = {
           faixa_ate: number | null
           faixa_de: number
           id: string
+          taxa_fixa_pct: number | null
           vigencia_fim: string | null
           vigencia_inicio: string
         }
@@ -26649,6 +26650,7 @@ export type Database = {
           faixa_ate?: number | null
           faixa_de: number
           id?: string
+          taxa_fixa_pct?: number | null
           vigencia_fim?: string | null
           vigencia_inicio: string
         }
@@ -26659,6 +26661,7 @@ export type Database = {
           faixa_ate?: number | null
           faixa_de?: number
           id?: string
+          taxa_fixa_pct?: number | null
           vigencia_fim?: string | null
           vigencia_inicio?: string
         }
@@ -152253,6 +152256,7 @@ export type Database = {
           pedido_id: string | null
           representante: string | null
           situacao: string | null
+          taxa_fixa_pct: number | null
           valor_nota: number | null
           vendedor_id: string | null
         }
@@ -152297,6 +152301,7 @@ export type Database = {
           pedido_id: string | null
           representante: string | null
           situacao: string | null
+          taxa_fixa_pct: number | null
           valor_nota: number | null
           vendedor_id: string | null
         }
@@ -154202,6 +154207,7 @@ export type Database = {
           proximo_vencimento: string | null
           representante: string | null
           status: string | null
+          taxa_fixa_pct: number | null
           valor_devido: number | null
           vencidas: number | null
           vendedor_id: string | null
@@ -154247,6 +154253,7 @@ export type Database = {
           pedido_id: string | null
           representante: string | null
           status: string | null
+          taxa_fixa_pct: number | null
           taxas: string | null
           valor_calculado: number | null
           valor_devido: number | null

@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtBRL, fmtPct } from "@/lib/portal/api";
+import { rotuloFaixaDesconto, rotuloTaxaFixa } from "@/lib/comissao/regua";
 import { PortalCartilha } from "./PortalCartilha";
 import { PortalComissoes } from "./PortalComissoes";
 import { PortalMeusExtratos } from "./PortalMeusExtratos";
@@ -107,9 +108,9 @@ export function PortalPainel({ sessao, painel, extratoId, onRecarregar, onSair }
               (regras.regua as any[]).map((d: any, i: number) => (
                 <div key={i} className="flex items-baseline justify-between text-sm">
                   <span>
-                    Desconto de {fmtPct(d.de)} a {fmtPct(d.ate)}
+                    Desconto de {rotuloFaixaDesconto(d.de, d.ate)}
                   </span>
-                  <span className="font-medium">−{d.ajuste_pp} p.p.</span>
+                  <span className="font-medium">{rotuloTaxaFixa(d.taxa_fixa_pct) ?? `−${d.ajuste_pp} p.p.`}</span>
                 </div>
               ))
             )}

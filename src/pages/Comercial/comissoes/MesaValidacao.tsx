@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFoo
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { fmtBRL, fmtPct, fmtData, fmtCompetencia } from './fmt';
 import { aprovarLoteValidacao, erroAjusteValidacao, valorValidacao } from './validacao';
+import { rotuloTaxaFixa } from '@/lib/comissao/regua';
 
 type Linha = Database['public']['Views']['vw_comissao_validacao']['Row'];
 type Decisao = { tipo: 'aprovar' | 'ajustar' | 'lote'; linhas: Linha[] };
@@ -121,7 +122,7 @@ export function MesaValidacao() {
         <TableRow className="bg-muted/50"><TableCell colSpan={12}><div className="flex flex-wrap items-center gap-3"><span className="font-medium">{linhas[0].representante ?? '(sem nome)'} · Subtotal {fmtBRL(total(linhas))}</span><Button size="sm" variant="outline" disabled={decisao.isPending} onClick={() => abrir('lote', linhas)}>Aprovar todos do representante</Button></div></TableCell></TableRow>
         {linhas.map(l => <TableRow key={l.apuracao_id}>
           <TableCell>{l.pedido ?? '—'}</TableCell><TableCell>{l.cliente ?? '—'}</TableCell><TableCell>{l.nf_numero ?? '—'}</TableCell><TableCell className="whitespace-nowrap">{fmtData(l.data_emissao)}</TableCell>
-          <TableCell className="text-right">{fmtBRL(l.valor_tabela)}</TableCell><TableCell className="text-right">{fmtBRL(l.valor_nf_desconto)}</TableCell><TableCell className="text-right">{fmtPct(l.desconto_pct)}</TableCell><TableCell className="text-right">{fmtPct(l.desconto_campanha_pct)}</TableCell><TableCell className="text-right">{Number(l.ajuste_pp ?? 0) === 0 ? '—' : fmtPct(l.ajuste_pp, ' p.p.', 1)}</TableCell><TableCell>{l.taxas ?? '—'}</TableCell><TableCell className="text-right font-medium">{fmtBRL(l.valor_calculado)}</TableCell>
+          <TableCell className="text-right">{fmtBRL(l.valor_tabela)}</TableCell><TableCell className="text-right">{fmtBRL(l.valor_nf_desconto)}</TableCell><TableCell className="text-right">{fmtPct(l.desconto_pct)}</TableCell><TableCell className="text-right">{fmtPct(l.desconto_campanha_pct)}</TableCell><TableCell className="text-right">{rotuloTaxaFixa(l.taxa_fixa_pct) ?? (Number(l.ajuste_pp ?? 0) === 0 ? '—' : fmtPct(l.ajuste_pp, ' p.p.', 1))}</TableCell><TableCell>{rotuloTaxaFixa(l.taxa_fixa_pct) ? `${rotuloTaxaFixa(l.taxa_fixa_pct)} · ${l.taxas ?? '—'}` : (l.taxas ?? '—')}</TableCell><TableCell className="text-right font-medium">{fmtBRL(l.valor_calculado)}</TableCell>
           <TableCell className="sticky right-0 bg-card text-right whitespace-nowrap"><Button size="sm" className="mr-1" disabled={decisao.isPending} onClick={() => abrir('aprovar', [l])}>Aprovar</Button><Button size="sm" variant="outline" disabled={decisao.isPending} onClick={() => abrir('ajustar', [l])}>Ajustar</Button></TableCell>
         </TableRow>)}
       </Fragment>)}{!recorte.length && <TableRow><TableCell colSpan={12} className="text-center text-muted-foreground">Nenhuma comissão neste filtro.</TableCell></TableRow>}</TableBody>

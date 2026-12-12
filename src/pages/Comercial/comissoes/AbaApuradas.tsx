@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { AlertTriangle, Loader2, Unlock } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmtBRL, fmtCompetencia, fmtData, fmtPP, fmtPct } from "./fmt";
+import { rotuloTaxaFixa } from "@/lib/comissao/regua";
 import { EstornarBotao, EstornosLancados } from "./Estornos";
 
 interface Posicao {
@@ -24,6 +25,7 @@ interface Posicao {
   desconto_pct: number | null;
   desconto_campanha_pct?: number | null;
   ajuste_pp: number | null;
+  taxa_fixa_pct?: number | null;
   valor_devido: number | null;
   liberado: number | null;
   pendente: number | null;
@@ -177,7 +179,7 @@ export function AbaApuradas() {
                       <TableCell className="text-right">
                         {Number(p.desconto_campanha_pct ?? 0) === 0 ? "—" : fmtPct(p.desconto_campanha_pct)}
                       </TableCell>
-                      <TableCell className="text-right">{fmtPP(p.ajuste_pp)}</TableCell>
+                      <TableCell className="text-right">{rotuloTaxaFixa(p.taxa_fixa_pct) ?? fmtPP(p.ajuste_pp)}</TableCell>
                       <TableCell className="text-right font-medium">{fmtBRL(p.valor_devido)}</TableCell>
                       <TableCell className="text-right">{fmtBRL(p.liberado)}</TableCell>
                       <TableCell className="text-right">{fmtBRL(p.pendente)}</TableCell>
@@ -261,7 +263,7 @@ export function AbaApuradas() {
                       <TableCell>{l.linha ?? "—"}</TableCell>
                       <TableCell className="text-right">{fmtBRL(l.base)}</TableCell>
                       <TableCell className="text-right">{fmtPct(l.pct_base)}</TableCell>
-                      <TableCell className="text-right">{fmtPP(l.ajuste_pp)}</TableCell>
+                      <TableCell className="text-right">{rotuloTaxaFixa(aberta?.taxa_fixa_pct) ?? fmtPP(l.ajuste_pp)}</TableCell>
                       <TableCell className="text-right">{fmtPct(l.pct_efetivo)}</TableCell>
                       <TableCell className="text-right font-medium">{fmtBRL(l.valor)}</TableCell>
                     </TableRow>

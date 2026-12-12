@@ -2185,6 +2185,13 @@
       "when": 1796992074470,
       "tag": "0311_troca_item_vd",
       "breakpoints": true
+    },
+    {
+      "idx": 312,
+      "version": "7",
+      "when": 1797062055101,
+      "tag": "0312_comissao_regua_taxa_fixa",
+      "breakpoints": true
     }
   ]
 }

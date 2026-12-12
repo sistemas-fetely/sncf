@@ -6,7 +6,7 @@ import { MesaValidacao } from './MesaValidacao';
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: mocks }));
-const linha = { apuracao_id: 'a1', vendedor_id: 'v1', representante: 'Representante teste', competencia: '2026-12-01', pedido: 'PED-TESTE', nf_numero: '000001', valor_calculado: 100, valor_devido: 90, desconto_pct: 9.79 };
+const linha = { apuracao_id: 'a1', vendedor_id: 'v1', representante: 'Representante teste', competencia: '2026-12-01', pedido: 'PED-TESTE', nf_numero: '000001', valor_calculado: 100, valor_devido: 90, desconto_pct: 20, ajuste_pp: 3, taxa_fixa_pct: 5, taxas: 'Lumier 10%→5%' };
 function abrir() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const invalidar = vi.spyOn(qc, 'invalidateQueries');
@@ -42,6 +42,12 @@ it('aprovação com ok false mantém diálogo e não invalida como se fosse suce
   await screen.findByRole('alert');
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   expect(invalidar).not.toHaveBeenCalled();
+});
+it('mostra a taxa fixa na régua e junto das taxas por linha', async () => {
+  abrir();
+  expect(await screen.findByText('taxa fixa 5%')).toBeInTheDocument();
+  expect(screen.getByText('taxa fixa 5% · Lumier 10%→5%')).toBeInTheDocument();
+  expect(screen.queryByText('3,0 p.p.')).not.toBeInTheDocument();
 });
 it('aprovação em grupo envia cada apuração somente após confirmação', async () => {
   abrir();

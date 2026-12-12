@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { chamarPortal, fmtBRL, fmtPct } from "@/lib/portal/api";
+import { rotuloTaxaFixa } from "@/lib/comissao/regua";
 
 interface Props {
   sessao: string;
@@ -143,13 +144,18 @@ export function PortalSimulador({ sessao }: Props) {
               {fmtBRL(resultado.base_estimada)} com {fmtPct(resultado.desconto_pct)} de desconto
             </p>
 
-            {resultado.faixa?.ajuste_pp > 0 && (
+            {rotuloTaxaFixa(resultado.faixa?.taxa_fixa_pct) ? (
+              <p className="text-xs text-warning">
+                Acima de {fmtPct(resultado.faixa.de)}: {rotuloTaxaFixa(resultado.faixa.taxa_fixa_pct)}.
+                Cada linha paga o menor entre seu percentual e essa taxa.
+              </p>
+            ) : resultado.faixa?.ajuste_pp > 0 ? (
               <p className="text-xs text-warning">
                 Seu desconto caiu na faixa de {fmtPct(resultado.faixa.de)} a{" "}
                 {fmtPct(resultado.faixa.ate)}, que reduz {resultado.faixa.ajuste_pp} ponto(s) da
                 comissão.
               </p>
-            )}
+            ) : null}
             {resultado.faixa?.exige_diretoria && (
               <p className="text-xs text-destructive">
                 Esse desconto depende de aprovação da diretoria.
